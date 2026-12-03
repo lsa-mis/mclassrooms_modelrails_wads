@@ -4,12 +4,10 @@ require "rails_helper"
 # filter (workspace_filter_controller.js) hides non-matching rows in the
 # "Other workspaces" list without a server round-trip.
 RSpec.describe "Workspaces index client-side filter", type: :system do
-  let(:user) { create(:user) }
-
-  before do
-    # A clearly-most-recent workspace becomes the pinned "current" row, which is
-    # outside the filter, so the named workspaces below land in the filterable
-    # "other" list (and there are >= 8 of them, so the filter renders).
+  def sign_in_with_filterable_workspaces
+    user = create(:user)
+    # The most recent workspace is the pinned row outside the filter, so these
+    # eight land in the filterable list (the filter renders from eight).
     create(:membership, :owner, user: user,
            workspace: create(:workspace, name: "Zzz Current"), last_accessed_at: Time.current)
     %w[Apple Banana Cherry Date Elderberry Fig Grape Kiwi].each do |name|
@@ -17,10 +15,12 @@ RSpec.describe "Workspaces index client-side filter", type: :system do
     end
 
     sign_in_via_form(user)
-    visit workspaces_path
   end
 
   it "hides non-matching rows as you type into the filter" do
+    sign_in_with_filterable_workspaces
+    visit workspaces_path
+
     filter = I18n.t("workspaces.index.filter.label")
     expect(page).to have_text("Apple")
     expect(page).to have_text("Banana")
@@ -33,6 +33,9 @@ RSpec.describe "Workspaces index client-side filter", type: :system do
   end
 
   it "reveals the empty message when nothing matches" do
+    sign_in_with_filterable_workspaces
+    visit workspaces_path
+
     fill_in I18n.t("workspaces.index.filter.label"), with: "no-such-workspace"
 
     expect(page).to have_text(I18n.t("workspaces.index.filter.empty"))

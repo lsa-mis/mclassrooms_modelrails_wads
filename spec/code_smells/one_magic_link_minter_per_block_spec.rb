@@ -22,8 +22,8 @@ require "rails_helper"
 # Only the two together are the bug, so the scan is per-block rather than
 # per-file: one file may legitimately do each in different examples.
 RSpec.describe "One party mints the magic-link token per example" do
-  # Clicking the lookup form's continue button routes to SessionsController#lookup,
-  # which mints via deliver_magic_link for existing users AND registrations alike.
+  # Clicking the lookup form's continue button routes to Sessions::LookupsController#create,
+  # which mints via MagicLinkDelivery.deliver for existing users AND registrations alike.
   def server_mint_pattern = /sessions\.new\.continue/
 
   def test_mint_pattern = /MagicLinkToken\.create_for_email/

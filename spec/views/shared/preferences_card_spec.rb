@@ -11,7 +11,7 @@ RSpec.describe "shared/_preferences_card", type: :view do
 
   it "renders the title in a heading element" do
     render_card(title: "Notification Types")
-    expect(rendered).to have_css("h2", text: "Notification Types")
+    expect(rendered).to have_selector(:element, "h2", text: "Notification Types")
   end
 
   it "renders the yielded block content" do

@@ -34,7 +34,7 @@ RSpec.describe UI::DialogComponent, type: :component do
   it "renders the panel (surface-overlay, size), title, and an accessible close button" do
     render_dialog
     expect(page).to have_css('[data-modal-target="panel"].bg-surface-overlay.max-w-2xl')
-    expect(page).to have_css("h2", text: "Edit profile")
+    expect(page).to have_selector(:element, "h2", text: "Edit profile")
     expect(page).to have_css('button.btn-touch-target[data-action="click->modal#close"]')
     expect(page).to have_text("Body content")
     expect(page).to have_text("Update your details")

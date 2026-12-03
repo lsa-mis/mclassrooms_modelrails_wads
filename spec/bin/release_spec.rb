@@ -5,25 +5,29 @@ load Rails.root.join("bin/release")
 
 # The flow itself is the release_flow gem's, and its specs cover it; this repository adds the fork's template.
 RSpec.describe ForkTemplate do
-  let(:root) { Pathname.new(Dir.mktmpdir) }
-
-  after { FileUtils.rm_rf(root) }
-
   it "names no template outside a fork" do
-    expect(described_class.config(root.to_s).template).to be_nil
+    Dir.mktmpdir do |root|
+      expect(described_class.config(root).template).to be_nil
+    end
   end
 
   it "reads a fork's template from the .fork.yml that bin/fork writes" do
-    root.join(".fork.yml").write({ "name" => "app", "template_url" => "git@github.com:me/template.git" }.to_yaml)
+    Dir.mktmpdir do |dir|
+      root = Pathname.new(dir)
+      root.join(".fork.yml").write({ "name" => "app", "template_url" => "git@github.com:me/template.git" }.to_yaml)
 
-    expect(described_class.config(root.to_s).template).to eq("me/template")
+      expect(described_class.config(root.to_s).template).to eq("me/template")
+    end
   end
 
   it "lets .release_flow.yml name the template instead" do
-    root.join(".fork.yml").write({ "template_url" => "git@github.com:me/template.git" }.to_yaml)
-    root.join(".release_flow.yml").write("template: me/other\n")
+    Dir.mktmpdir do |dir|
+      root = Pathname.new(dir)
+      root.join(".fork.yml").write({ "template_url" => "git@github.com:me/template.git" }.to_yaml)
+      root.join(".release_flow.yml").write("template: me/other\n")
 
-    expect(described_class.config(root.to_s).template).to eq("me/other")
+      expect(described_class.config(root.to_s).template).to eq("me/other")
+    end
   end
 
   it "points bin/release --help at this repository's guide" do

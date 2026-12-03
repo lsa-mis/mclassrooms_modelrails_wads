@@ -41,60 +41,63 @@ RSpec.describe ChangeLanes do
       expect(described_class.classify([ ".github/workflows/deploy.yml" ]).lanes).to eq([ :workflows ])
     end
 
-    it "puts app docs and changelog fragments in the docs lane" do
+    it "puts app docs in the docs lane" do
       expect(described_class.classify([ "app/docs/developer/testing.md" ]).lanes).to eq([ :docs ])
+    end
+
+    it "puts changelog fragments in the docs lane" do
       expect(described_class.classify([ "changelog.d/fix-x.md" ]).lanes).to eq([ :docs ])
     end
   end
 
   context "with a spec tree on disk" do
-    let(:root) { Dir.mktmpdir }
-
-    after { FileUtils.rm_rf(root) }
-
-    def touch(*paths)
-      paths.each do |path|
-        FileUtils.mkdir_p(File.dirname(File.join(root, path)))
-        File.write(File.join(root, path), "")
+    def in_spec_tree(*paths)
+      Dir.mktmpdir do |root|
+        paths.each do |path|
+          FileUtils.mkdir_p(File.dirname(File.join(root, path)))
+          File.write(File.join(root, path), "")
+        end
+        yield root
       end
     end
 
     describe ".specs_for" do
       it "expands the lane's spec globs to the files that exist" do
-        touch("spec/i18n_spec.rb", "spec/locales/shape_spec.rb", "spec/config/vocabulary_fork_spec.rb",
-              "spec/models/user_spec.rb")
+        in_spec_tree("spec/i18n_spec.rb", "spec/locales/shape_spec.rb", "spec/config/vocabulary_fork_spec.rb",
+                     "spec/models/user_spec.rb") do |root|
+          specs = described_class.specs_for(described_class.classify([ "config/locales/en.yml" ]), root:)
 
-        specs = described_class.specs_for(described_class.classify([ "config/locales/en.yml" ]), root:)
-
-        expect(specs).to eq([ "spec/config/vocabulary_fork_spec.rb", "spec/i18n_spec.rb", "spec/locales/shape_spec.rb" ])
+          expect(specs).to eq([ "spec/config/vocabulary_fork_spec.rb", "spec/i18n_spec.rb", "spec/locales/shape_spec.rb" ])
+        end
       end
 
       it "selects nothing for a full plan" do
-        touch("spec/i18n_spec.rb")
-
-        expect(described_class.specs_for(described_class.classify([]), root:)).to eq([])
+        in_spec_tree("spec/i18n_spec.rb") do |root|
+          expect(described_class.specs_for(described_class.classify([]), root:)).to eq([])
+        end
       end
     end
 
     describe ".related_specs" do
       it "maps each path to its conventional spec, keeps the ones that exist, and adds the code smells" do
-        touch("spec/models/user_spec.rb", "spec/requests/admin/users_spec.rb", "spec/requests/admin/users/bulk_spec.rb",
-              "spec/lib/fork_config_spec.rb", "spec/bin/branch_changes_spec.rb", "spec/models/role_spec.rb",
-              "spec/components/ui/badge_component_spec.rb", "spec/code_smells/a_spec.rb", "spec/code_smells/b_spec.rb")
+        in_spec_tree("spec/models/user_spec.rb", "spec/requests/admin/users_spec.rb", "spec/requests/admin/users/bulk_spec.rb",
+                     "spec/lib/fork_config_spec.rb", "spec/bin/branch_changes_spec.rb", "spec/models/role_spec.rb",
+                     "spec/components/ui/badge_component_spec.rb", "spec/code_smells/a_spec.rb",
+                     "spec/code_smells/b_spec.rb") do |root|
+          specs = described_class.related_specs(
+            [ "app/models/user.rb", "app/controllers/admin/users_controller.rb", "lib/fork_config.rb",
+              "bin/branch-changes", "spec/models/role_spec.rb", "app/components/ui/badge_component.html.erb",
+              "app/models/ghost.rb" ],
+            root:
+          )
 
-        specs = described_class.related_specs(
-          [ "app/models/user.rb", "app/controllers/admin/users_controller.rb", "lib/fork_config.rb",
-            "bin/branch-changes", "spec/models/role_spec.rb", "app/components/ui/badge_component.html.erb",
-            "app/models/ghost.rb" ],
-          root:
-        )
-
-        expect(specs).to eq([
-          "spec/bin/branch_changes_spec.rb", "spec/code_smells/a_spec.rb", "spec/code_smells/b_spec.rb",
-          "spec/components/ui/badge_component_spec.rb", "spec/lib/fork_config_spec.rb",
-          "spec/models/role_spec.rb", "spec/models/user_spec.rb",
-          "spec/requests/admin/users/bulk_spec.rb", "spec/requests/admin/users_spec.rb"
-        ])
+          expect(specs).to eq([
+            "spec/bin/branch_changes_spec.rb", "spec/code_smells/a_spec.rb", "spec/code_smells/b_spec.rb",
+            "spec/components/ui/badge_component_spec.rb", "spec/lib/fork_config_spec.rb",
+            "spec/models/role_spec.rb", "spec/models/user_spec.rb",
+            "spec/requests/admin/users/bulk_spec.rb", "spec/requests/admin/users_spec.rb"
+          ])
+        end
       end
     end
   end

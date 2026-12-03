@@ -29,7 +29,7 @@ RSpec.describe "axe gate one-h1 check", type: :system do
     expect(check_ids).not_to include("mc-one-h1")
 
     visit "/rails/view_components/ui/kbd_component/default"
-    expect(page).to have_no_css("h1")
+    expect(page).to have_no_selector(:element, "h1")
     expect(check_ids).not_to include("mc-one-h1")
   end
 end

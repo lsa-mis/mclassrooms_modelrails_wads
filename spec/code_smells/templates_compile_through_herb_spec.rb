@@ -7,18 +7,35 @@ require "tmpdir"
 # Runs `bin/rails herb:check`'s checker on every PR, and the same compile over Lookbook previews, Turbo
 # Streams and public/ pages, so a mismatched tag or unsafe ERB output fails here instead of in a browser.
 RSpec.describe "Code smell: templates compile through Herb" do
-  let(:view_paths) { ActionController::Base.view_paths.select { |resolver| resolver.respond_to?(:all_unbound_templates) } }
+  def view_paths
+    ActionController::Base.view_paths.select { |resolver| resolver.respond_to?(:all_unbound_templates) }
+  end
+
   # Under app/, not Rails.root: CI bundles gems into vendor/bundle inside the repo.
-  let(:app_paths) { view_paths.select { |resolver| resolver.path.to_s.start_with?("#{Rails.root.join('app')}/") } }
-  let(:app_templates_written_against) { 185 }
-  let(:spec_paths) { %w[spec/components/previews spec/support/harness/views].map { |dir| ActionView::FileSystemResolver.new(Rails.root.join(dir)) } }
-  let(:spec_templates_written_against) { 290 }
-  let(:streams_written_against) { 7 }
-  let(:static_pages) { Dir[Rails.root.join("public/*.html")] }
-  let(:static_pages_written_against) { 5 }
+  def app_paths
+    view_paths.select { |resolver| resolver.path.to_s.start_with?("#{Rails.root.join('app')}/") }
+  end
+
+  def app_templates_written_against = 185
+
+  def spec_paths
+    %w[spec/components/previews spec/support/harness/views].map { |dir| ActionView::FileSystemResolver.new(Rails.root.join(dir)) }
+  end
+
+  def spec_templates_written_against = 290
+
+  def streams_written_against = 7
+
+  def static_pages
+    Dir[Rails.root.join("public/*.html")]
+  end
+
+  def static_pages_written_against = 5
 
   # A gem's template that fails, with the issue tracking it upstream; an entry that starts compiling fails below.
-  let(:known_gem_failures) { { "biscuit-rails" => "biscuit/banner/_banner.html.erb (#1341, garethfr/biscuit-rails#5)" } }
+  def known_gem_failures
+    { "biscuit-rails" => "biscuit/banner/_banner.html.erb (#1341, garethfr/biscuit-rails#5)" }
+  end
 
   def html_erb_templates(resolvers)
     resolvers.flat_map(&:all_unbound_templates).select { |template| template.format == :html && template.handler == :erb }

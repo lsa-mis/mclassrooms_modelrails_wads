@@ -2,13 +2,10 @@ require "rails_helper"
 
 RSpec.describe "Magic link sign-in", type: :system do
   describe "existing passwordless user" do
-    let(:user) do
-      u = create(:user)
-      u.update_column(:password_digest, nil)
-      u
-    end
-
     it "sends a magic link and signs the user in when they click it" do
+      user = create(:user)
+      user.update_column(:password_digest, nil)
+
       visit new_session_path
 
       token = request_magic_link(user.email_address)
@@ -22,9 +19,9 @@ RSpec.describe "Magic link sign-in", type: :system do
   end
 
   describe "existing user with password" do
-    let(:user) { create(:user) }
-
     it "sends a magic link and shows a 'use password instead' link" do
+      user = create(:user)
+
       visit new_session_path
 
       # Magic-link is now the default for ALL users; password-holders also land here
@@ -33,7 +30,7 @@ RSpec.describe "Magic link sign-in", type: :system do
 
       # The password escape hatch is inline, so the address never rides in a URL.
       expect(page).to have_css("summary", text: I18n.t("sessions.check_email.use_password"))
-      expect(page).to have_no_css("a[href*='email_address=']")
+      expect(page).to have_no_link(href: /email_address=/)
 
       visit magic_link_callback_path(token: token)
       click_button I18n.t("magic_link_callbacks.confirm.sign_in_button")
@@ -43,14 +40,11 @@ RSpec.describe "Magic link sign-in", type: :system do
   end
 
   describe "expired token" do
-    let(:user) { create(:user) }
-    let(:token) do
-      t = MagicLinkToken.create_for_email(user.email_address)
-      MagicLinkToken.find_by(token_digest: MagicLinkToken.digest(t)).update!(expires_at: 20.minutes.ago)
-      t
-    end
-
     it "rejects the token and shows an error" do
+      user = create(:user)
+      token = MagicLinkToken.create_for_email(user.email_address)
+      MagicLinkToken.find_by(token_digest: MagicLinkToken.digest(token)).update!(expires_at: 20.minutes.ago)
+
       visit magic_link_callback_path(token: token)
 
       expect(page).to have_text(I18n.t("magic_link_callbacks.show.invalid"))
@@ -66,10 +60,10 @@ RSpec.describe "Magic link sign-in", type: :system do
   end
 
   describe "confirmation page accessibility (SEC-5)" do
-    let(:user) { create(:user) }
-    let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
     it "renders the sign-in confirmation accessibly in both themes" do
+      user = create(:user)
+      axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+
       token = MagicLinkToken.create_for_email(user.email_address)
       visit magic_link_callback_path(token: token)
       expect(page).to have_button(I18n.t("magic_link_callbacks.confirm.sign_in_button"))
@@ -80,9 +74,8 @@ RSpec.describe "Magic link sign-in", type: :system do
   end
 
   describe "already-consumed token" do
-    let(:user) { create(:user) }
-
     it "rejects a token that was already used" do
+      user = create(:user)
       raw_token = MagicLinkToken.create_for_email(user.email_address)
 
       visit magic_link_callback_path(token: raw_token)

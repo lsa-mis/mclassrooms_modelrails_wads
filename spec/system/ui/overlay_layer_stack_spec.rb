@@ -17,36 +17,42 @@ require "rails_helper"
 # before the key is ever sent — a spec written that way passes no matter what the Escape
 # handler does.
 RSpec.describe "Overlay layer stack", type: :system do
-  let(:menu) { "[data-menu-target=menu]" }
-  let(:dialog) { "dialog[open]" }
+  def menu_layer = "[data-menu-target=menu]"
+  def dialog = "dialog[open]"
 
   def press_escape
     page.driver.browser.keyboard.type(:Escape)
   end
 
-  before do
+  def open_menu_in_dialog
     visit "/rails/view_components/ui/dialog_component/nested_menu"
     click_button "Open dialog"
     expect(page).to have_css(dialog)
     find("[data-menu-target=trigger]").click
-    expect(page).to have_css(menu)
+    expect(page).to have_css(menu_layer)
   end
 
   it "closes the topmost layer on Escape" do
+    open_menu_in_dialog
+
     press_escape
 
-    expect(page).to have_no_css(menu)
+    expect(page).to have_no_css(menu_layer)
   end
 
   it "leaves the layer beneath it open" do
+    open_menu_in_dialog
+
     press_escape
 
     expect(page).to have_css(dialog)
   end
 
   it "closes the next layer down on a second Escape" do
+    open_menu_in_dialog
+
     press_escape
-    expect(page).to have_no_css(menu)
+    expect(page).to have_no_css(menu_layer)
 
     press_escape
 

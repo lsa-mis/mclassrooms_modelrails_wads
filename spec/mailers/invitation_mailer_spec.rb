@@ -2,15 +2,19 @@ require "rails_helper"
 
 RSpec.describe InvitationMailer, type: :mailer do
   describe "#invite" do
-    let(:invitation) { create(:invitation) }
-
     it "sends to the invitee's email" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.to).to eq([ invitation.email ])
     end
 
     it "includes the accept link" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.body.encoded).to include(invitation.token)
     end
 
@@ -34,17 +38,20 @@ RSpec.describe InvitationMailer, type: :mailer do
     # D4: the invitee has consented to nothing yet, so the invitation does not
     # disclose the workspace's name. It appears once, on the accept/decline page.
     it "does not disclose the workspace name in the body" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.body.encoded).not_to include(invitation.invitable.name)
     end
   end
 
-
   describe "#invite details" do
-    let(:invitation) { create(:invitation) }
-
     it "names the app rather than the workspace in the subject" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.subject).not_to include(invitation.invitable.name)
       expect(mail.subject).to include(I18n.t("application.name"))
     end
@@ -52,12 +59,18 @@ RSpec.describe InvitationMailer, type: :mailer do
     # The inviter is identified by their verified address, not a display name
     # they chose — the address is the part the invitee can actually judge.
     it "identifies the inviter by their address in the body" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.body.encoded).to include(invitation.invited_by.email_address)
     end
 
     it "includes the decline link" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.body.encoded).to include("decline")
     end
   end
@@ -81,9 +94,11 @@ RSpec.describe InvitationMailer, type: :mailer do
 
     it "still sends to an unblocked address" do
       invitation = create(:invitation)
+
       perform_enqueued_jobs do
         described_class.with(invitation: invitation).invite.deliver_later
       end
+
       expect(ActionMailer::Base.deliveries.size).to eq(1)
     end
 
@@ -102,9 +117,11 @@ RSpec.describe InvitationMailer, type: :mailer do
 
     it "does not deliver, stamp, or record for magic links (T12)" do
       invitation = create(:invitation, :magic_link)
+
       perform_enqueued_jobs do
         described_class.with(invitation: invitation).invite.deliver_later
       end
+
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(Invitation.find(invitation.id)).not_to be_suppressed
       expect(ActivityLog.where(action: "invitation.delivery_suppressed").count).to eq(0)
@@ -112,9 +129,9 @@ RSpec.describe InvitationMailer, type: :mailer do
   end
 
   describe "the \"Don't invite me again\" link (#951)" do
-    let(:invitation) { create(:invitation) }
-
     it "puts a signed block-confirmation link in both parts of the invitation mail" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
       html = mail.html_part.body.decoded
       text = mail.text_part.body.decoded

@@ -47,8 +47,11 @@ bin/fork
 `bin/fork` runs **before** `bin/setup`. It asks for:
 
 - the project name (default: the folder's name, snake_cased),
+- the display name people see (default: the project name, capitalized),
 - the tenancy preset,
 - the support address users write to,
+- the domain the app will live at, which becomes `RAILS_HOST` in
+  `config/deploy.yml` (blank leaves it for later),
 - whether to create the GitHub repo, its owner (you or one of your
   organizations), and whether it's public (the default) or private,
 - whether a second person approves PRs (default: no, you merge your own).
@@ -64,7 +67,7 @@ can read what it did, and finish by hand if you ever need to. Without the `gh`
 CLI, it lists the GitHub steps instead.
 
 ```bash
-bin/fork --name my_app --display-name "My App" --preset personal --support-email help@my-app.com --github YOU --yes
+bin/fork --name my_app --display-name "My App" --preset personal --support-email help@my-app.com --domain app.my-app.com --github YOU --yes
 bin/fork --dry-run    # print the plan, change nothing
 ```
 
@@ -230,7 +233,7 @@ bin/setup
 remote (push disabled), activates the merge driver, points `gh` at your fork,
 and writes the fork's recorded tenancy preset into their `.env`. Those are
 per-clone, not per-fork, which is why they live in setup rather than in the one-time script.
-It also installs the git hooks (see [Getting started](getting-started#gate-1-local-lefthook-pre-push));
+It also installs the git hooks (see [Before You Push](before-you-push));
 a clone that skipped `bin/setup` checks nothing until CI does.
 
 > Teammates need **read access to the upstream template repository** for the
@@ -253,7 +256,7 @@ find again.
 | Docker image name | `config/deploy.yml` (`image:`) | Must match your registry path |
 | Storage volume names | `config/deploy.yml` (`volumes:`) | Renaming later orphans the old volume — do it before first deploy |
 | Brand strings | `config/locales/en/brand.en.yml` | Product name, description, copyright — fork-owned, one file |
-| Brand colors | `config/locales/en/brand.en.yml`'s visual twin: `app/assets/tailwind/tokens/_brand.css` | Optional — swap the primary palette family here (the file's header says how); re-prove AAA in CI |
+| Brand colors | `config/locales/en/brand.en.yml`'s visual twin: `app/assets/tailwind/tokens/_brand.css` | Optional — swap the primary palette family here (the file's header says how); re-prove AAA in CI. Pages inside a workspace keep the workspace's own color ([what `_brand.css` does not reach](ui-patterns#what-_brandcss-does-not-reach)) |
 | Brand mark | `app/views/shared/_site_mark.html.erb` (one `<svg>`, nothing else) + the icon set in `public/` | Replace wholesale; keep `fill="currentColor"`, `aria-hidden="true"`, and a `viewBox` with no width/height ([Extending](extending#customizing-the-site-logo)) |
 | Vocabulary | `config/vocabulary.local.yml` | Your names for workspace and project (singular + plural); every template string follows ([i18n](i18n#vocabulary)) |
 | Marketing copy | `config/locales/en/pages.en.yml` + `app/views/pages/` | Fork-owned — rewrite wholesale |
@@ -270,7 +273,7 @@ Then verify nothing was missed:
 ```bash
 grep -ri modelrails . \
   --exclude-dir={.git,tmp,log,coverage,storage,vendor}
-bundle exec rspec
+bin/parallel-rspec
 ```
 
 Expected leftovers: references to the **modelrails_ui** design-system gem
@@ -293,18 +296,18 @@ bin/rails credentials:edit --environment production
 `bin/mail-setup` handles the mail half of this: it creates the production credentials if
 they don't exist, adds the provider's login, and updates `config/deploy.yml`.
 
-Add OAuth keys and `mailer.from` (structure in [Getting Started](/docs/developer/getting-started)),
+Add OAuth keys and `mailer.from` (structure in [Local Development](/docs/developer/local-development)),
 and to production the mail provider's login as `smtp.user_name` and `smtp.password`
 ([Deployment](/docs/developer/deployment#4-configure-outbound-mail)) and, once
 backups go to a bucket, its key as `object_storage.access_key_id` and
-`object_storage.secret_access_key` ([Deployment](/docs/developer/deployment#move-to-a-bucket-when-the-data-matters)).
+`object_storage.secret_access_key` ([Backups](/docs/developer/backups#move-to-a-bucket-when-the-data-matters)).
 Commit your `.yml.enc` files; the `.key` files stay gitignored. Kamal builds the
 image from a clone of the commit, so an uncommitted credentials file never
 reaches production, and the app refuses to boot without it. `.kamal/secrets`
 takes `RAILS_MASTER_KEY` from the deploying environment, else reads
 `config/credentials/production.key`.
 
-Personal data — email addresses, names, company names — is encrypted at rest
+Personal data — email addresses and names — is encrypted at rest
 with Active Record Encryption, and **production refuses to boot without the
 keys**. Generate them once and paste the block into the production credentials:
 
@@ -322,8 +325,8 @@ wherever the credentials key is backed up, because losing it loses every
 email lookup. Which columns, and why some are deterministic:
 [Security](/docs/developer/security#personal-data-at-rest).
 
-For production you'll also set `RAILS_HOST` and choose a signup mode — see
-`.env.example`, [Presets](presets), and [Deployment](deployment). The tenancy
+For production you'll also set `RAILS_HOST` (unless you gave `bin/fork` a
+domain) and choose a signup mode — see `.env.example`, [Presets](presets), and [Deployment](deployment). The tenancy
 preset needs nothing more: production uses the one `bin/fork` recorded in
 `.fork.yml`, and a `WORKSPACE_ON_SIGNUP` set in the environment overrides it.
 
@@ -389,12 +392,12 @@ on every sync.
 | `app/views/pages/**`, `app/controllers/pages_controller.rb` | Your marketing/static pages. A layout of your own for them must render `shared/toasts`: email verification lands on `/` with its message |
 | `spec/system/pages/**`, `spec/requests/pages_spec.rb` | The tests for those pages — rewrite them with the pages |
 | `config/routes/app.rb` | Your product's routes (loaded by `draw(:app)`) |
-| `.rubocop/app.yml` | Your RuboCop overrides — turn a house cop off here, with the reason ([Getting started](getting-started#turning-a-house-cop-off-in-your-fork)) |
+| `.rubocop/app.yml` | Your RuboCop overrides — turn a house cop off here, with the reason ([below](#turning-a-house-cop-off-in-your-fork)) |
 | `config/markdowndocs_categories.local.yml` | Registers your own docs pages on this `/docs` index |
 | `config/initializers/project_tools.rb` | The template's project-tools registry seam; this fork carries no Project domain, so the file is absent here |
 | `app/assets/tailwind/tokens/_brand.css` | Brand-color overrides — swap the primary palette family (the file's header says how) |
 | `app/views/shared/_site_mark.html.erb` | The brand mark — a file that is one `<svg>` ([Extending](extending#customizing-the-site-logo)) |
-| `public/icon.svg`, `public/icon.png`, `public/icon-192.png`, `public/icon-512.png`, `public/apple-touch-icon.png`, `public/favicon.ico` | The favicon and PWA icon set — same artwork, same filenames and sizes ([Getting started](getting-started#favicon-and-pwa-icons)) |
+| `public/icon.svg`, `public/icon.png`, `public/icon-192.png`, `public/icon-512.png`, `public/apple-touch-icon.png`, `public/favicon.ico` | The favicon and PWA icon set — same artwork, same filenames and sizes ([Extending](extending#favicon-and-pwa-icons)) |
 | `config/vocabulary.local.yml` | Your product's nouns — any subset; `config/vocabulary.yml` fills the rest ([i18n](i18n#vocabulary)) |
 | `app/helpers/operations/fork_nav_helper.rb` | Your own operations pages for the operations nav, as `[label, path]` pairs |
 | `config/required_production_config.local.yml`, `config/credentials/production.local.yml.example` | Your own production inputs, described in the catalog's format (never their values), and the credentials example file generated from them |
@@ -472,6 +475,18 @@ These constants are yours to change and are **not** merge-frozen: an upstream ch
 - `NotificationPreferences::NEVER_CAP_DAYS` — what a pre-PR-5 "Never" choice reads as
 - `ActivityLogRetentionSweepJob::SECURITY_RETENTION_FLOOR` — how long credential-event audit rows are kept, regardless of the general window
 - `hotcell/config.rb` and the Hot Cell accessory's `cpus`/`memory` — the sandbox's limits, sized to your host ([Hot Cell](/docs/developer/hot-cell), Tune it)
+
+### Turning a house cop off in your fork
+
+Base ships eight house cops under `lib/rubocop` (`ModelRails/*`), configured in the base-owned `.rubocop/house.yml` and on by default. They are rules about how base writes code — the same kind of thing as the omakase config it inherits — and your fork is free to disagree with any of them. Do it in the fork-owned `.rubocop/app.yml`, which upstream never touches (`merge=ours`), with the reason on the line above:
+
+```yaml
+# Our admin area keeps a few verb routes on purpose; see ADR-7.
+ModelRails/RestfulActions:
+  Enabled: false
+```
+
+That is a decision with a name, which is what a reviewer or an agent reads first. It is not the place for offenses in code you inherited or wrote before a cop landed: those belong in `.rubocop_todo.yml`, which grandfathers by path and shrinks as files are fixed, while `app.yml` changes the rule itself. Never edit `.rubocop/house.yml` or `.rubocop.yml` in a fork; both are base-owned and every upstream sync would conflict.
 
 ### How the merge driver actually behaves
 
@@ -552,7 +567,10 @@ bin/sync
    merge commit, once its checks pass. Merging it starts your next release
    like any other PR.
 
-If `next` already has the template's latest release, it says so and stops.
+`bin/sync` brings in releases only, not the template's work in progress: a fix
+merged into the template reaches your fork once the template ships it in a
+release. If `next` already has the template's latest release, it says so,
+counts any template changes not released yet, and stops.
 It needs a clean working tree, an `upstream` remote (`bin/setup` adds it) and
 the GitHub CLI, signed in. Like `bin/setup`, it points `gh` at your fork, not
 the template, so a clone set up before setup did that is fixed on its next sync.
@@ -589,6 +607,13 @@ git log --diff-filter=R --stat origin/next..upstream/main      # what moved — 
 Read the template's release notes on its GitHub releases page: breaking changes
 and migrations are called out there. If a change sounds structural (schema,
 `deploy.yml`), read its PR before syncing, not after.
+
+A release that drops a column usually follows one that stopped using it, but
+not always: the changelog says which. If you deploy, check that the release
+before the drop no longer uses the column, and deploy that one first. Where it
+still does, stop the old processes before migrating. `bin/docker-entrypoint`
+migrates before the new server starts, so an old process still using the column
+would fail.
 
 Then check whether upstream touched files **you own** — those changes will NOT
 arrive through the merge (the driver keeps yours):
@@ -642,8 +667,11 @@ CI runs the suite on the PR. Locally, on the sync branch:
 
 ```bash
 bin/rails db:migrate    # upstream may ship migrations
-bundle exec rspec
+bin/parallel-rspec
 ```
+
+`bin/parallel-rspec` is the full-suite command the Quickstart and CI use; see
+[Three ways to run the suite](testing#three-ways-to-run-the-suite).
 
 ### If something looks wrong after the merge
 
@@ -720,7 +748,7 @@ Three guardrails before you open the PR:
   before regenerating (see [Components](components)). The suite's invariant
   fails if the ignore is removed. Rails and `rspec-rails` come from git
   commits too, and are ignored and moved by hand the same way (see
-  [Getting started](getting-started)).
+  [Local Development](local-development)).
 - **Fetching a URL a user typed?** Read the outbound-request (SSRF) posture
   in [Security](security) first — the template deliberately ships no
   fetch-by-URL feature, and the first fork that adds one owns the pinning.

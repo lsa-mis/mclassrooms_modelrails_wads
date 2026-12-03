@@ -2,21 +2,9 @@
 
 require "rails_helper"
 
-# W1-1 (2026-08-22 view-layer audit (internal)): at tablet/phone widths the
-# members table's trailing columns — including every row's action links —
-# were clipped unreachable by an overflow-hidden wrapper. Tables now sit in
-# a UI::ScrollArea region: horizontally scrollable, keyboard-focusable, and
-# named — with pagination OUTSIDE the region so it stays put while the table
-# scrolls. The project-memberships table carried the identical wrapper
-# pattern and is covered here too (panel checkpoint 1).
-#
-# The axe assertion runs INSIDE each viewport block (the teardown audit fires
-# after the restore, at the desktop width; see spec/support/responsive_viewport.rb).
+# W1-1: at tablet/phone widths tables sit in a UI::ScrollArea region (scrollable, focusable, named), pagination outside it.
+# The axe assertion runs INSIDE each viewport block: the teardown audit fires after the restore (spec/support/responsive_viewport.rb).
 RSpec.describe "Tables at narrow viewports", type: :system do
-  let(:user) { create(:user, first_name: "Owner", last_name: "User") }
-
-  before { sign_in_via_form(user) }
-
   def scroll_region(label)
     find("[role='region'][aria-label='#{label}']")
   end
@@ -41,16 +29,15 @@ RSpec.describe "Tables at narrow viewports", type: :system do
   end
 
   describe "workspace members table" do
-    let(:workspace) { create(:workspace) }
-
-    before do
+    it "keeps row actions reachable at 768px via a scrollable, keyboard-focusable region" do
+      user = create(:user, first_name: "Owner", last_name: "User")
+      workspace = create(:workspace)
       create(:membership, :owner, user: user, workspace: workspace)
       alice = create(:user, first_name: "Alice", last_name: "Anderson",
                             email_address: "alice.anderson@engineering.example.com")
       create(:membership, :admin, user: alice, workspace: workspace)
-    end
+      sign_in_via_form(user)
 
-    it "keeps row actions reachable at 768px via a scrollable, keyboard-focusable region" do
       with_viewport(ResponsiveViewport::TABLET) do
         visit workspace_members_path(workspace)
 

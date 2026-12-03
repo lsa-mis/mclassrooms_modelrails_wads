@@ -5,21 +5,23 @@ require "rails_helper"
 # Owner row renders without an Edit-role link and role pickers omit Owner —
 # the branches the owner-actor spec never renders.
 RSpec.describe "Members role authorization (admin actor)", type: :system do
-  let(:owner) { create(:user, first_name: "Olivia", last_name: "Owner") }
-  let(:admin) { create(:user, first_name: "Adam", last_name: "Admin", password: "SecureP@ssw0rd123!") }
-  let(:workspace) { create(:workspace, max_members: 50) }
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
-  before do
+  def sign_in_as_admin_of_new_workspace
+    owner = create(:user, first_name: "Olivia", last_name: "Owner")
+    admin = create(:user, first_name: "Adam", last_name: "Admin", password: "SecureP@ssw0rd123!")
+    workspace = create(:workspace, max_members: 50)
     %w[admin member viewer].each { |slug| Role.system_default!(slug) }
     create(:membership, :owner, user: owner, workspace: workspace)
     create(:membership, :admin, user: admin, workspace: workspace)
 
     sign_in_via_form(admin)
     expect(page).to have_css("#user-menu-button")
+    [ owner, workspace ]
   end
 
   it "renders the members index (owner row has no edit link) accessibly in both themes" do
+    owner, workspace = sign_in_as_admin_of_new_workspace
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+
     visit workspace_members_path(workspace)
     within "##{ActionView::RecordIdentifier.dom_id(workspace.memberships.find_by(user: owner))}" do
       expect(page).not_to have_link(I18n.t("workspaces.members.index.edit_role"))
@@ -30,6 +32,9 @@ RSpec.describe "Members role authorization (admin actor)", type: :system do
   end
 
   it "renders the invitation form (Owner omitted from the role select) accessibly in both themes" do
+    _owner, workspace = sign_in_as_admin_of_new_workspace
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+
     visit new_workspace_invitation_path(workspace)
     expect(page).to have_select(I18n.t("workspaces.invitations.new.role_label"))
     within "select" do

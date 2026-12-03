@@ -97,7 +97,7 @@ RSpec.describe UI::BadgeComponent, type: :component do
   it "renders an anchor when href: is given" do
     render_inline(described_class.new("Docs", href: "/docs"))
 
-    expect(page).to have_css("a[href='/docs']", text: "Docs")
+    expect(page).to have_link("Docs", href: "/docs")
   end
 
   # Anchors are the one focusable badge path — focus-ring must render there (WCAG 2.4.7);

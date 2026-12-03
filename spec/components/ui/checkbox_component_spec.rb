@@ -6,7 +6,7 @@ RSpec.describe UI::CheckboxComponent, type: :component do
   it "renders a checkbox input" do
     render_inline(described_class.new(label: "Accept terms", name: "terms"))
 
-    expect(page).to have_css("input[type='checkbox']")
+    expect(page).to have_field(type: "checkbox")
   end
 
   it "renders with AAA semantic tokens" do
@@ -20,10 +20,10 @@ RSpec.describe UI::CheckboxComponent, type: :component do
   it "associates the label via for matching the input id" do
     render_inline(described_class.new(label: "Accept terms", name: "terms"))
 
-    input_id = page.find("input[type='checkbox']")[:id]
+    input_id = page.find(:field, type: "checkbox")[:id]
 
     expect(input_id).not_to be_nil
-    expect(page).to have_css("label[for='#{input_id}']", text: "Accept terms")
+    expect(page).to have_selector(:label, "Accept terms", for: input_id)
   end
 
   # Fallback id: with NEITHER id nor name, the input STILL has an id and the
@@ -31,17 +31,17 @@ RSpec.describe UI::CheckboxComponent, type: :component do
   it "associates the label even without an id or name" do
     render_inline(described_class.new(label: "Accept terms"))
 
-    input_id = page.find("input[type='checkbox']")[:id]
+    input_id = page.find(:field, type: "checkbox")[:id]
 
     expect(input_id).not_to be_nil
     expect(input_id.to_s).not_to be_empty
-    expect(page).to have_css("label[for='#{input_id}']", text: "Accept terms")
+    expect(page).to have_selector(:label, "Accept terms", for: input_id)
   end
 
   it "sets the checked attribute when checked" do
     render_inline(described_class.new(label: "Accept terms", name: "terms", checked: true))
 
-    expect(page).to have_css("input[type='checkbox'][checked]")
+    expect(page).to have_field(type: "checkbox", checked: true)
   end
 
   it "sets aria-invalid when invalid" do

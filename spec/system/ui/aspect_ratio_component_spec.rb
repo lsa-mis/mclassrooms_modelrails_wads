@@ -16,9 +16,10 @@ require "rails_helper"
 # a11y (an `<img>` with `alt`), and a real contrast failure inside the scope would
 # still fail this spec.
 RSpec.describe "AspectRatio component accessibility", type: :system do
-  # `let`, not a top-level constant (a constant inside describe leaks to ::SCOPE and
-  # collides across scoped 0b specs → axe scopes to the wrong selector).
-  let(:scope) { [ "#ar-scope" ] }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def scope
+    [ "#ar-scope" ]
+  end
 
   it "default: renders a 16:9 ratio wrapper framing the slotted image; AAA in both themes" do
     visit "/rails/view_components/ui/aspect_ratio_component/default"

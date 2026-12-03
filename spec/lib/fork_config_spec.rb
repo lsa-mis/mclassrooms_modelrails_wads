@@ -4,32 +4,38 @@ require "tmpdir"
 RSpec.describe ForkConfig do
   around do |example|
     Dir.mktmpdir do |dir|
-      @root = Pathname.new(dir)
-      example.run
+      Dir.chdir(dir) { example.run }
     end
   end
 
-  def record(yaml) = @root.join(".fork.yml").write(yaml)
-  def defaults = described_class.read(@root).tenancy_defaults
+  def fork_root = Pathname.pwd
 
-  it "has recorded nothing in the template, and something once bin/fork has run" do
-    expect(described_class.read(@root)).not_to be_recorded
+  def record(yaml) = fork_root.join(".fork.yml").write(yaml)
+  def defaults = described_class.read(fork_root).tenancy_defaults
 
+  it "has recorded nothing in the template" do
+    expect(described_class.read(fork_root)).not_to be_recorded
+  end
+
+  it "has recorded something once bin/fork has run" do
     record("name: my_app\n")
 
-    expect(described_class.read(@root)).to be_recorded
+    expect(described_class.read(fork_root)).to be_recorded
   end
 
   it "has recorded nothing when .fork.yml holds no mapping" do
     record("just a sentence\n")
 
-    expect(described_class.read(@root)).not_to be_recorded
-    expect(described_class.read(@root).preset).to be_nil
+    config = described_class.read(fork_root)
+
+    expect(config).not_to be_recorded
+    expect(config.preset).to be_nil
   end
 
   it "reads the decisions bin/fork wrote" do
     record("name: my_app\nproduct_name: My App\npreset: none\ntemplate_url: git@github.com:someone/modelrails_base.git\n")
-    config = described_class.read(@root)
+
+    config = described_class.read(fork_root)
 
     expect([ config.name, config.product_name, config.preset, config.template_url ])
       .to eq([ "my_app", "My App", "none", "git@github.com:someone/modelrails_base.git" ])
@@ -65,23 +71,26 @@ RSpec.describe ForkConfig do
   end
 
   describe ".tenancy_env" do
-    before { record("name: my_app\npreset: shared\n") }
-
     it "takes the recorded preset when the environment sets none" do
-      expect(described_class.tenancy_env(@root, env: {}, test: false))
+      record("name: my_app\npreset: shared\n")
+
+      expect(described_class.tenancy_env(fork_root, env: {}, test: false))
         .to eq("WORKSPACE_ON_SIGNUP" => "shared", "TENANCY_SHARED_WORKSPACE_SLUG" => "my_app")
     end
 
     it "lets the environment override the record" do
+      record("name: my_app\npreset: shared\n")
       env = { "WORKSPACE_ON_SIGNUP" => "personal", "PATH" => "/bin" }
 
-      expect(described_class.tenancy_env(@root, env:, test: false))
+      expect(described_class.tenancy_env(fork_root, env:, test: false))
         .to eq("WORKSPACE_ON_SIGNUP" => "personal", "TENANCY_SHARED_WORKSPACE_SLUG" => "my_app")
     end
 
     # A fork's suite pins the template's default preset; following the record would fail hundreds of specs.
     it "ignores the record under test" do
-      expect(described_class.tenancy_env(@root, env: {}, test: true)).to be_empty
+      record("name: my_app\npreset: shared\n")
+
+      expect(described_class.tenancy_env(fork_root, env: {}, test: true)).to be_empty
     end
   end
 

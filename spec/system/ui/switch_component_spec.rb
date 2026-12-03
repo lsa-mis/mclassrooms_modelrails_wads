@@ -16,10 +16,9 @@ require "rails_helper"
 RSpec.describe "Switch component accessibility and visual transition", type: :system do
   preview = "/rails/view_components/ui/switch_component"
 
-  # `let`, not locals (helper defs can't reach describe-body locals) and not
-  # constants (#607/#608) — see spec/code_smells/no_object_level_spec_constants_spec.rb.
-  let(:track_selector) { 'input[role="switch"] + span' }
-  let(:thumb_selector) { 'span[aria-hidden="true"]' }
+  # Methods, not locals or constants: helper defs read them (#607/#608).
+  def track_selector = 'input[role="switch"] + span'
+  def thumb_selector = 'span[aria-hidden="true"]'
 
   # Read computed styles for the track + thumb off the live page.
   # `cdp_evaluate` returns a Hash with STRING keys; symbolize at the boundary so

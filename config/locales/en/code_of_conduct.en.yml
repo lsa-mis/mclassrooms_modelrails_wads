@@ -1,0 +1,34 @@
+# Change revised_on whenever you change the words: everyone who agreed before that date is asked again.
+en:
+  code_of_conduct:
+    revised_on: "2026-11-30"
+    intro: "%{app_name} is for people working together. This code says what everyone here agrees to, so each person can take part safely and do good work."
+    expected:
+      heading: "What we expect"
+      respect: "Treat people with respect, including people you disagree with."
+      welcome: "Make people of every background and identity welcome."
+      feedback: "Give feedback about the work, not the person, and take it the same way."
+      privacy: "Keep what others share with you private unless they say you can pass it on."
+    unacceptable:
+      heading: "What isn't acceptable"
+      harassment: "Harassment, threats or intimidation, in public or in private."
+      demeaning: "Insults, slurs, or demeaning remarks about anyone's identity, body or background."
+      unwanted: "Sexual content or attention that someone hasn't asked for."
+      exposure: "Sharing someone's personal information without their permission."
+      misuse: "Spam, deception, or using %{app_name} to break the law."
+    reporting:
+      heading: "If something goes wrong"
+      body: "If someone's behavior worries you, tell the people who run %{app_name}. Reports are read in confidence, and nobody is punished for reporting in good faith."
+    consequences:
+      heading: "What happens next"
+      body: "The people who run %{app_name} decide what to do about a report. That can mean a warning, removing what was posted, or suspending an account."
+      scope: "This code applies everywhere in %{app_name}: in every %{workspace}, and between any two people who meet here."
+  code_of_conducts:
+    show:
+      title: "Code of conduct"
+      lede: "Everyone who uses %{app_name} agrees to treat each other this way."
+      revised: "Last revised %{date}."
+      agree: "I agree"
+      sign_out: "Sign out instead"
+    update:
+      agreed: "Thanks for agreeing to the code of conduct."

@@ -20,10 +20,10 @@ require "rails_helper"
 # state most likely to surface an AAA contrast regression (the `.text-danger`
 # token on `bg-surface-raised` in dark mode). Auditing it proves invalid-state AAA.
 RSpec.describe "Form control accessibility", type: :system do
-  # `let` (read inside the audit def) / locals (drive class-level example
-  # generation) — bare constants land on Object and collide across parallel
-  # workers (#607/#608).
-  let(:preview_host) { "/rails/view_components" }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def preview_host
+    "/rails/view_components"
+  end
 
   # component => { scenario => selector that proves the control/role rendered }
   representative = {

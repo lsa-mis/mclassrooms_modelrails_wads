@@ -34,12 +34,10 @@ RSpec.describe Tenanted, type: :model do
   end
 
   describe ".for_current_workspace" do
-    let(:workspace1) { create(:workspace) }
-    let(:workspace2) { create(:workspace) }
-
     it "returns only records belonging to Current.workspace" do
+      workspace1 = create(:workspace)
       record1 = TenantedTestRecord.create!(workspace: workspace1)
-      record2 = TenantedTestRecord.create!(workspace: workspace2)
+      record2 = TenantedTestRecord.create!(workspace: create(:workspace))
       Current.workspace = workspace1
 
       expect(TenantedTestRecord.for_current_workspace).to include(record1)
@@ -47,7 +45,7 @@ RSpec.describe Tenanted, type: :model do
     end
 
     it "returns none when Current.workspace is nil" do
-      TenantedTestRecord.create!(workspace: workspace1)
+      TenantedTestRecord.create!(workspace: create(:workspace))
       Current.workspace = nil
 
       expect(TenantedTestRecord.for_current_workspace).to be_empty

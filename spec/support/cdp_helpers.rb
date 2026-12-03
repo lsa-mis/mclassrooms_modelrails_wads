@@ -20,7 +20,7 @@ module CdpHelpers
   # Await an async expression. The JS must resolve by calling the LAST argument:
   # `...then(v => arguments[arguments.length - 1](v))`. Returns the resolved value.
   def cdp_evaluate_async(js, wait: 20)
-    cdp_browser.evaluate_async(js, wait)
+    cdp_browser.evaluate("await new Promise(function (resolve) { (function () { #{js}\n }).call(null, resolve) })", timeout: wait)
   end
 
   # Register a script that runs before page scripts on every SUBSEQUENT
@@ -66,25 +66,21 @@ module CdpHelpers
     cdp_command("Emulation.setEmulatedMedia", features: [ { name: "prefers-reduced-motion", value: "reduce" } ])
   end
 
-  # Network interception (Playwright's page.route(pattern, handler)). Ferrum
-  # uses a global `browser.on(:request)` callback + `browser.network.intercept`
-  # rather than a per-route handler, so this is a THIN WRAPPER, not 1:1:
-  # matches by substring/regex against the request URL and yields the matched
-  # Ferrum::Network::InterceptedRequest to the block, which MUST call
-  # `.continue`, `.abort`, or `.respond(**opts)` on it. Non-matching requests
-  # are auto-continued — every request must get one of those three calls or
-  # ferrum leaves it hanging indefinitely.
-  #
-  #   cdp_intercept(%r{/settings/avatar}) do |request|
-  #     patch_count += 1 if request.method == "PATCH"
-  #     sleep 1 if request.method == "PATCH" # example: delay to widen a race window
-  #     request.continue
-  #   end
+  # The block gets each matching request and must continue, abort or respond to it;
+  # a non-match falls through to later intercepts, then ferrum's default continue.
   def cdp_intercept(pattern)
     cdp_browser.network.intercept
     cdp_browser.on(:request) do |request|
       matched = pattern.is_a?(Regexp) ? request.match?(pattern) : request.url.include?(pattern)
-      matched ? yield(request) : request.continue
+      next unless matched
+
+      request.status = :held # ferrum continues an unhandled request when the block returns
+      begin
+        yield(request)
+      rescue StandardError
+        request.continue if request.status?(:held)
+        raise
+      end
     end
   end
 

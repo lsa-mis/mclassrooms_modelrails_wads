@@ -8,13 +8,15 @@ require "rails_helper"
 RSpec.describe "Tabs keyboard model", type: :system do
   def selected = page.find("[role=tab][aria-selected=true]").text
 
-  describe "horizontal + automatic (the defaults)" do
-    before do
-      visit "/rails/view_components/ui/tabs_component/basic"
-      find("[role=tab]", text: "Profile").click
-    end
+  def open_tabs_on_profile(scenario)
+    visit "/rails/view_components/ui/tabs_component/#{scenario}"
+    find("[role=tab]", text: "Profile").click
+  end
 
+  describe "horizontal + automatic (the defaults)" do
     it "moves and activates with ArrowRight" do
+      open_tabs_on_profile("basic")
+
       cdp_press(:Right)
 
       expect(selected).to eq("Password")
@@ -22,6 +24,8 @@ RSpec.describe "Tabs keyboard model", type: :system do
 
     # The control that proves the vertical case below is not vacuous.
     it "ignores ArrowDown" do
+      open_tabs_on_profile("basic")
+
       cdp_press(:Down)
 
       expect(selected).to eq("Profile")
@@ -29,18 +33,17 @@ RSpec.describe "Tabs keyboard model", type: :system do
   end
 
   describe "vertical" do
-    before do
-      visit "/rails/view_components/ui/tabs_component/vertical"
-      find("[role=tab]", text: "Profile").click
-    end
-
     it "moves and activates with ArrowDown" do
+      open_tabs_on_profile("vertical")
+
       cdp_press(:Down)
 
       expect(selected).to eq("Password")
     end
 
     it "ignores ArrowRight" do
+      open_tabs_on_profile("vertical")
+
       cdp_press(:Right)
 
       expect(selected).to eq("Profile")
@@ -48,12 +51,9 @@ RSpec.describe "Tabs keyboard model", type: :system do
   end
 
   describe "manual activation" do
-    before do
-      visit "/rails/view_components/ui/tabs_component/manual"
-      find("[role=tab]", text: "Profile").click
-    end
-
     it "moves focus without revealing the panel" do
+      open_tabs_on_profile("manual")
+
       cdp_press(:Right)
 
       expect(focused_text).to eq("Password")
@@ -61,6 +61,8 @@ RSpec.describe "Tabs keyboard model", type: :system do
     end
 
     it "reveals the focused panel on Enter" do
+      open_tabs_on_profile("manual")
+
       cdp_press(:Right)
       cdp_press(:Enter)
 

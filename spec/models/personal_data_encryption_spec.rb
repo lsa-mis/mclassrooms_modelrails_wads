@@ -83,9 +83,8 @@ RSpec.describe "personal data at rest" do
   end
 
   describe Invitation do
-    let(:workspace) { create(:workspace) }
-
     it "stores email as ciphertext, deterministic so the pending-invite index still enforces" do
+      workspace = create(:workspace)
       invitation = create(:invitation, invitable: workspace, email: "ada@example.com")
       twin = build(:invitation, invitable: workspace, email: "ADA@Example.com")
 
@@ -97,10 +96,10 @@ RSpec.describe "personal data at rest" do
   describe MagicLinkToken do
     it "stores email as ciphertext, deterministic so one unconsumed token per address still holds" do
       first = MagicLinkToken.create_for_email("ada@example.com")
-
       expect(envelope?(MagicLinkToken.find_valid(first).ciphertext_for(:email))).to be(true)
 
       MagicLinkToken.create_for_email("ADA@Example.com")
+
       expect(MagicLinkToken.find_valid(first)).to be_nil
     end
   end

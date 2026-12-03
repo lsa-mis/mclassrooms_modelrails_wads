@@ -5,20 +5,15 @@ require "rails_helper"
 # Fork: the template drives its document form; this directory's Lexxy field is the admin
 # announcement body, so the same chrome is checked there.
 RSpec.describe "Lexxy editor chrome", type: :system do
-  let!(:workspace) { create(:workspace, slug: "lexxy-chrome-workspace", personal: false) }
-
-  before do
+  def sign_in_as_admin
+    workspace = create(:workspace, slug: "lexxy-chrome-workspace", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    admin = create(:user)
+    Membership.find_by!(user: admin, workspace: workspace).update!(role: Role.system_default!("admin"))
+    sign_in_via_form(admin)
+    workspace
   end
-
-  let(:admin) do
-    user = create(:user)
-    Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
-    user
-  end
-
-  before { sign_in_via_form(admin) }
 
   def box_height(selector)
     page.evaluate_script("document.querySelector(#{selector.to_json}).getBoundingClientRect().height")
@@ -31,6 +26,8 @@ RSpec.describe "Lexxy editor chrome", type: :system do
   end
 
   it "shows a toolbar whose buttons meet the 44px target floor" do
+    sign_in_as_admin
+
     visit new_admin_announcement_path(slot: "home_page")
 
     expect(page).to have_css("lexxy-toolbar button[name='bold']")
@@ -39,6 +36,8 @@ RSpec.describe "Lexxy editor chrome", type: :system do
   end
 
   it "rings the whole editor, not the text inside it, when the text has focus" do
+    sign_in_as_admin
+
     visit new_admin_announcement_path(slot: "home_page")
     find("lexxy-editor [contenteditable='true']").click
 
@@ -46,7 +45,16 @@ RSpec.describe "Lexxy editor chrome", type: :system do
     expect(outline_of("lexxy-editor [contenteditable='true']")).to start_with("none")
   end
 
+  it "gives the editor Lexxy's content styles" do
+    sign_in_as_admin
+
+    visit new_admin_announcement_path(slot: "home_page")
+
+    expect(page).to have_css("lexxy-editor.lexxy-content")
+  end
+
   it "shows a list's markers while editing it" do
+    workspace = sign_in_as_admin
     announcement = create(:announcement, workspace: workspace, body: "<ul><li>First point</li></ul>")
 
     visit edit_admin_announcement_path(announcement)

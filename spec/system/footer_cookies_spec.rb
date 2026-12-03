@@ -73,7 +73,7 @@ RSpec.describe "Footer: Cookie settings reopens Biscuit banner", type: :system d
   end
 
   describe "manage-mode banner (reopened after a fresh page load with consent already given)" do
-    before do
+    def visit_with_consent_given
       visit new_session_path # establish the domain before setting a cookie on it
       page.driver.browser.cookies.set(
         name: "biscuit_consent",
@@ -84,6 +84,8 @@ RSpec.describe "Footer: Cookie settings reopens Biscuit banner", type: :system d
     end
 
     it "renders the banner hidden server-side (no flash), reopens on the footer click, and passes AAA" do
+      visit_with_consent_given
+
       expect(page).to have_css("[data-biscuit-target='banner'][hidden]", visible: :hidden)
 
       within("footer") { click_button I18n.t("footer.cookie_settings") }
@@ -104,6 +106,8 @@ RSpec.describe "Footer: Cookie settings reopens Biscuit banner", type: :system d
     end
 
     it "offers Cancel: dismisses without changing consent, discards toggles, and closes on Escape" do
+      visit_with_consent_given
+
       within("footer") { click_button I18n.t("footer.cookie_settings") }
       expect(page).to have_css("[data-biscuit-target='banner']:not([hidden])", wait: 2)
       expect(page).to have_button(I18n.t("cookie_consent.cancel"))

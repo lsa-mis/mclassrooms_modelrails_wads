@@ -11,6 +11,10 @@ module ApplicationHelper
     t("errors.page_title_prefix", count: count, title: base)
   end
 
+  def access_requests_offered?
+    Rails.configuration.x.signup.access_requests && Rails.configuration.x.signup.mode == :invite_only
+  end
+
   def current_user_theme
     cookies[:theme].presence || Current.user&.preferences&.theme || "system"
   end

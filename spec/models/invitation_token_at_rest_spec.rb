@@ -7,14 +7,14 @@ require "rails_helper"
 # a digest like MagicLinkToken's. Deterministic encryption keeps find_by(token:)
 # and the unique index working while the stored bytes are useless without the key.
 RSpec.describe Invitation, "token at rest" do
-  let(:invitation) { create(:invitation) }
-
   it "is declared encrypted, deterministically" do
     expect(Invitation.encrypted_attributes).to include(:token)
     expect(Invitation.type_for_attribute("token")).to be_deterministic
   end
 
   it "stores ciphertext and still finds the row by plaintext" do
+    invitation = create(:invitation)
+
     raw = Invitation.connection.select_value(
       Invitation.sanitize_sql([ "SELECT token FROM invitations WHERE id = ?", invitation.id ])
     )

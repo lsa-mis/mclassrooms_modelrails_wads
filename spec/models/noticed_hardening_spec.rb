@@ -11,11 +11,14 @@ class TestNotifier < Noticed::Event; end unless defined?(TestNotifier)
 TestNotification = TestNotifier::Notification unless defined?(TestNotification)
 
 RSpec.describe "Noticed hardening" do
-  let(:event) { TestNotifier.create!(idempotency_key: SecureRandom.hex(8)) }
+  def probe_event
+    TestNotifier.create!(idempotency_key: SecureRandom.hex(8))
+  end
 
   describe "idempotency_key partial unique index" do
     it "raises RecordNotUnique on duplicate (idempotency_key) when both are non-NULL" do
       TestNotifier.create!(idempotency_key: "key-dup-1")
+
       expect {
         TestNotifier.create!(idempotency_key: "key-dup-1")
       }.to raise_error(ActiveRecord::RecordNotUnique)
@@ -23,6 +26,7 @@ RSpec.describe "Noticed hardening" do
 
     it "allows multiple events with idempotency_key: nil (partial index excludes NULLs)" do
       TestNotifier.create!(idempotency_key: nil)
+
       expect {
         TestNotifier.create!(idempotency_key: nil)
       }.not_to raise_error
@@ -32,7 +36,9 @@ RSpec.describe "Noticed hardening" do
   describe "noticed_notifications.event_id cascade FK" do
     it "destroys child notifications when the parent event is destroyed" do
       user = create(:user)
+      event = probe_event
       TestNotification.create!(event_id: event.id, recipient: user)
+
       expect { event.destroy! }.to change(Noticed::Notification, :count).by(-1)
     end
   end
@@ -40,6 +46,8 @@ RSpec.describe "Noticed hardening" do
   describe "recipient_type_user_only_v1 check constraint" do
     it "rejects non-User recipient_type" do
       workspace = create(:workspace)
+      event = probe_event
+
       expect {
         TestNotification.create!(event_id: event.id,
                                  recipient_type: "Workspace", recipient_id: workspace.id)
@@ -53,26 +61,27 @@ RSpec.describe "Noticed hardening" do
   describe "seen_at removal" do
     it "no longer has a seen_at column or its ordering constraint" do
       columns = ActiveRecord::Base.connection.columns("noticed_notifications").map(&:name)
-      expect(columns).not_to include("seen_at")
-
       constraints = ActiveRecord::Base.connection
         .check_constraints("noticed_notifications").map(&:name)
+
+      expect(columns).not_to include("seen_at")
       expect(constraints).not_to include("seen_before_read")
     end
   end
 
   describe "index use once the redundant pair is gone (#1199)" do
-    let(:recipient) { User.new(id: 1) }
-
     it "serves the unread filter from the recipient_read_created index" do
-      plan = Noticed::Notification.where(recipient: recipient, read_at: nil).explain.inspect
+      unread = Noticed::Notification.where(recipient: User.new(id: 1), read_at: nil)
+
+      plan = unread.explain.inspect
 
       expect(plan).to include("USING INDEX index_noticed_notifications_on_recipient_read_created")
     end
 
     it "seeks the inbox on the recipient_read_created index and sorts in a temp B-tree" do
-      inbox = Noticed::Notification.where(recipient: recipient)
+      inbox = Noticed::Notification.where(recipient: User.new(id: 1))
         .order(Arel.sql("noticed_notifications.read_at IS NULL DESC"), created_at: :desc).limit(25)
+
       plan = inbox.explain.inspect
 
       expect(plan).to include("USING INDEX index_noticed_notifications_on_recipient_read_created")

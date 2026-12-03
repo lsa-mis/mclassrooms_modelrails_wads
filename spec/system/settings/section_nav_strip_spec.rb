@@ -1,14 +1,11 @@
 require "rails_helper"
 
 RSpec.describe "Settings section-nav strip (mobile)", type: :system do
-  let(:user) { create(:user) }
-
-  before do
-    sign_in_via_form(user)
-    cdp_resize(390, 780)
-  end
+  before { cdp_resize(390, 780) }
 
   it "shows the identity section nav as an in-page strip, not in the hamburger" do
+    sign_in_via_form(create(:user))
+
     visit edit_settings_profile_path
     # The strip is a labeled nav in the content, current page marked
     expect(page).to have_css("nav[aria-labelledby] a[aria-current='page']", text: I18n.t("settings.sidebar.items.profile"))
@@ -17,6 +14,8 @@ RSpec.describe "Settings section-nav strip (mobile)", type: :system do
   end
 
   it "navigates to a sibling page from the strip" do
+    sign_in_via_form(create(:user))
+
     visit edit_settings_profile_path
     within("nav[aria-labelledby='section-nav-strip-heading']") do
       click_on I18n.t("settings.sidebar.items.appearance")

@@ -8,9 +8,8 @@ require "rails_helper"
 # into them after load (toast_flash_controller), so it reaches the region as
 # a mutation like a streamed toast does.
 RSpec.describe "Page-load flash toasts", type: :request do
-  let(:user) { create(:user) }
-
   it "renders the live-region containers empty and carries the flash in a template beside them" do
+    user = create(:user)
     token = MagicLinkToken.create_for_email(user.email_address)
     post magic_link_callback_session_path(token)
     follow_redirect!

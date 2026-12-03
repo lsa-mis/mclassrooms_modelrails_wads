@@ -29,10 +29,10 @@ require "rails_helper"
 #     raises NotAllowedError → "cancelled" in the status live region.
 
 RSpec.describe "Passkeys", type: :system do
-  let(:user) { create(:user) }
-
   describe "registration" do
     it "registers a passkey in settings (ceremony proven end-to-end)" do
+      user = create(:user)
+
       with_virtual_authenticator do
         sign_in_via_form(user)
         visit settings_passkeys_path
@@ -59,6 +59,7 @@ RSpec.describe "Passkeys", type: :system do
     # spec/requests/passkeys/authentications_spec.rb and
     # spec/models/webauthn_credential_spec.rb.
     it "smoke-tests that the explicit passkey button drives the sign-in ceremony" do
+      user = create(:user)
       create(:webauthn_credential, user: user, nickname: "Sign-in test key")
 
       with_virtual_authenticator do
@@ -81,6 +82,7 @@ RSpec.describe "Passkeys", type: :system do
   describe "accessibility" do
     # No virtual authenticator here, so conditional-UI silently no-ops.
     it "passes AAA accessibility on the settings passkeys page" do
+      user = create(:user)
       create(:webauthn_credential, user: user, nickname: "Accessibility audit key")
 
       sign_in_via_form(user)
@@ -100,6 +102,7 @@ RSpec.describe "Passkeys", type: :system do
 
   describe "error path" do
     it "announces a friendly error when no authenticator is available" do
+      user = create(:user)
       # Seed a credential so the page shows passkeys are supported (the
       # webauthn controller `connect()` only hides the button if
       # navigator.credentials is completely unsupported).

@@ -14,11 +14,30 @@ RSpec.describe "Account Avatars", type: :request do
   end
 
   context "authenticated" do
-    let(:user) { create(:user) }
-    before { sign_in(user) }
+    def signed_in_user(*traits)
+      create(:user, *traits).tap { |user| sign_in(user) }
+    end
+
+    def attach_avatar(user, original: false)
+      user.avatar.attach(fixture_file_upload("avatar.png", "image/png"))
+      user.avatar_original.attach(fixture_file_upload("avatar.png", "image/png")) if original
+    end
+
+    def signed_in_user_with_uploaded_photo
+      signed_in_user.tap do |user|
+        attach_avatar(user)
+        user.update!(avatar_source: "upload")
+      end
+    end
+
+    def turbo_stream_headers
+      { "Accept" => "text/vnd.turbo-stream.html" }
+    end
 
     describe "the profile page's Remove photo button" do
       it "removes the avatar" do
+        signed_in_user
+
         get edit_settings_profile_path
 
         # The crop section renders `hidden` until a photo is chosen.
@@ -30,8 +49,11 @@ RSpec.describe "Account Avatars", type: :request do
 
     describe "PATCH /account/avatar" do
       it "uploads an avatar and redirects to profile edit page" do
+        user = signed_in_user
         file = fixture_file_upload("avatar.png", "image/png")
+
         patch settings_avatar_path, params: { avatar: file }
+
         user.reload
         expect(user.avatar).to be_attached
         expect(user.avatar_source).to eq("upload")
@@ -40,69 +62,96 @@ RSpec.describe "Account Avatars", type: :request do
       end
 
       it "rejects invalid content type" do
+        user = signed_in_user
         file = Rack::Test::UploadedFile.new(
           StringIO.new("not an image"), "text/plain", true, original_filename: "document.txt"
         )
+
         patch settings_avatar_path, params: { avatar: file }
+
         expect(response).to redirect_to(edit_settings_profile_path)
         expect(flash[:alert]).to be_present
         expect(user.reload.avatar).not_to be_attached
       end
 
       it "rejects oversized file" do
+        user = signed_in_user
         large_io = StringIO.new("x" * 6.megabytes)
         file = Rack::Test::UploadedFile.new(
           large_io, "image/png", true, original_filename: "oversized.png"
         )
+
         patch settings_avatar_path, params: { avatar: file }
+
         expect(response).to redirect_to(edit_settings_profile_path)
         expect(flash[:alert]).to be_present
         expect(user.reload.avatar).not_to be_attached
       end
 
       it "changes avatar source without uploading a file" do
+        user = signed_in_user
         user.update_columns(has_gravatar: true)
+
         patch settings_avatar_path, params: { avatar_source: "gravatar" }
+
         expect(user.reload.avatar_source).to eq("gravatar")
         expect(response).to redirect_to(edit_settings_profile_path)
       end
 
       it "rejects invalid avatar source" do
+        signed_in_user
+
         patch settings_avatar_path, params: { avatar_source: "invalid" }
+
         expect(response).to redirect_to(edit_settings_profile_path)
         expect(flash[:alert]).to eq(I18n.t("settings.avatars.source_unavailable"))
       end
 
       it "returns a 403 turbo-stream toast for an invalid source (unified with workspaces)" do
+        signed_in_user
+
         patch settings_avatar_path, params: { avatar_source: "invalid" },
               headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
         expect(response).to have_http_status(:forbidden)
         expect(response.body).to include(I18n.t("settings.avatars.source_unavailable"))
       end
 
       it "accepts upload source even when no avatar is attached" do
+        user = signed_in_user
+
         patch settings_avatar_path, params: { avatar_source: "upload" }
+
         expect(response).to redirect_to(edit_settings_profile_path)
         expect(flash[:alert]).to be_nil
         expect(user.reload.avatar_source).to eq("upload")
       end
 
       it "rejects gravatar source when user has no Gravatar" do
+        user = signed_in_user
         user.update_columns(has_gravatar: false)
+
         patch settings_avatar_path, params: { avatar_source: "gravatar" }
+
         expect(response).to redirect_to(edit_settings_profile_path)
         expect(flash[:alert]).to be_present
         expect(user.reload.avatar_source).to eq("initials")
       end
 
       it "redirects when no params provided" do
+        signed_in_user
+
         patch settings_avatar_path
+
         expect(response).to redirect_to(edit_settings_profile_path)
       end
 
       it "prioritizes file upload when both file and source are provided" do
+        user = signed_in_user
         file = fixture_file_upload("avatar.png", "image/png")
+
         patch settings_avatar_path, params: { avatar: file, avatar_source: "gravatar" }
+
         user.reload
         expect(user.avatar).to be_attached
         expect(user.avatar_source).to eq("upload")
@@ -111,7 +160,10 @@ RSpec.describe "Account Avatars", type: :request do
 
     describe "PATCH /account/avatar with primary_color" do
       it "updates primary_color when switching to initials" do
+        user = signed_in_user
+
         patch settings_avatar_path, params: { avatar_source: "initials", primary_color: "270" }
+
         expect(user.reload.primary_color).to eq(270)
         expect(user.avatar_source).to eq("initials")
       end
@@ -119,14 +171,17 @@ RSpec.describe "Account Avatars", type: :request do
 
     describe "PATCH /account/avatar with cropped image" do
       it "saves both avatar and avatar_original" do
+        user = signed_in_user
         cropped = fixture_file_upload("avatar.png", "image/png")
         original = fixture_file_upload("avatar.png", "image/png")
+
         patch settings_avatar_path, params: {
           avatar: cropped,
           avatar_original: original,
           avatar_source: "upload",
           crop_coordinates: '{"x":10,"y":20,"w":100,"h":100}'
         }
+
         user.reload
         expect(user.avatar).to be_attached
         expect(user.avatar_original).to be_attached
@@ -138,8 +193,11 @@ RSpec.describe "Account Avatars", type: :request do
 
     describe "PATCH /account/avatar (turbo_stream)" do
       it "responds with turbo stream that updates avatars and closes modal" do
+        signed_in_user
+
         patch settings_avatar_path, params: { avatar_source: "initials", primary_color: "180" },
               headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
         expect(response.media_type).to eq("text/vnd.turbo-stream.html")
         expect(response.body).to include("user_avatar_profile")
         expect(response.body).to include("user_avatar_header")
@@ -148,13 +206,11 @@ RSpec.describe "Account Avatars", type: :request do
     end
 
     context "when avatar_source changes to initials (photo removal)" do
-      before do
-        user.avatar.attach(fixture_file_upload("avatar.png", "image/png"))
-        user.avatar_original.attach(fixture_file_upload("avatar.png", "image/png"))
-        user.update!(avatar_source: "upload")
-      end
-
       it "purges avatar attachments and switches source to initials" do
+        user = signed_in_user
+        attach_avatar(user, original: true)
+        user.update!(avatar_source: "upload")
+
         patch settings_avatar_path, params: {
           avatar_source: "initials"
         }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
@@ -169,35 +225,37 @@ RSpec.describe "Account Avatars", type: :request do
 
     describe "PATCH /account/avatar crop save vs hub save" do
       it "does NOT close modal when saving a crop (file present)" do
+        signed_in_user
         file = fixture_file_upload("avatar.png", "image/png")
+
         patch settings_avatar_path, params: { avatar: file, avatar_source: "upload" },
               headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
         expect(response.body).not_to include("modal-closer")
         expect(response.body).to include("user_avatar_profile")
       end
 
       it "closes modal when saving source change (no file)" do
+        signed_in_user
+
         patch settings_avatar_path, params: { avatar_source: "initials" },
               headers: { "Accept" => "text/vnd.turbo-stream.html" }
+
         expect(response.body).to include("modal-closer")
       end
     end
 
     describe "PATCH /account/avatar re-crop" do
       it "saves avatar without avatar_original on re-crop" do
-        user.avatar.attach(
-          io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
-          filename: "avatar.png", content_type: "image/png"
-        )
-        user.avatar_original.attach(
-          io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
-          filename: "original.png", content_type: "image/png"
-        )
+        user = signed_in_user
+        attach_avatar(user, original: true)
         new_crop = fixture_file_upload("avatar.png", "image/png")
+
         patch settings_avatar_path, params: {
           avatar: new_crop,
           crop_coordinates: '{"x":20,"y":30,"w":50,"h":50}'
         }
+
         user.reload
         expect(user.avatar).to be_attached
         expect(user.avatar_original).to be_attached
@@ -209,7 +267,9 @@ RSpec.describe "Account Avatars", type: :request do
     describe "PATCH /account/avatar with crop_coordinates edge cases" do
       context "with malformed JSON" do
         it "ignores malformed JSON without crashing" do
+          signed_in_user
           file = fixture_file_upload("avatar.png", "image/png")
+
           patch settings_avatar_path, params: {
             avatar: file,
             avatar_original: file,
@@ -223,7 +283,9 @@ RSpec.describe "Account Avatars", type: :request do
 
       context "with valid coords" do
         it "stores coords when they have the expected shape" do
+          user = signed_in_user
           file = fixture_file_upload("avatar.png", "image/png")
+
           patch settings_avatar_path, params: {
             avatar: file,
             avatar_original: file,
@@ -238,11 +300,14 @@ RSpec.describe "Account Avatars", type: :request do
     end
 
     context "when save fails during avatar update" do
-      # Trigger a real validation failure by sending an out-of-range primary_color.
-      # User validates primary_color inclusion in 0..360, so 999 is always invalid.
-      let(:invalid_color) { 999 }
+      # An out-of-range primary_color is a real validation failure: User allows 0..360.
+      def invalid_color
+        999
+      end
 
       it "returns 422 turbo stream for turbo_stream requests (not a redirect)" do
+        signed_in_user
+
         patch settings_avatar_path, params: {
           avatar_source: "initials",
           primary_color: invalid_color
@@ -253,6 +318,8 @@ RSpec.describe "Account Avatars", type: :request do
       end
 
       it "still redirects for non-turbo HTML requests" do
+        signed_in_user
+
         patch settings_avatar_path, params: {
           avatar_source: "initials",
           primary_color: invalid_color
@@ -262,7 +329,9 @@ RSpec.describe "Account Avatars", type: :request do
       end
 
       it "purges the newly attached avatar and original when save fails" do
+        user = signed_in_user
         file = fixture_file_upload("avatar.png", "image/png")
+
         patch settings_avatar_path, params: {
           avatar: file, avatar_original: file, primary_color: invalid_color
         }, headers: { "Accept" => "text/vnd.turbo-stream.html" }
@@ -274,10 +343,10 @@ RSpec.describe "Account Avatars", type: :request do
       end
 
       context "with an existing avatar" do
-        let(:user) { create(:user, :with_avatar) }
-
         it "keeps the prior avatar when a replacement fails (single-save)" do
+          user = signed_in_user(:with_avatar)
           old_blob_id = user.avatar.blob.id
+
           patch settings_avatar_path, params: {
             avatar: fixture_file_upload("avatar.png", "image/png"),
             primary_color: invalid_color
@@ -292,6 +361,7 @@ RSpec.describe "Account Avatars", type: :request do
 
     describe "DELETE /account/avatar rate limiting" do
       it "returns 429 once the shared avatar limit is exceeded" do
+        user = signed_in_user
         # rate_limit counts via Rails.cache.increment; return an over-limit
         # count so the limiter fires without a persistent cache (house pattern,
         # see passkeys/authentications_spec).
@@ -307,13 +377,12 @@ RSpec.describe "Account Avatars", type: :request do
 
     describe "DELETE /account/avatar" do
       it "removes the avatar and falls back to initials" do
-        user.avatar.attach(
-          io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
-          filename: "avatar.png",
-          content_type: "image/png"
-        )
+        user = signed_in_user
+        attach_avatar(user)
         user.update_columns(avatar_source: "upload")
+
         delete settings_avatar_path
+
         user.reload
         expect(user.avatar).not_to be_attached
         expect(user.avatar_source).to eq("initials")
@@ -322,23 +391,19 @@ RSpec.describe "Account Avatars", type: :request do
       end
 
       it "handles destroy gracefully when no avatar is attached" do
+        user = signed_in_user
+
         delete settings_avatar_path
+
         expect(user.reload.avatar_source).to eq("initials")
         expect(response).to redirect_to(edit_settings_profile_path)
       end
     end
 
     describe "DELETE /account/avatar (turbo_stream)" do
-      before do
-        user.avatar.attach(
-          io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
-          filename: "avatar.png",
-          content_type: "image/png"
-        )
-        user.update!(avatar_source: "upload")
-      end
-
       it "responds with turbo stream" do
+        user = signed_in_user_with_uploaded_photo
+
         delete settings_avatar_path,
           headers: { "Accept" => "text/vnd.turbo-stream.html" }
 
@@ -350,12 +415,17 @@ RSpec.describe "Account Avatars", type: :request do
       end
 
       it "still redirects for HTML requests" do
+        signed_in_user_with_uploaded_photo
+
         delete settings_avatar_path
+
         expect(response).to redirect_to(edit_settings_profile_path)
       end
 
       it "renders an error toast when the save fails (invalid persisted state)" do
+        user = signed_in_user_with_uploaded_photo
         user.update_columns(primary_color: 999)
+
         delete settings_avatar_path, headers: { "Accept" => "text/vnd.turbo-stream.html" }
 
         expect(response).to have_http_status(:unprocessable_content)
@@ -369,6 +439,7 @@ RSpec.describe "Account Avatars", type: :request do
 
     describe "authorization" do
       it "invokes Settings::AvatarPolicy#update? via Pundit" do
+        signed_in_user
         real_policy = nil
         allow(Settings::AvatarPolicy).to receive(:new).and_wrap_original do |orig, *args|
           real_policy = orig.call(*args)
@@ -385,7 +456,10 @@ RSpec.describe "Account Avatars", type: :request do
 
     describe "GET /settings/profile (identity picker crop controls)" do
       it "renders the crop reset/cancel/save through btn utilities (icon-text pair excluded, #760)" do
+        signed_in_user
+
         get edit_settings_profile_path
+
         html = Capybara.string(response.body)
         expect(html).to have_css("button.btn-secondary.w-full", text: I18n.t("identity_picker.reset_crop"), visible: :all)
         expect(html).to have_css("button.btn-secondary", text: I18n.t("identity_picker.cancel"), visible: :all)
@@ -399,6 +473,8 @@ RSpec.describe "Account Avatars", type: :request do
     # The picker hub is the avatar resource's show (#1007); it was GET /hub.
     describe "GET /account/avatar" do
       it "renders the hub partial" do
+        signed_in_user
+
         get settings_avatar_path(source: "initials"),
           headers: { "Turbo-Frame" => "identity-picker-hub" }
 
@@ -407,6 +483,8 @@ RSpec.describe "Account Avatars", type: :request do
       end
 
       it "falls back to current source for invalid source param" do
+        signed_in_user
+
         get settings_avatar_path(source: "invalid"),
           headers: { "Turbo-Frame" => "identity-picker-hub" }
 
@@ -415,20 +493,18 @@ RSpec.describe "Account Avatars", type: :request do
     end
 
     context "avatar_source guard on file upload" do
-      let(:valid_avatar) { fixture_file_upload("avatar.png", "image/png") }
-
-      before do
-        # Simulate a user whose available sources don't include "upload".
-        # available_avatar_sources hardcodes "upload" (User#available_avatar_sources),
-        # so there is no real-data path that excludes it. Route the controller's
-        # Current.user to this signed-in user (a single class-level seam) and stub
-        # the one method on that real object — `allow` on a real instance still
-        # verifies the method exists, unlike allow_any_instance_of.
+      # No real-data path excludes "upload" (User#available_avatar_sources hardcodes it),
+      # so route Current.user to this user and stub that one method on the real instance.
+      def user_without_upload_source(user)
         allow(Current).to receive(:user).and_return(user)
         allow(user).to receive(:available_avatar_sources).and_return(%w[gravatar initials])
       end
 
       it "rejects file upload when upload is not an allowed source" do
+        user = signed_in_user
+        user_without_upload_source(user)
+        valid_avatar = fixture_file_upload("avatar.png", "image/png")
+
         patch settings_avatar_path, params: {
           avatar: valid_avatar,
           avatar_original: valid_avatar,
@@ -443,16 +519,12 @@ RSpec.describe "Account Avatars", type: :request do
 
     describe "DELETE /account/avatar purges original" do
       it "purges both avatar and avatar_original" do
-        user.avatar.attach(
-          io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
-          filename: "avatar.png", content_type: "image/png"
-        )
-        user.avatar_original.attach(
-          io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
-          filename: "original.png", content_type: "image/png"
-        )
+        user = signed_in_user
+        attach_avatar(user, original: true)
         user.update_columns(avatar_source: "upload")
+
         delete settings_avatar_path
+
         user.reload
         expect(user.avatar).not_to be_attached
         expect(user.avatar_original).not_to be_attached
@@ -460,35 +532,36 @@ RSpec.describe "Account Avatars", type: :request do
     end
 
     describe "the avatars a stream swaps in match the ones on the page" do
-      let(:stream_headers) { { "Accept" => "text/vnd.turbo-stream.html" } }
-      let(:replacement) do
-        lambda do |target|
-          template = response.body[%r{<turbo-stream action="replace" target="#{target}"><template>(.*?)</template></turbo-stream>}m, 1]
-          Capybara.string(template.to_s).find("##{target}", visible: :all)
+      def replacement_for(target)
+        template = response.body[%r{<turbo-stream action="replace" target="#{target}"><template>(.*?)</template></turbo-stream>}m, 1]
+        Capybara.string(template.to_s).find("##{target}", visible: :all)
+      end
+
+      def signed_in_user_with_photo_and_notification
+        signed_in_user_with_uploaded_photo.tap do |user|
+          PasswordChangedNotifier.with(record: user).deliver(user)
         end
       end
 
-      before do
-        user.avatar.attach(fixture_file_upload("avatar.png", "image/png"))
-        user.update!(avatar_source: "upload")
-        PasswordChangedNotifier.with(record: user).deliver(user)
-      end
-
       it "keeps the header's notification dot when a photo is chosen", :aggregate_failures do
-        patch settings_avatar_path, params: { avatar_source: "initials" }, headers: stream_headers
+        signed_in_user_with_photo_and_notification
 
-        header = replacement.call("user_avatar_header")
+        patch settings_avatar_path, params: { avatar_source: "initials" }, headers: turbo_stream_headers
+
+        header = replacement_for("user_avatar_header")
         expect(header[:class]).to include("relative").and include("inline-flex")
         expect(header).to have_css("turbo-frame#notifications_indicator_avatar [data-severity='danger']", visible: :all)
       end
 
       it "keeps the header's notification dot and the profile's pencil when the photo is removed", :aggregate_failures do
-        delete settings_avatar_path, headers: stream_headers
+        signed_in_user_with_photo_and_notification
 
-        header = replacement.call("user_avatar_header")
+        delete settings_avatar_path, headers: turbo_stream_headers
+
+        header = replacement_for("user_avatar_header")
         expect(header[:class]).to include("relative").and include("inline-flex")
         expect(header).to have_css("turbo-frame#notifications_indicator_avatar [data-severity='danger']", visible: :all)
-        profile = replacement.call("user_avatar_profile")
+        profile = replacement_for("user_avatar_profile")
         expect(profile[:class]).to include("relative")
         expect(profile).to have_css("svg", visible: :all)
       end

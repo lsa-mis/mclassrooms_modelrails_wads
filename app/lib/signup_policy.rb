@@ -1,12 +1,11 @@
 class SignupPolicy
-  # The signup gate opens when ANY of three conditions hold: the instance
-  # is in :open mode, OR the caller has a valid pending invitation token,
-  # OR the caller has a valid workspace join-link token (Reshape 2b).
-  # Both token kwargs are independently optional — composable.
-  def self.allows_signup?(invitation_token: nil, join_token: nil)
+  # Open mode, a pending invitation, an open join link, or an operator-admitted
+  # address each open the gate; every kwarg is optional and they compose.
+  def self.allows_signup?(invitation_token: nil, join_token: nil, email: nil)
     config_allows_signup? ||
       invitation_acceptable?(invitation_token) ||
-      workspace_join_acceptable?(join_token)
+      workspace_join_acceptable?(join_token) ||
+      access_request_admitted?(email)
   end
 
   def self.config_allows_signup?
@@ -32,6 +31,12 @@ class SignupPolicy
     link.workspace.open_join?
   end
 
+  def self.access_request_admitted?(email)
+    return false if email.blank?
+
+    AccessRequest.admitted?(email)
+  end
+
   # Whether the instance permits a given per-workspace join strategy. The
   # operator's ceiling: Workspace#join_policy validation rejects strategies
   # not in this allowlist, and runtime guards (e.g. Workspace#open_join?)
@@ -40,7 +45,8 @@ class SignupPolicy
     Rails.configuration.x.signup.permitted_join_strategies.include?(strategy.to_sym)
   end
 
-  # The three OR-branches are implementation detail of allows_signup? — the
+  # The OR-branches are implementation detail of allows_signup? — the
   # public API is allows_signup? + permits_strategy? only.
-  private_class_method :config_allows_signup?, :invitation_acceptable?, :workspace_join_acceptable?
+  private_class_method :config_allows_signup?, :invitation_acceptable?, :workspace_join_acceptable?,
+    :access_request_admitted?
 end

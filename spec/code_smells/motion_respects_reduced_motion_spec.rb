@@ -5,16 +5,21 @@ require "rails_helper"
 # WCAG 2.3.3 (AAA): a utility that moves something is written `motion-safe:`, so
 # Reduce Motion turns it off. Ported from modelrails_ui#266; the why is in the doc.
 RSpec.describe "Code smell: motion respects Reduce Motion" do
-  let(:roots) { %w[app/components app/views app/javascript app/assets/tailwind spec/components/previews] }
-  let(:files) { roots.flat_map { |root| Dir[Rails.root.join(root, "**/*.{rb,erb,js,css}")] }.sort }
-  let(:files_written_against) { 761 }
+  def roots = %w[app/components app/views app/javascript app/assets/tailwind spec/components/previews]
+
+  def files = roots.flat_map { |root| Dir[Rails.root.join(root, "**/*.{rb,erb,js,css}")] }.sort
+
+  def files_written_against = 761
 
   # transition-colors / -opacity / -shadow do not move anything and stay bare.
-  let(:motion) { /(?<=["'`\s])(transition|transition-all|transition-transform|animate-[a-z0-9-]+)(?=["'`\s]|\z)/ }
-  let(:comment_line) { %r{\A\s*(#|//|\*|/\*|<%#)} }
-  let(:arbitrary_transition) { /(?<=["'`\s])transition-\[([^\]]+)\](?=["'`\s]|\z)/ }
+  def motion = /(?<=["'`\s])(transition|transition-all|transition-transform|animate-[a-z0-9-]+)(?=["'`\s]|\z)/
+
+  def comment_line = %r{\A\s*(#|//|\*|/\*|<%#)}
+
+  def arbitrary_transition = /(?<=["'`\s])transition-\[([^\]]+)\](?=["'`\s]|\z)/
+
   # A transition-[…] list moves something unless every property in it only repaints.
-  let(:repaint_properties) { %w[color background-color border-color outline-color text-decoration-color fill stroke opacity box-shadow] }
+  def repaint_properties = %w[color background-color border-color outline-color text-decoration-color fill stroke opacity box-shadow]
 
   def motion_tokens(line)
     arbitrary = line.scan(arbitrary_transition).flatten.reject { |list| (list.split(",") - repaint_properties).empty? }
@@ -23,7 +28,7 @@ RSpec.describe "Code smell: motion respects Reduce Motion" do
 
   # 2.3.3 exempts motion essential to what is conveyed. Each entry is a decision
   # with its reason, not a way to quiet the check.
-  let(:essential) do
+  def essential
     {
       "app/components/ui/spinner_component.rb animate-spin" =>
         "the spin is the busy signal; a still spinner conveys nothing",

@@ -1,29 +1,25 @@
 require "rails_helper"
 
 RSpec.describe "Notifications index page", type: :system do
-  let(:password) { "SecureP@ssw0rd123!" }
-  let(:user) { create(:user, password: password) }
+  def sign_in_new_user_via_form
+    user = create(:user, password: "SecureP@ssw0rd123!")
+    sign_in_via_form(user)
+    user
+  end
 
-  # Monotonic per-example offset: every dispatch lands 5 minutes after the
-  # previous one, so each notification gets a distinct idempotency bucket
-  # without relying on rand. Same pattern as
-  # spec/requests/account/notifications_spec.rb. See project memory
-  # `project_flaky_tests_followup.md` for the rand-bucket-collision history:
-  # 1/1000 collisions would dedup-drop retries and flake "renders only unread"
-  # assertions.
-  def deliver_security_notification(recipient = user)
-    @notification_offset ||= 0
-    @notification_offset += 5
-    travel_to(Time.current + @notification_offset.minutes) do
+  # Each dispatch passes its own minutes_ahead, so every notification lands in a
+  # distinct idempotency bucket (a rand bucket collision dedup-dropped retries).
+  def deliver_security_notification(recipient, minutes_ahead:)
+    travel_to(Time.current + minutes_ahead.minutes) do
       PasswordChangedNotifier.with(record: recipient).deliver(recipient)
     end
     recipient.notifications.order(:id).last
   end
 
-  before { sign_in_via_form(user) }
-
   describe "discoverability (v2: canonical path is the user-menu Notifications row)" do
     it "exposes a Notifications link inside the user-menu dropdown" do
+      user = sign_in_new_user_via_form
+
       visit new_session_path
       find("#user-menu-button").click
       within "#user-menu" do
@@ -38,20 +34,20 @@ RSpec.describe "Notifications index page", type: :system do
   describe "row link to the notification's destination (#919)" do
     # The recipient is the inviter, a member of the workspace, as in the app;
     # the members page the link lands on is workspace-scoped.
-    def deliver_resent_invitation
+    def deliver_resent_invitation(user)
       workspace = create(:workspace)
       create(:membership, :owner, user: user, workspace: workspace)
       invitation = create(:invitation, invitable: workspace, email: "invitee@example.com", invited_by: user)
-      @notification_offset ||= 0
-      @notification_offset += 5
-      travel_to(Time.current + @notification_offset.minutes) do
+      travel_to(Time.current + 5.minutes) do
         WorkspaceInvitationResentNotifier.with(record: invitation).deliver(user)
       end
       [ invitation, user.notifications.order(:id).last ]
     end
 
     it "links the message to the notifier's url and follows it" do
-      invitation, notification = deliver_resent_invitation
+      user = sign_in_new_user_via_form
+
+      invitation, notification = deliver_resent_invitation(user)
 
       # The link text is the message; built from I18n here rather than by
       # calling notification.message on the spec's own (un-preloaded) object,
@@ -70,18 +66,22 @@ RSpec.describe "Notifications index page", type: :system do
     end
 
     it "renders a deleted-record notification as placeholder text with no link" do
-      invitation, notification = deliver_resent_invitation
+      user = sign_in_new_user_via_form
+
+      invitation, notification = deliver_resent_invitation(user)
       invitation.destroy
 
       visit settings_notifications_path
       within("##{ActionView::RecordIdentifier.dom_id(notification)}") do
         expect(page).to have_text(I18n.t("notifications.placeholder"))
-        expect(page).to have_no_css("a[href]")
+        expect(page).to have_no_link(href: true)
       end
     end
 
     it "passes AAA in both themes with a linked row" do
-      _invitation, notification = deliver_resent_invitation
+      user = sign_in_new_user_via_form
+
+      _invitation, notification = deliver_resent_invitation(user)
       visit settings_notifications_path
       expect(page).to have_css("##{ActionView::RecordIdentifier.dom_id(notification)} a[href]")
       expect(axe_violations_in_both_themes).to be_empty
@@ -90,7 +90,9 @@ RSpec.describe "Notifications index page", type: :system do
 
   describe "GET /account/notifications" do
     it "renders the heading and a list row containing each notification's message" do
-      notification = deliver_security_notification
+      user = sign_in_new_user_via_form
+
+      notification = deliver_security_notification(user, minutes_ahead: 5)
       expected_message = I18n.t(
         "notifications.password_changed.message",
         user_name: user.first_name
@@ -98,7 +100,7 @@ RSpec.describe "Notifications index page", type: :system do
 
       visit settings_notifications_path
 
-      expect(page).to have_css("h1", text: I18n.t("notifications.index.heading"))
+      expect(page).to have_selector(:element, "h1", text: I18n.t("notifications.index.heading"))
       within "##{ActionView::RecordIdentifier.dom_id(notification)}" do
         expect(page).to have_text(expected_message)
       end
@@ -106,7 +108,9 @@ RSpec.describe "Notifications index page", type: :system do
 
     describe "filter chips" do
       it "marks the All chip as current by default" do
-        deliver_security_notification
+        user = sign_in_new_user_via_form
+
+        deliver_security_notification(user, minutes_ahead: 5)
 
         visit settings_notifications_path
 
@@ -121,9 +125,11 @@ RSpec.describe "Notifications index page", type: :system do
       end
 
       it "filters to only unread when Unread chip is followed" do
-        read_notification = deliver_security_notification
+        user = sign_in_new_user_via_form
+
+        read_notification = deliver_security_notification(user, minutes_ahead: 5)
         read_notification.update!(read_at: Time.current)
-        unread_notification = deliver_security_notification
+        unread_notification = deliver_security_notification(user, minutes_ahead: 10)
 
         visit settings_notifications_path
         click_link I18n.t("notifications.index.filters.unread")
@@ -135,7 +141,9 @@ RSpec.describe "Notifications index page", type: :system do
 
     describe "per-row controls" do
       it "marks an unread row as read via Turbo Stream and swaps the button" do
-        notification = deliver_security_notification
+        user = sign_in_new_user_via_form
+
+        notification = deliver_security_notification(user, minutes_ahead: 5)
 
         visit settings_notifications_path
 
@@ -147,7 +155,9 @@ RSpec.describe "Notifications index page", type: :system do
       end
 
       it "marks a read row as unread via Turbo Stream" do
-        notification = deliver_security_notification
+        user = sign_in_new_user_via_form
+
+        notification = deliver_security_notification(user, minutes_ahead: 5)
         notification.update!(read_at: Time.current)
 
         visit settings_notifications_path
@@ -162,7 +172,9 @@ RSpec.describe "Notifications index page", type: :system do
 
     describe "row controls" do
       it "gives each row exactly one control and puts no destructive control on the page" do
-        notification = deliver_security_notification
+        user = sign_in_new_user_via_form
+
+        notification = deliver_security_notification(user, minutes_ahead: 5)
 
         visit settings_notifications_path
 
@@ -178,8 +190,10 @@ RSpec.describe "Notifications index page", type: :system do
 
     describe "bulk actions" do
       it "marks every unread notification as read after confirming the bulk modal" do
-        unread_a = deliver_security_notification
-        unread_b = deliver_security_notification
+        user = sign_in_new_user_via_form
+
+        unread_a = deliver_security_notification(user, minutes_ahead: 5)
+        unread_b = deliver_security_notification(user, minutes_ahead: 10)
 
         visit settings_notifications_path
         click_button I18n.t("notifications.index.mark_all_read.action")
@@ -204,6 +218,8 @@ RSpec.describe "Notifications index page", type: :system do
       end
 
       it "states the user's own retention in the same words the preferences page uses" do
+        user = sign_in_new_user_via_form
+
         set_retention(user, 365)
 
         visit settings_notifications_path
@@ -213,12 +229,16 @@ RSpec.describe "Notifications index page", type: :system do
       end
 
       it "states the default for a user with untouched preferences" do
+        sign_in_new_user_via_form
+
         visit settings_notifications_path
 
         expect(page).to have_text("we remove it 90 days later")
       end
 
       it "links straight to the retention control" do
+        sign_in_new_user_via_form
+
         visit settings_notifications_path
         click_link "Change retention"
 
@@ -228,6 +248,8 @@ RSpec.describe "Notifications index page", type: :system do
       end
 
       it "shows the hint on the empty state too" do
+        user = sign_in_new_user_via_form
+
         # Sign-in dispatches a SignInFromNewDeviceNotifier (same clearing as
         # spec/system/notification_preferences_spec.rb) — without it the list
         # is never actually empty and this example proves nothing.
@@ -244,7 +266,9 @@ RSpec.describe "Notifications index page", type: :system do
     # hint added this page's first text-interactive link; members_table_spec
     # audits a different surface, so it is not a substitute for this check.
     it "passes automated accessibility checks with a populated list (light + dark)" do
-      deliver_security_notification
+      user = sign_in_new_user_via_form
+
+      deliver_security_notification(user, minutes_ahead: 5)
       visit settings_notifications_path
       page.execute_script("document.querySelectorAll('[data-controller=\"toast-pill\"], [data-controller=\"toast-card\"]').forEach(el => el.remove())")
 

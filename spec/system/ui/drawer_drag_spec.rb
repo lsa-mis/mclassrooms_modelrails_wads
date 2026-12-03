@@ -51,17 +51,19 @@ RSpec.describe "Drawer drag-to-dismiss", type: :system do
     mouse.up
   end
 
-  before { open_drawer }
-
   # Deliberately modest: a bottom-anchored drawer only has its own height of travel below
   # the handle, so the assertion has to stay inside what a user can physically reach.
   it "dismisses when dragged far enough" do
+    open_drawer
+
     drag(by: 80)
 
     expect(page).to have_no_css("dialog[open]")
   end
 
   it "springs back when the drag is too small to be intentional" do
+    open_drawer
+
     drag(by: 8)
 
     expect(page).to have_css("dialog[open]")
@@ -70,18 +72,24 @@ RSpec.describe "Drawer drag-to-dismiss", type: :system do
   # The control: without it, "dismisses when dragged far" could be passing because any
   # pointer interaction closes the drawer.
   it "stays open when pressed and released without moving" do
+    open_drawer
+
     drag(by: 0, steps: 1)
 
     expect(page).to have_css("dialog[open]")
   end
 
   it "still closes on Escape, which is the path a keyboard user has" do
+    open_drawer
+
     page.driver.browser.keyboard.type(:Escape)
 
     expect(page).to have_no_css("dialog[open]")
   end
 
   it "leaves no transform behind after springing back" do
+    open_drawer
+
     drag(by: 8)
     expect(page).to have_css("dialog[open]")
 

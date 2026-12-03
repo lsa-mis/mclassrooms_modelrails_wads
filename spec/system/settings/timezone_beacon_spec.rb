@@ -8,11 +8,9 @@ require "rails_helper"
 # timezone endpoint. Idempotent at the server side — never overwrites an
 # existing user choice.
 RSpec.describe "Timezone beacon (Stimulus + layout connect)", type: :system, js: true do
-  let(:password) { "BeaconUser#42!" }
-  let(:user)     { create(:user, password: password) }
-
   describe "round-trip: fresh sign-in with nil timezone" do
     it "writes the browser-detected IANA timezone to user_preferences.timezone" do
+      user = create(:user, password: "BeaconUser#42!")
       user.create_preferences!(timezone: nil)
 
       sign_in_via_form(user)
@@ -36,6 +34,7 @@ RSpec.describe "Timezone beacon (Stimulus + layout connect)", type: :system, js:
 
   describe "idempotency: explicit timezone preserved" do
     it "does NOT overwrite an explicitly-set timezone" do
+      user = create(:user, password: "BeaconUser#42!")
       user.create_preferences!(timezone: "Europe/London")
 
       sign_in_via_form(user)

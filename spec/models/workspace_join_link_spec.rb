@@ -1,12 +1,13 @@
 require "rails_helper"
 
 RSpec.describe WorkspaceJoinLink, type: :model do
-  let(:workspace) { create(:workspace) }
-  let(:user) { create(:user) }
+  def issue_link(workspace: create(:workspace), created_by: create(:user), **attributes)
+    WorkspaceJoinLink.create!(workspace: workspace, created_by: created_by, **attributes)
+  end
 
   describe "creation" do
     it "generates a URL-safe plaintext token exposed once, storing only its digest" do
-      link = WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
+      link = issue_link
 
       expect(link.plaintext_token).to be_present
       expect(link.plaintext_token.length).to be >= 20
@@ -14,17 +15,25 @@ RSpec.describe WorkspaceJoinLink, type: :model do
     end
 
     it "does not persist the plaintext token (only the digest is stored)" do
-      link = WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
+      link = issue_link
 
       # A fresh load from the DB has the digest but no way back to the plaintext.
       reloaded = WorkspaceJoinLink.find(link.id)
+
       expect(reloaded.plaintext_token).to be_nil
       expect(reloaded.token_digest).to be_present
     end
 
-    it "requires a workspace and a created_by user" do
-      expect(WorkspaceJoinLink.new(created_by: user)).not_to be_valid
-      expect(WorkspaceJoinLink.new(workspace: workspace)).not_to be_valid
+    it "requires a workspace" do
+      link = WorkspaceJoinLink.new(created_by: create(:user))
+
+      expect(link).not_to be_valid
+    end
+
+    it "requires a created_by user" do
+      link = WorkspaceJoinLink.new(workspace: create(:workspace))
+
+      expect(link).not_to be_valid
     end
   end
 
@@ -37,15 +46,21 @@ RSpec.describe WorkspaceJoinLink, type: :model do
 
   describe ".find_active" do
     it "finds an active link by its plaintext token" do
-      link = WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
-      expect(WorkspaceJoinLink.find_active(link.plaintext_token)).to eq(link)
+      link = issue_link
+
+      found = WorkspaceJoinLink.find_active(link.plaintext_token)
+
+      expect(found).to eq(link)
     end
 
     it "does not find a revoked link" do
-      link = WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
+      link = issue_link
       plaintext = link.plaintext_token
       link.revoke!
-      expect(WorkspaceJoinLink.find_active(plaintext)).to be_nil
+
+      found = WorkspaceJoinLink.find_active(plaintext)
+
+      expect(found).to be_nil
     end
 
     it "returns nil for an unknown token" do
@@ -54,102 +69,116 @@ RSpec.describe WorkspaceJoinLink, type: :model do
   end
 
   describe ".find_active_by_digest" do
-    it "finds an active link by a parked digest, and skips revoked ones" do
-      link = WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
-      digest = link.token_digest
-      expect(WorkspaceJoinLink.find_active_by_digest(digest)).to eq(link)
+    it "finds an active link by a parked digest" do
+      link = issue_link
+
+      found = WorkspaceJoinLink.find_active_by_digest(link.token_digest)
+
+      expect(found).to eq(link)
+    end
+
+    it "skips a revoked link" do
+      link = issue_link
       link.revoke!
-      expect(WorkspaceJoinLink.find_active_by_digest(digest)).to be_nil
+
+      found = WorkspaceJoinLink.find_active_by_digest(link.token_digest)
+
+      expect(found).to be_nil
     end
   end
 
   describe "#admit" do
-    let(:open_workspace) { create(:workspace, personal: false, join_policy: "open_link") }
-    let(:link) { WorkspaceJoinLink.create!(workspace: open_workspace, created_by: user) }
-    let(:joiner) { create(:user) }
-
-    before do
-      allow(Rails.configuration.x.signup).to receive(:permitted_join_strategies).and_return(%i[invite open_link])
-      Role.find_or_create_by!(slug: "member", workspace_id: nil) { |r| r.name = "Member" }
+    def open_join_workspace
+      permit_open_join_links
+      Role.system_default!("member")
+      create(:workspace, personal: false, join_policy: "open_link")
     end
 
     it "admits the user at the self-join role when the workspace accepts open joins" do
+      workspace = open_join_workspace
+      link = issue_link(workspace: workspace)
+      joiner = create(:user)
+
       link.admit(joiner)
-      membership = open_workspace.memberships.find_by(user: joiner)
+
+      membership = workspace.memberships.find_by(user: joiner)
       expect(membership.role.slug).to eq("member")
     end
 
     # Same seam as an invitation: joining is onboarding, so a link-joiner
     # under :none never lands in the first-run wizard either.
     it "marks the joiner onboarded" do
+      link = issue_link(workspace: open_join_workspace)
+      joiner = create(:user)
+
       expect { link.admit(joiner) }.to change { joiner.reload.onboarded? }.from(false).to(true)
     end
 
     it "is a no-op for a stale link (workspace no longer accepting open joins)" do
-      joiner # create outside the expect — onboarding creates its own membership
-      open_workspace.update!(join_policy: "invite")
-      expect { link.admit(joiner) }.not_to change { open_workspace.memberships.count }
+      workspace = open_join_workspace
+      link = issue_link(workspace: workspace)
+      joiner = create(:user)
+      workspace.update!(join_policy: "invite")
+
+      expect { link.admit(joiner) }.not_to change { workspace.memberships.count }
     end
 
-    # #689 item 4: the posture check is re-read INSIDE admit's write transaction, so a
-    # revoke, an expiry change or a join_policy flip that lands after the caller loaded
-    # the link still refuses. Each example mutates a SECOND instance of the same row and
-    # then admits through the first, stale one — the shape of the race, since the writer
-    # lock serializes the racer's commit ahead of this transaction's fresh read.
+    # #689: admit re-reads posture inside its write transaction. Each example changes a
+    # second instance of the row, then admits through the first, stale one.
     context "when the posture changed after the link was loaded" do
       it "refuses a link revoked in the meantime" do
-        joiner # create outside the expect — onboarding creates its own membership
+        workspace = open_join_workspace
+        link = issue_link(workspace: workspace)
+        joiner = create(:user)
         stale = WorkspaceJoinLink.find(link.id)
         WorkspaceJoinLink.find(link.id).revoke!
 
-        expect { stale.admit(joiner) }.not_to change { open_workspace.memberships.count }
+        expect { stale.admit(joiner) }.not_to change { workspace.memberships.count }
       end
 
       it "refuses a link whose expiry was pulled in and has since passed" do
-        joiner
+        workspace = open_join_workspace
+        link = issue_link(workspace: workspace)
+        joiner = create(:user)
         stale = WorkspaceJoinLink.find(link.id)
         WorkspaceJoinLink.find(link.id).update!(expires_at: 1.day.from_now)
 
         # Past the shortened expiry, still inside the seven days the stale instance holds.
         travel_to 2.days.from_now do
-          expect { stale.admit(joiner) }.not_to change { open_workspace.memberships.count }
+          expect { stale.admit(joiner) }.not_to change { workspace.memberships.count }
         end
       end
 
-      # What this pins: a link instance held in memory across a policy flip still refuses,
-      # because the re-check inside the transaction reads the committed row rather than the
-      # instance's stale view. A capability pin rather than a live race — the one caller,
-      # PendingClaims#claim_join, reaches admit for a newly-registered user inside
-      # Signupable#commit_signup_atomically's BEGIN IMMEDIATE, so no flip can commit between
-      # the load and the re-read. The guard is here so a future caller outside that
-      # transaction cannot reintroduce the race.
-      #
-      # The warming step below is what lets this example FAIL against the pre-change code
-      # (measured both ways): without it the association loads after the flip and even the
-      # unguarded version refuses, so the example would pass vacuously. It is not needed for
-      # the guarded version to pass — reload clears the association cache either way.
       it "refuses when the workspace's join policy flipped in the meantime" do
-        joiner
+        workspace = open_join_workspace
+        link = issue_link(workspace: workspace)
+        joiner = create(:user)
         stale = WorkspaceJoinLink.find(link.id)
-        stale.workspace # see above: without this the example cannot fail against the old code
-        Workspace.find(open_workspace.id).update!(join_policy: "invite")
+        # Warming the association is what lets this fail without the in-transaction re-check.
+        stale.workspace
+        Workspace.find(workspace.id).update!(join_policy: "invite")
 
-        expect { stale.admit(joiner) }.not_to change { open_workspace.memberships.count }
+        expect { stale.admit(joiner) }.not_to change { workspace.memberships.count }
       end
     end
 
     it "raises Workspace::AlreadyMember for a duplicate join (callers decide how to treat it)" do
-      create(:membership, workspace: open_workspace, user: joiner)
+      workspace = open_join_workspace
+      link = issue_link(workspace: workspace)
+      joiner = create(:user)
+      create(:membership, workspace: workspace, user: joiner)
+
       expect { link.admit(joiner) }.to raise_error(Workspace::AlreadyMember)
     end
 
     # There is no granter on this path, so the joiner is the actor: they are
     # excluded from "someone joined" and oriented by WorkspaceJoinedNotifier.
     it "leaves the joiner out of member-added, notifies the owners, and orients the joiner" do
-      owner_role = Role.find_or_create_by!(slug: "owner", workspace_id: nil) { |r| r.name = "Owner" }
+      workspace = open_join_workspace
+      link = issue_link(workspace: workspace)
       owner = create(:user)
-      create(:membership, workspace: open_workspace, user: owner, role: owner_role)
-      joiner
+      create(:membership, workspace: workspace, user: owner, role: Role.system_default!("owner"))
+      joiner = create(:user)
       Noticed::Notification.delete_all
 
       link.admit(joiner)
@@ -165,44 +194,54 @@ RSpec.describe WorkspaceJoinLink, type: :model do
 
   describe "digest uniqueness" do
     it "rejects a duplicate digest" do
-      WorkspaceJoinLink.create!(workspace: workspace, created_by: user, token_digest: "fixed-digest-xyz")
-      dup = WorkspaceJoinLink.new(workspace: create(:workspace), created_by: user, token_digest: "fixed-digest-xyz")
-      expect(dup).not_to be_valid
-      expect(dup.errors[:token_digest]).to be_present
+      user = create(:user)
+      issue_link(created_by: user, token_digest: "fixed-digest-xyz")
+      duplicate = WorkspaceJoinLink.new(workspace: create(:workspace), created_by: user, token_digest: "fixed-digest-xyz")
+
+      expect(duplicate).not_to be_valid
+
+      expect(duplicate.errors[:token_digest]).to be_present
     end
   end
 
   describe "one active link per workspace (DB partial unique index)" do
     it "rejects a second active link for the same workspace" do
-      WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
+      workspace = create(:workspace)
+      user = create(:user)
+      issue_link(workspace: workspace, created_by: user)
+
       expect {
-        WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
+        issue_link(workspace: workspace, created_by: user)
       }.to raise_error(ActiveRecord::RecordNotUnique)
     end
 
     it "allows a new active link once the previous one is revoked" do
-      first = WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
+      workspace = create(:workspace)
+      user = create(:user)
+      first = issue_link(workspace: workspace, created_by: user)
       first.revoke!
 
       expect {
-        WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
+        issue_link(workspace: workspace, created_by: user)
       }.not_to raise_error
     end
 
     it "allows simultaneous active links in different workspaces" do
+      user = create(:user)
+      issue_link(created_by: user)
       other_workspace = create(:workspace)
-      WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
 
       expect {
-        WorkspaceJoinLink.create!(workspace: other_workspace, created_by: user)
+        issue_link(workspace: other_workspace, created_by: user)
       }.not_to raise_error
     end
   end
 
   describe ".active scope" do
     it "includes links with no revoked_at and excludes revoked ones" do
-      active = WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
-      revoked = WorkspaceJoinLink.create!(workspace: create(:workspace), created_by: user, revoked_at: 1.minute.ago)
+      user = create(:user)
+      active = issue_link(created_by: user)
+      revoked = issue_link(created_by: user, revoked_at: 1.minute.ago)
 
       expect(WorkspaceJoinLink.active).to include(active)
       expect(WorkspaceJoinLink.active).not_to include(revoked)
@@ -211,11 +250,12 @@ RSpec.describe WorkspaceJoinLink, type: :model do
 
   describe "#revoke! and #revoked?" do
     it "stamps revoked_at and reports revoked?" do
-      link = WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
+      link = issue_link
       expect(link).not_to be_revoked
 
       freeze_time do
         link.revoke!
+
         expect(link.revoked_at).to eq(Time.current)
         expect(link).to be_revoked
       end
@@ -224,10 +264,12 @@ RSpec.describe WorkspaceJoinLink, type: :model do
 
   describe "#masked_token" do
     it "is a non-secret stub derived from the digest, not the plaintext" do
-      link = WorkspaceJoinLink.create!(workspace: workspace, created_by: user)
+      link = issue_link
 
-      expect(link.masked_token).to include(link.token_digest.last(6))
-      expect(link.masked_token).not_to include(link.plaintext_token)
+      masked = link.masked_token
+
+      expect(masked).to include(link.token_digest.last(6))
+      expect(masked).not_to include(link.plaintext_token)
     end
   end
 
@@ -235,12 +277,14 @@ RSpec.describe WorkspaceJoinLink, type: :model do
     it "expires seven days after creation" do
       travel_to Time.zone.parse("2026-09-03 12:00") do
         link = create(:workspace_join_link)
+
         expect(link.expires_at).to eq(7.days.from_now)
       end
     end
 
     it "is current until revoked, but active only until it expires" do
       link = create(:workspace_join_link)
+
       travel_to 8.days.from_now do
         expect(WorkspaceJoinLink.current).to include(link)
         expect(WorkspaceJoinLink.active).not_to include(link)
@@ -254,7 +298,7 @@ RSpec.describe WorkspaceJoinLink, type: :model do
       # An open-link workspace plus a positive-control admit make expiry the only
       # explanation for the second no-op (an invite workspace short-circuits admit).
       permit_open_join_links
-      Role.find_or_create_by!(slug: "member", workspace_id: nil) { |r| r.name = "Member" }
+      Role.system_default!("member")
       open_workspace = create(:workspace, :open_link)
       link = create(:workspace_join_link, workspace: open_workspace)
       joiner = create(:user)

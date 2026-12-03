@@ -53,12 +53,14 @@ RSpec.describe Signupable, type: :controller do
   describe "#commit_signup_atomically" do
     it "returns true and commits when block succeeds" do
       post :create, params: { email_address: "new@example.com" }
+
       expect(response).to have_http_status(:ok)
       expect(User.find_by(email_address: "new@example.com")).to be_present
     end
 
     it "returns false when user.save! raises RecordInvalid" do
       post :create, params: { email_address: "not an email" }
+
       expect(response).to have_http_status(:unprocessable_entity)
       expect(User.find_by(email_address: "not an email")).to be_nil
     end

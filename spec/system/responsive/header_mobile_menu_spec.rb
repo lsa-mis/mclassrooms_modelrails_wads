@@ -11,14 +11,14 @@ require "rails_helper"
 # end-to-end behavior under the real accordion content; this spec
 # documents the auto-close intent on the bare header alone.
 RSpec.describe "Shared header — mobile menu auto-close", type: :system, js: true do
-  let(:user) { create(:user) }
-
-  before do
-    sign_in_via_form(user)
+  def sign_in_at_phone_width
+    sign_in_via_form(create(:user))
     cdp_resize(375, 667)
   end
 
   it "wires closeOnLinkClick on the menu panel and dismisses on link tap" do
+    sign_in_at_phone_width
+
     visit new_session_path
 
     # The menu element should declare the auto-close action so any anchor
@@ -49,6 +49,8 @@ RSpec.describe "Shared header — mobile menu auto-close", type: :system, js: tr
   end
 
   it "closes on Escape and hands focus back to the menu button" do
+    sign_in_at_phone_width
+
     visit new_session_path
     find("[data-mobile-menu-target='button']").click
     expect(page).to have_css("[data-mobile-menu-target='menu']:not(.hidden)")
@@ -60,6 +62,8 @@ RSpec.describe "Shared header — mobile menu auto-close", type: :system, js: tr
   end
 
   it "closes the panel when the user clicks anywhere outside the header" do
+    sign_in_at_phone_width
+
     visit new_session_path
 
     # The header element declares a window-level click handler so taps
@@ -89,6 +93,8 @@ RSpec.describe "Shared header — mobile menu auto-close", type: :system, js: tr
   end
 
   it "does NOT close when the click is INSIDE the header (e.g., user adjusting theme)" do
+    sign_in_at_phone_width
+
     visit new_session_path
 
     find("[data-mobile-menu-target='button']").click

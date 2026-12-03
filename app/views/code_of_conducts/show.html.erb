@@ -1,0 +1,43 @@
+<% content_for(:title) { t(".title") } %>
+<% app_name = t("application.name") %>
+
+<section class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+  <h1 class="text-4xl font-bold text-text-heading"><%= t(".title") %></h1>
+  <p class="mt-4 text-text-body"><%= t(".lede", app_name: app_name) %></p>
+  <p class="mt-2 text-sm text-text-body">
+    <%= t(".revised", date: l(User.code_of_conduct_revised_on, format: :long)) %>
+  </p>
+
+  <p class="mt-8 text-text-body"><%= t("code_of_conduct.intro", app_name: app_name) %></p>
+
+  <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t("code_of_conduct.expected.heading") %></h2>
+  <ul role="list" class="mt-4 space-y-2 list-disc pl-6 text-text-body">
+    <li><%= t("code_of_conduct.expected.respect") %></li>
+    <li><%= t("code_of_conduct.expected.welcome") %></li>
+    <li><%= t("code_of_conduct.expected.feedback") %></li>
+    <li><%= t("code_of_conduct.expected.privacy") %></li>
+  </ul>
+
+  <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t("code_of_conduct.unacceptable.heading") %></h2>
+  <ul role="list" class="mt-4 space-y-2 list-disc pl-6 text-text-body">
+    <li><%= t("code_of_conduct.unacceptable.harassment") %></li>
+    <li><%= t("code_of_conduct.unacceptable.demeaning") %></li>
+    <li><%= t("code_of_conduct.unacceptable.unwanted") %></li>
+    <li><%= t("code_of_conduct.unacceptable.exposure") %></li>
+    <li><%= t("code_of_conduct.unacceptable.misuse", app_name: app_name) %></li>
+  </ul>
+
+  <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t("code_of_conduct.reporting.heading") %></h2>
+  <p class="mt-4 text-text-body"><%= t("code_of_conduct.reporting.body", app_name: app_name) %></p>
+
+  <h2 class="mt-10 text-2xl font-semibold text-text-heading"><%= t("code_of_conduct.consequences.heading") %></h2>
+  <p class="mt-4 text-text-body"><%= t("code_of_conduct.consequences.body", app_name: app_name) %></p>
+  <p class="mt-4 text-text-body"><%= t("code_of_conduct.consequences.scope", app_name: app_name) %></p>
+
+  <% if agreement_owed? %>
+    <div class="mt-10 flex flex-wrap items-center gap-4">
+      <%= button_to t(".agree"), code_of_conduct_path, method: :patch, class: "btn-primary" %>
+      <%= button_to t(".sign_out"), session_path, method: :delete, class: "btn-text" %>
+    </div>
+  <% end %>
+</section>

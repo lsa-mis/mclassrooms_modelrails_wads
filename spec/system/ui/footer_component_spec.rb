@@ -9,9 +9,10 @@ require "rails_helper"
 # component. NO color-contrast exclude: proves the AAA tokens on `bg-surface-raised`
 # (incl. `text-text-muted`, which is the same neutral as body here) in both themes.
 RSpec.describe "Footer component accessibility", type: :system do
-  # `let`, not a top-level constant (a constant inside describe leaks to ::SCOPE and
-  # collides across scoped 0b specs → axe scopes to the wrong selector).
-  let(:scope) { [ "footer" ] }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def scope
+    [ "footer" ]
+  end
 
   it "default: renders semantic link columns with focus-ring links; AAA in both themes" do
     visit "/rails/view_components/ui/footer_component/default"

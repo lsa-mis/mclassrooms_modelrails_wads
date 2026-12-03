@@ -15,10 +15,9 @@ require "rails_helper"
 # spec, proving the AAA `bg-info`/`bg-success`/`bg-warning`/`bg-danger` dots and
 # the `text-text-muted` date tokens in BOTH themes.
 RSpec.describe "Timeline component accessibility", type: :system do
-  # `let`, NOT a top-level constant: a constant assigned inside an RSpec.describe
-  # block leaks to ::SCOPE, so multiple scoped 0b specs would clobber each other
-  # and axe would scope to the wrong selector ("No elements found for include").
-  let(:scope) { [ "#tl-scope" ] }
+  # A method, not a top-level constant: a constant in describe leaks to ::SCOPE
+  # and points axe at the wrong selector.
+  def scope = [ "#tl-scope" ]
 
   it "default: renders an ordered sequence of events and passes AAA in both themes" do
     visit "/rails/view_components/ui/timeline_component/default"

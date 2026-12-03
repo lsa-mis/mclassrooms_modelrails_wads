@@ -5,8 +5,6 @@ require "rails_helper"
 # funnelled into the invite step, refused by InvitationPolicy, redirected to
 # the workspace, and funnelled again: "redirected you too many times".
 RSpec.describe "Onboarding · invitees", type: :request do
-  before { allow(TenancyConfig).to receive(:onboarding).and_return(:none) }
-
   def owned_workspace
     owner = create(:user, :with_zero_workspaces, onboarded_at: Time.current)
     workspace = create(:workspace)
@@ -22,14 +20,26 @@ RSpec.describe "Onboarding · invitees", type: :request do
   end
 
   it "lands an invited Member on their workspace, never in the wizard" do
+    configure_onboarding
     workspace, owner = owned_workspace
     member_role = Role.system_default!("member")
     invitee = accept_as(member_role, workspace: workspace, owner: owner)
     sign_in(invitee)
 
     get new_session_path
+
     expect(response).not_to redirect_to(onboarding_path)
+  end
+
+  it "stamps an invited Member onboarded and lets them open their workspace" do
+    configure_onboarding
+    workspace, owner = owned_workspace
+    member_role = Role.system_default!("member")
+    invitee = accept_as(member_role, workspace: workspace, owner: owner)
+    sign_in(invitee)
+
     get workspace_path(workspace)
+
     expect(response).to have_http_status(:ok)
     expect(invitee.reload).to be_onboarded
   end

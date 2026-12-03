@@ -9,9 +9,10 @@ require "rails_helper"
 # signal treatment (bg-*-surface + text-* + *-border) clears AAA 7:1 in BOTH themes —
 # the raw-palette the hardening replaced (bg-blue-50/text-blue-900…) would fail here.
 RSpec.describe "Banner component accessibility", type: :system do
-  # `let`, not a top-level constant (a constant inside describe leaks to ::SCOPE and
-  # collides across scoped 0b specs → axe scopes to the wrong selector).
-  let(:scope) { [ "[role='region']" ] }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def scope
+    [ "[role='region']" ]
+  end
 
   it "default: renders a region landmark and passes AAA in both themes" do
     visit "/rails/view_components/ui/banner_component/default"

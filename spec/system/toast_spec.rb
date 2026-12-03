@@ -1,8 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Toast notification system", type: :system do
-  let(:user) { create(:user) }
-
   # A failed OAuth handshake redirects with an alert; a failed password renders an error summary instead.
   def trigger_alert_toast
     visit omniauth_failure_path
@@ -14,7 +12,7 @@ RSpec.describe "Toast notification system", type: :system do
   # announcement semantics.
   describe "stable live-region containers (#683)" do
     it "both toast containers are live regions before any toast exists" do
-      sign_in_via_form(user)
+      sign_in_via_form(create(:user))
       expect(page.find("#toast-pills", visible: :all)["aria-live"]).to eq("polite")
       expect(page.find("#toast-cards", visible: :all)["aria-live"]).to eq("assertive")
     end
@@ -22,32 +20,32 @@ RSpec.describe "Toast notification system", type: :system do
 
   describe "pill toasts (success/info)" do
     it "appears as a pill in the top-center container" do
-      sign_in_via_form(user)
+      sign_in_via_form(create(:user))
       expect(page).to have_css("#toast-pills [data-controller='toast-pill']")
     end
 
     # #901: the page-load flash is moved into the region after load, so it is
     # a mutation the region announces; the carrier template removes itself.
     it "reaches the live region as a mutation after load, not as initial content" do
-      sign_in_via_form(user)
+      sign_in_via_form(create(:user))
       expect(page).to have_css("#toast-pills [role='status']", text: I18n.t("magic_link_callbacks.show.signed_in"))
       expect(page).to have_no_css("template[data-controller='toast-flash']", visible: :all)
     end
 
     it "keeps role=status but no own live attrs — the container announces (#683)" do
-      sign_in_via_form(user)
+      sign_in_via_form(create(:user))
       pill = find("[data-controller='toast-pill']")
       expect(pill["role"]).to eq("status")
       expect(pill["aria-live"]).to be_nil
     end
 
     it "includes a progress bar" do
-      sign_in_via_form(user)
+      sign_in_via_form(create(:user))
       expect(page).to have_css("[data-toast-pill-target='progress']")
     end
 
     it "auto-dismisses after timeout" do
-      sign_in_via_form(user)
+      sign_in_via_form(create(:user))
       toast = find("[data-controller='toast-pill']")
       # Budget derived from the toast's own configuration — timeout + stagger
       # Stimulus values (defaults mirror toast_pill_controller.js) + dismiss
@@ -60,7 +58,7 @@ RSpec.describe "Toast notification system", type: :system do
     end
 
     it "does not overlap the user menu dropdown" do
-      sign_in_via_form(user)
+      sign_in_via_form(create(:user))
       expect(page).to have_css("[data-controller='toast-pill']")
 
       # Open user menu

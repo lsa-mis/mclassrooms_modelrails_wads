@@ -66,11 +66,8 @@ RSpec.describe PendingClaims do
     end
 
     describe "join-link token" do
-      before do
-        permit_open_join_links
-      end
-
       it "admits a newly registered user through an active link and spends the token" do
+        permit_open_join_links
         user = create(:user)
         ensure_member_role
         workspace = create(:workspace, :open_link)
@@ -85,6 +82,7 @@ RSpec.describe PendingClaims do
       end
 
       it "leaves a still-valid token unspent for a pre-existing user (re-consent guard)" do
+        permit_open_join_links
         user = create(:user)
         ensure_member_role
         workspace = create(:workspace, :open_link)
@@ -98,6 +96,7 @@ RSpec.describe PendingClaims do
       end
 
       it "spends a revoked link's token silently, even for a pre-existing user" do
+        permit_open_join_links
         user = create(:user)
         ensure_member_role
         workspace = create(:workspace, :open_link)
@@ -113,6 +112,7 @@ RSpec.describe PendingClaims do
       end
 
       it "treats Workspace::AlreadyMember as benign: spent, no problem, no raise" do
+        permit_open_join_links
         user = create(:user)
         member_role = ensure_member_role
         workspace = create(:workspace, :open_link)
@@ -127,6 +127,7 @@ RSpec.describe PendingClaims do
       end
 
       it "raises Workspace::AtCapacity and still spends the token" do
+        permit_open_join_links
         user = create(:user)
         member_role = ensure_member_role
         workspace = create(:workspace, :open_link)
@@ -190,11 +191,8 @@ RSpec.describe PendingClaims do
     end
 
     describe "join-link digest" do
-      before do
-        permit_open_join_links
-      end
-
       it "admits the user through an active link and spends the digest" do
+        permit_open_join_links
         user = create(:user)
         ensure_member_role
         workspace = create(:workspace, :open_link)
@@ -210,6 +208,7 @@ RSpec.describe PendingClaims do
       end
 
       it "silently spends a revoked link's digest" do
+        permit_open_join_links
         user = create(:user)
         ensure_member_role
         workspace = create(:workspace, :open_link)
@@ -228,6 +227,7 @@ RSpec.describe PendingClaims do
       # #952: the digest-parked (deferred-OAuth) path is the other caller
       # of WorkspaceJoinLink#admit; expiry was untested through it.
       it "silently spends an expired link's digest, same as a revoked one" do
+        permit_open_join_links
         user = create(:user)
         ensure_member_role
         workspace = create(:workspace, :open_link)
@@ -245,6 +245,7 @@ RSpec.describe PendingClaims do
       end
 
       it "records :join_link_at_capacity without raising when the workspace is full" do
+        permit_open_join_links
         user = create(:user)
         member_role = ensure_member_role
         workspace = create(:workspace, :open_link)

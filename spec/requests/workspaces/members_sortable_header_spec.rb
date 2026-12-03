@@ -5,16 +5,19 @@ require "rails_helper"
 # members page now passes its frame explicitly; a caller passing nothing gets a
 # plain link that targets whatever frame encloses it.
 RSpec.describe "Sortable header frame local", type: :request do
-  let(:user) { create(:user) }
-  let(:workspace) { create(:workspace) }
-
-  before do
+  def workspace_of_signed_in_owner
+    user = create(:user)
+    workspace = create(:workspace)
     create(:membership, :owner, user: user, workspace: workspace)
     sign_in(user)
+    workspace
   end
 
   it "targets the members frame because the members page passes frame: explicitly" do
+    workspace = workspace_of_signed_in_owner
+
     get workspace_members_path(workspace)
+
     link = Capybara.string(response.body).first(:link, I18n.t("workspaces.members.index.name"))
     expect(link["data-turbo-frame"]).to eq("members_results")
   end
@@ -25,7 +28,10 @@ RSpec.describe "Sortable header frame local", type: :request do
   # the sorted column alone. Assistive tech could already tell the two kinds
   # apart from aria-sort; a sighted user could not.
   it "carries a resting indicator on every sortable header and a directional one on the sorted column" do
+    workspace = workspace_of_signed_in_owner
+
     get workspace_members_path(workspace, sort: "name", direction: "asc")
+
     html = Capybara.string(response.body)
 
     expect(html.find("th[aria-sort='ascending']")).to have_css("svg[data-sort-indicator='ascending']")

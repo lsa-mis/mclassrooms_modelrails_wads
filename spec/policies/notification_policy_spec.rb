@@ -3,41 +3,47 @@
 require "rails_helper"
 
 RSpec.describe NotificationPolicy, type: :policy do
-  let(:user) { create(:user) }
-  let(:other_user) { create(:user) }
-
-  let(:own_notification) do
-    PasswordChangedNotifier.with(record: user).deliver(user)
-    user.notifications.last
-  end
-
-  let(:foreign_notification) do
-    PasswordChangedNotifier.with(record: other_user).deliver(other_user)
-    other_user.notifications.last
+  def notification_for(recipient)
+    PasswordChangedNotifier.with(record: recipient).deliver(recipient)
+    recipient.notifications.last
   end
 
   describe "Scope" do
-    subject(:scope) do
+    def resolved_scope_for(user)
       described_class::Scope.new(user, Noticed::Notification.all).resolve
     end
 
     it "includes the user's own notifications" do
-      own_notification
+      user = create(:user)
+      own_notification = notification_for(user)
+
+      scope = resolved_scope_for(user)
+
       expect(scope).to include(own_notification)
     end
 
     it "excludes other users' notifications" do
-      foreign_notification
+      user = create(:user)
+      foreign_notification = notification_for(create(:user))
+
+      scope = resolved_scope_for(user)
+
       expect(scope).not_to include(foreign_notification)
     end
   end
 
   describe "#update?" do
     it "permits the recipient" do
+      user = create(:user)
+      own_notification = notification_for(user)
+
       expect(described_class.new(user, own_notification).update?).to be true
     end
 
     it "denies a non-recipient" do
+      user = create(:user)
+      foreign_notification = notification_for(create(:user))
+
       expect(described_class.new(user, foreign_notification).update?).to be false
     end
   end

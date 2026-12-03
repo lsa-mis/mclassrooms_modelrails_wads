@@ -66,7 +66,7 @@ class ActivityLog < ApplicationRecord
   }
   # One entry per action family (activity_log_filters_spec), the fork's Curation::Apply families
   # included (building and floor come only from the legacy import). Re-EXPLAIN past ~5M rows (#1165).
-  KINDS = %w[workspace membership invitation project resource user operatorship
+  KINDS = %w[workspace membership invitation project resource user operatorship access_request
              announcement characteristic_display_rule editor_assignment room
              sync_scope_rule unit_display_name building floor sync_run].freeze
 

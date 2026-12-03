@@ -18,13 +18,15 @@ RSpec.describe "Duplicate element ids", type: :system do
   end
 
   shared_examples "unique ids across instances" do |component, listbox|
-    before { visit "/rails/view_components/ui/#{component}_component/two_on_a_page" }
-
     it "renders two instances, so the check is not vacuous" do
+      visit "/rails/view_components/ui/#{component}_component/two_on_a_page"
+
       expect(ids_for(listbox).length).to eq(2)
     end
 
     it "gives each instance a distinct listbox id" do
+      visit "/rails/view_components/ui/#{component}_component/two_on_a_page"
+
       ids = ids_for(listbox)
 
       expect(ids.uniq.length).to eq(ids.length)
@@ -32,6 +34,8 @@ RSpec.describe "Duplicate element ids", type: :system do
     end
 
     it "points each control at its own listbox" do
+      visit "/rails/view_components/ui/#{component}_component/two_on_a_page"
+
       pairs = page.evaluate_script(<<~JS)
         (() => {
           const owners = [...document.querySelectorAll("[aria-controls]")];

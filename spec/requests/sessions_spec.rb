@@ -1,8 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Sessions", type: :request do
-  let(:user) { create(:user) }
-
   describe "GET /session/new" do
     it "renders the sign in form" do
       get new_session_path
@@ -45,26 +43,28 @@ RSpec.describe "Sessions", type: :request do
 
     context "when the visitor is already signed in" do
       it "redirects to root with an already-signed-in notice" do
-        sign_in(user)
+        sign_in(create(:user))
+
         get new_session_path
+
         expect(response).to redirect_to(root_path)
         expect(flash[:notice]).to eq(I18n.t("authentication.already_signed_in"))
       end
     end
 
     context "with oauth providers enabled" do
-      before do
-        # oauth_enabled? gates the button rendering. enabled_oauth_providers filters
-        # PROVIDER_CONFIG by which providers have a client_id in credentials
-        # (OauthHelper#enabled_oauth_providers). Stub the SOURCE so the real helper
-        # computes: google present -> the Google button renders (spec/system/invite_only_signup_spec.rb's pattern).
+      # Stubs the credentials source, so the real OauthHelper decides which buttons render.
+      def enable_google_oauth
         allow(Rails.application.credentials).to receive(:dig).and_call_original
         allow(Rails.application.credentials).to receive(:dig)
           .with(:oauth, :google, :client_id).and_return("test-google-client-id")
       end
 
       it "renders provider buttons as secondary buttons preserving the non-Turbo form" do
+        enable_google_oauth
+
         get new_session_path
+
         html = Capybara.string(response.body)
         expect(html).to have_css("form[data-turbo='false'] button.btn-secondary.w-full.gap-3")
       end
@@ -74,10 +74,13 @@ RSpec.describe "Sessions", type: :request do
   describe "POST /session" do
     context "with valid credentials" do
       it "signs in the user" do
+        user = create(:user)
+
         post session_path, params: {
           email_address: user.email_address,
           password: "SecureP@ssw0rd123!"
         }
+
         expect(response).to redirect_to(root_path)
         expect(flash[:notice]).to eq(I18n.t("sessions.create.success"))
       end
@@ -85,6 +88,8 @@ RSpec.describe "Sessions", type: :request do
 
     context "with invalid credentials" do
       it "re-renders the password step with 422, keeping the address and naming the failure in the error summary" do
+        user = create(:user)
+
         post session_path, params: {
           email_address: user.email_address,
           password: "wrongpassword"
@@ -92,7 +97,7 @@ RSpec.describe "Sessions", type: :request do
 
         expect(response).to have_http_status(:unprocessable_content)
         page = Capybara.string(response.body)
-        expect(page).to have_css("h1", text: I18n.t("sessions.new.title"))
+        expect(page).to have_selector(:element, "h1", text: I18n.t("sessions.new.title"))
         expect(page).to have_css("[data-slot='error-summary']", text: I18n.t("sessions.create.failure"))
         expect(page).to have_field(I18n.t("sessions.new.email_label"), with: user.email_address, readonly: true)
         expect(page.find_field(I18n.t("sessions.passwords.new.password_label"), type: "password").value).to be_blank
@@ -110,6 +115,7 @@ RSpec.describe "Sessions", type: :request do
     end
 
     it "answers an unknown address, a locked account and a blank password exactly as it answers a wrong password" do
+      user = create(:user)
       locked = create(:user).tap { |u| 5.times { u.register_failed_login! } }
       wrong = failure_signature(email: user.email_address, password: "wrongpassword")
 
@@ -121,6 +127,7 @@ RSpec.describe "Sessions", type: :request do
 
   describe "POST /session — refusals that redirect" do
     it "says it was rate limited once the limit is exceeded" do
+      user = create(:user)
       # An over-limit increment fires the limiter without a persistent cache.
       allow(Rails.cache).to receive(:increment).and_return(11)
 
@@ -141,28 +148,29 @@ RSpec.describe "Sessions", type: :request do
 
   describe "DELETE /session" do
     it "signs out the user" do
+      user = create(:user)
       post session_path, params: {
         email_address: user.email_address,
         password: "SecureP@ssw0rd123!"
       }
+
       delete session_path
+
       expect(response).to redirect_to(new_session_path)
       expect(flash[:notice]).to eq(I18n.t("sessions.destroy.success"))
     end
   end
 
   describe "POST /session with locked account" do
-    let(:locked_user) { create(:user) }
-
-    before do
-      5.times { locked_user.register_failed_login! }
-    end
-
     it "refuses with the generic failure, never naming the lock on the page" do
+      locked_user = create(:user)
+      5.times { locked_user.register_failed_login! }
+
       post session_path, params: {
         email_address: locked_user.email_address,
         password: "SecureP@ssw0rd123!"
       }
+
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.body).not_to match(/locked/i)
       expect(response.body).to include(I18n.t("sessions.create.failure"))
@@ -170,9 +178,9 @@ RSpec.describe "Sessions", type: :request do
   end
 
   describe "POST /session with suspended account" do
-    let(:suspended_user) { create(:user, :suspended, failed_login_attempts: 3) }
-
     it "refuses sign-in, alerts, creates no session, and leaves the lockout counter alone" do
+      suspended_user = create(:user, :suspended, failed_login_attempts: 3)
+
       expect {
         post session_path, params: {
           email_address: suspended_user.email_address,
@@ -189,29 +197,28 @@ RSpec.describe "Sessions", type: :request do
   end
 
   describe "POST /session tracks failed attempts" do
-    let(:user) { create(:user) }
-
     it "increments failed_login_attempts on bad password" do
+      user = create(:user)
+
       post session_path, params: {
         email_address: user.email_address,
         password: "wrongpassword"
       }
+
       expect(user.reload.failed_login_attempts).to eq(1)
     end
   end
 
   describe "POST /session resets attempts on success" do
-    let(:user) { create(:user) }
-
-    before do
-      3.times { user.register_failed_login! }
-    end
-
     it "resets failed_login_attempts on successful login" do
+      user = create(:user)
+      3.times { user.register_failed_login! }
+
       post session_path, params: {
         email_address: user.email_address,
         password: "SecureP@ssw0rd123!"
       }
+
       expect(user.reload.failed_login_attempts).to eq(0)
     end
   end
@@ -228,6 +235,7 @@ RSpec.describe "Sessions", type: :request do
 
   describe "resuming a session after the user is suspended mid-session" do
     it "redirects to sign in once suspend! destroys the underlying session row" do
+      user = create(:user)
       operator = create(:user)
       sign_in(user)
 

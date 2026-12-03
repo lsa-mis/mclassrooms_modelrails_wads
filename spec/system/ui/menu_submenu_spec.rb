@@ -6,22 +6,34 @@ require "rails_helper"
 # it stays in the parent's arrow rotation; ArrowRight/Enter opens the submenu and moves
 # focus into it, ArrowLeft/Escape closes it and returns focus to the sub-trigger.
 RSpec.describe "Menu submenus", type: :system do
-  let(:sub_trigger) { "[data-submenu-target=trigger]" }
-  let(:sub_panel) { "[data-submenu-target=panel]" }
+  def sub_trigger = "[data-submenu-target=trigger]"
+  def sub_panel = "[data-submenu-target=panel]"
 
-  before do
+  def open_parent_menu
     visit "/rails/view_components/ui/dropdown_menu_component/submenus"
     find("[data-menu-target=trigger]").click
     expect(page).to have_css("[data-menu-target=menu]")
   end
 
+  def close_parent_with_submenu_open
+    cdp_press(:Down)
+    cdp_press(:Right)
+    expect(page).to have_css(sub_panel)
+    find("[data-menu-target=trigger]").click # toggle the parent shut
+    expect(page).to have_no_css("[data-menu-target=menu]")
+  end
+
   it "keeps the sub-trigger in the parent's arrow-key rotation" do
+    open_parent_menu
+
     cdp_press(:Down) # Edit -> Share
 
     expect(focused_text).to include("Share")
   end
 
   it "opens the submenu on ArrowRight and moves focus into it" do
+    open_parent_menu
+
     cdp_press(:Down)
     cdp_press(:Right)
 
@@ -31,6 +43,8 @@ RSpec.describe "Menu submenus", type: :system do
   end
 
   it "closes on ArrowLeft and returns focus to the sub-trigger" do
+    open_parent_menu
+
     cdp_press(:Down)
     cdp_press(:Right)
     expect(page).to have_css(sub_panel)
@@ -42,6 +56,8 @@ RSpec.describe "Menu submenus", type: :system do
   end
 
   it "closes only the submenu on Escape, leaving the parent menu open" do
+    open_parent_menu
+
     cdp_press(:Down)
     cdp_press(:Right)
 
@@ -52,6 +68,8 @@ RSpec.describe "Menu submenus", type: :system do
   end
 
   it "navigates within the submenu" do
+    open_parent_menu
+
     cdp_press(:Down)
     cdp_press(:Right)
 
@@ -64,15 +82,10 @@ RSpec.describe "Menu submenus", type: :system do
   # aria-expanded="true" — an ARIA lie while the menu is shut — and reopening the parent
   # showed the submenu already expanded.
   describe "when the parent menu closes with a submenu open" do
-    before do
-      cdp_press(:Down)
-      cdp_press(:Right)
-      expect(page).to have_css(sub_panel)
-      find("[data-menu-target=trigger]").click # toggle the parent shut
-      expect(page).to have_no_css("[data-menu-target=menu]")
-    end
-
     it "closes the submenu with it" do
+      open_parent_menu
+      close_parent_with_submenu_open
+
       collapsed = page.evaluate_script(<<~JS)
         (() => { const el = document.querySelector("#{sub_panel}");
                  try { return !el.matches(":popover-open") } catch (e) { return true } })()
@@ -82,10 +95,16 @@ RSpec.describe "Menu submenus", type: :system do
     end
 
     it "stops claiming the submenu is expanded" do
+      open_parent_menu
+      close_parent_with_submenu_open
+
       expect(find(sub_trigger, visible: :all)["aria-expanded"]).to eq("false")
     end
 
     it "reopens the parent with the submenu collapsed" do
+      open_parent_menu
+      close_parent_with_submenu_open
+
       find("[data-menu-target=trigger]").click
 
       expect(page).to have_css("[data-menu-target=menu]")

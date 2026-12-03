@@ -8,33 +8,37 @@ require "rails_helper"
 # through an `error` event.
 RSpec.describe "Small-wins behaviour", type: :system do
   describe "checkbox indeterminate" do
-    before { visit "/rails/view_components/ui/checkbox_component/indeterminate" }
-
     def indeterminate?(name)
       page.evaluate_script(%{document.querySelector("input[name='#{name}']").indeterminate})
     end
 
     it "sets the DOM property the markup could not carry" do
+      visit "/rails/view_components/ui/checkbox_component/indeterminate"
+
       expect(indeterminate?("all")).to be(true)
     end
 
     # The control: a plain checkbox on the same page must NOT be indeterminate, so the
     # assertion above cannot pass by reading a default.
     it "leaves other checkboxes alone" do
+      visit "/rails/view_components/ui/checkbox_component/indeterminate"
+
       expect(indeterminate?("receipts")).to be(false)
     end
 
     it "clears the partial state once the user acts on it" do
-      find("input[name='all']").click
+      visit "/rails/view_components/ui/checkbox_component/indeterminate"
+
+      find(:field, name: "all").click
 
       expect(indeterminate?("all")).to be(false)
     end
   end
 
   describe "avatar image failure" do
-    before { visit "/rails/view_components/ui/avatar_component/broken_image" }
-
     it "replaces the broken image with the initials" do
+      visit "/rails/view_components/ui/avatar_component/broken_image"
+
       expect(page).to have_css("[data-avatar-target=fallback]", text: "NR")
     end
 
@@ -44,6 +48,8 @@ RSpec.describe "Small-wins behaviour", type: :system do
     # whose faster harness reproduces the failure naturally (modelrails_ui test/system).
     # A hidden-but-present <img> would keep announcing a picture that never arrived.
     it "removes the failed image entirely" do
+      visit "/rails/view_components/ui/avatar_component/broken_image"
+
       expect(page).to have_css("[data-avatar-target=fallback]", text: "NR")
 
       expect(page).to have_no_css("img", visible: :all)

@@ -9,13 +9,13 @@ require "rails_helper"
 # implicit (defaultPrevented skip; ←/→ bubble). NOTE: per-spec axe runs AA locally; the AAA
 # 7:1 audit is the CI-only wcag2aaa hook.
 RSpec.describe "Menubar component accessibility", type: :system do
-  before { visit "/rails/view_components/ui/menubar_component/basic" }
-
   def bar_item(text)
     find("button[role='menuitem']", text: text)
   end
 
   it "renders a menubar and opens a submenu that passes AAA in both themes" do
+    visit "/rails/view_components/ui/menubar_component/basic"
+
     expect(page).to have_css("[role='menubar'][aria-label='Main']")
     expect(page).to have_css("button[role='menuitem'][aria-haspopup='menu']", minimum: 3)
 
@@ -31,6 +31,8 @@ RSpec.describe "Menubar component accessibility", type: :system do
   end
 
   it "ArrowDown on a bar item opens its submenu and focuses the first item" do
+    visit "/rails/view_components/ui/menubar_component/basic"
+
     bar_item("File").native.node.focus
     cdp_press(:down)
     expect(page).to have_css("[role='menu']:not([hidden])")
@@ -38,6 +40,8 @@ RSpec.describe "Menubar component accessibility", type: :system do
   end
 
   it "ArrowRight/Left move between bar items (no submenu open)" do
+    visit "/rails/view_components/ui/menubar_component/basic"
+
     bar_item("File").native.node.focus
     cdp_press(:right)
     expect(focused_text).to eq("Edit")
@@ -50,6 +54,8 @@ RSpec.describe "Menubar component accessibility", type: :system do
   end
 
   it "ArrowRight from inside an open submenu follows to the adjacent menu" do
+    visit "/rails/view_components/ui/menubar_component/basic"
+
     bar_item("File").native.node.focus
     cdp_press(:down) # File submenu open, focus "New file"
     expect(focused_text).to eq("New file")
@@ -62,6 +68,8 @@ RSpec.describe "Menubar component accessibility", type: :system do
   end
 
   it "ArrowDown wraps and SKIPS the disabled submenu item" do
+    visit "/rails/view_components/ui/menubar_component/basic"
+
     bar_item("File").native.node.focus
     cdp_press(:down) # New file
     cdp_press(:down) # Open…
@@ -71,6 +79,8 @@ RSpec.describe "Menubar component accessibility", type: :system do
   end
 
   it "Escape closes the submenu and returns focus to the bar item" do
+    visit "/rails/view_components/ui/menubar_component/basic"
+
     bar_item("File").native.node.focus
     cdp_press(:down)
     cdp_press(:escape)
@@ -80,12 +90,16 @@ RSpec.describe "Menubar component accessibility", type: :system do
   end
 
   it "type-ahead at the bar level jumps to a matching item" do
+    visit "/rails/view_components/ui/menubar_component/basic"
+
     bar_item("File").native.node.focus
     cdp_browser.keyboard.type("e") # → Edit
     expect(focused_text).to eq("Edit")
   end
 
   it "clicking another bar item closes the open submenu (mouse mutual exclusion)" do
+    visit "/rails/view_components/ui/menubar_component/basic"
+
     bar_item("File").click
     expect(bar_item("File")["aria-expanded"]).to eq("true")
 
@@ -96,6 +110,8 @@ RSpec.describe "Menubar component accessibility", type: :system do
   end
 
   it "clicking outside closes the open submenu" do
+    visit "/rails/view_components/ui/menubar_component/basic"
+
     bar_item("File").click
     expect(page).to have_css("[role='menu']:not([hidden])")
 

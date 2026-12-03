@@ -10,7 +10,7 @@ class MagicLinkMailer < ApplicationMailer
   end
 
   def registration_link(email, token)
-    @email = email
+    @admitted = AccessRequest.admitted?(email)
     @link_url = magic_link_callback_url(token: token)
 
     mail(

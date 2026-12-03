@@ -10,7 +10,9 @@ require "rails_helper"
 # NOTE: the per-spec axe call runs axe's default (AA) rule set; the authoritative
 # AAA 7:1 audit is the CI-only wcag2aaa after-hook (spec/support/axe_accessibility.rb).
 RSpec.describe "Carousel component accessibility", type: :system do
-  let(:scope) { [ "[data-test='carousel']" ] }
+  def scope
+    [ "[data-test='carousel']" ]
+  end
 
   it "default: carousel group + slide labels; AAA in both themes" do
     visit "/rails/view_components/ui/carousel_component/default"
@@ -25,7 +27,7 @@ RSpec.describe "Carousel component accessibility", type: :system do
 
     expect(page).to have_css("[data-carousel-target='dots'] button[aria-current='true']:first-child")
 
-    find("button[aria-label='Next slide']").click
+    find(:button, "Next slide").click
 
     transform = page.evaluate_script(
       "getComputedStyle(document.querySelector('[data-carousel-target=track]')).transform"

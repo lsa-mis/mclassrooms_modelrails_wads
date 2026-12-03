@@ -1,12 +1,22 @@
 require "rails_helper"
 
 RSpec.describe ParallelExampleCountFormatter do
-  # Redirect writes to a temp dir: this spec itself runs inside a parallel
-  # worker, and writing to the real counts dir would clobber a sibling
-  # worker's count and trip bin/parallel-rspec's parity gate.
-  let(:tmp_counts_dir) { Pathname.new(Dir.mktmpdir) }
+  # The counts go under a stubbed Rails.root: this spec runs inside a parallel worker, and
+  # writing to the real counts dir would clobber a sibling's count and trip bin/parallel-rspec's parity gate.
+  def in_counts_dir
+    Dir.mktmpdir do |dir|
+      allow(Rails).to receive(:root).and_return(Pathname.new(dir))
+      yield Pathname.new(dir).join("tmp/parallel_example_counts")
+    end
+  end
 
-  after { FileUtils.remove_entry(tmp_counts_dir) }
+  def with_worker_number(number)
+    original = ENV["TEST_ENV_NUMBER"]
+    ENV["TEST_ENV_NUMBER"] = number
+    yield
+  ensure
+    original.nil? ? ENV.delete("TEST_ENV_NUMBER") : ENV["TEST_ENV_NUMBER"] = original
+  end
 
   def summary_with(example_count:)
     RSpec::Core::Notifications::SummaryNotification.new(
@@ -15,26 +25,22 @@ RSpec.describe ParallelExampleCountFormatter do
   end
 
   it "writes this worker's executed example count to its counts file" do
-    allow(described_class).to receive(:counts_dir).and_return(tmp_counts_dir)
-    original = ENV["TEST_ENV_NUMBER"]
-    ENV["TEST_ENV_NUMBER"] = "3"
+    in_counts_dir do |counts_dir|
+      with_worker_number("3") do
+        described_class.new(nil).dump_summary(summary_with(example_count: 7))
+      end
 
-    described_class.new(nil).dump_summary(summary_with(example_count: 7))
-
-    expect(tmp_counts_dir.join("3.count").read).to eq("7")
-  ensure
-    original.nil? ? ENV.delete("TEST_ENV_NUMBER") : ENV["TEST_ENV_NUMBER"] = original
+      expect(counts_dir.join("3.count").read).to eq("7")
+    end
   end
 
   it "names worker 1's file '1' (its TEST_ENV_NUMBER is the empty string)" do
-    allow(described_class).to receive(:counts_dir).and_return(tmp_counts_dir)
-    original = ENV["TEST_ENV_NUMBER"]
-    ENV["TEST_ENV_NUMBER"] = ""
+    in_counts_dir do |counts_dir|
+      with_worker_number("") do
+        described_class.new(nil).dump_summary(summary_with(example_count: 5))
+      end
 
-    described_class.new(nil).dump_summary(summary_with(example_count: 5))
-
-    expect(tmp_counts_dir.join("1.count").read).to eq("5")
-  ensure
-    original.nil? ? ENV.delete("TEST_ENV_NUMBER") : ENV["TEST_ENV_NUMBER"] = original
+      expect(counts_dir.join("1.count").read).to eq("5")
+    end
   end
 end

@@ -4,13 +4,16 @@ require "rails_helper"
 
 # The self-serve undo end to end: nav entry, confirm dialog, both themes (#812).
 RSpec.describe "Settings — blocked senders", type: :system do
-  let(:user) { create(:user) }
-  let(:inviter) { create(:user, first_name: "Dana", last_name: "Sender") }
-  let(:workspace) { create(:workspace) }
-
-  before { sign_in_via_form(user) }
+  def create_blocked_sender
+    create(:user, first_name: "Dana", last_name: "Sender")
+  end
 
   it "is reachable from the settings nav and lifts a block end to end" do
+    user = create(:user)
+    inviter = create_blocked_sender
+    workspace = create(:workspace)
+    sign_in_via_form(user)
+
     invitation = create(:invitation, email: user.email_address, invitable: workspace, invited_by: inviter)
     InvitationBlock.block!(inviter: inviter, email: user.email_address)
     expect(invitation.reload.suppressed_at).to be_present
@@ -19,7 +22,6 @@ RSpec.describe "Settings — blocked senders", type: :system do
     click_link I18n.t("settings.sidebar.items.invitation_blocks")
 
     expect(page).to have_text("Dana Sender")
-    # By visible text (no enable_aria_label); the closed dialog's twin is not visible.
     click_button I18n.t("settings.invitation_blocks.index.allow_button")
     within("dialog[open]") do
       click_button I18n.t("settings.invitation_blocks.index.allow_button")
@@ -35,7 +37,10 @@ RSpec.describe "Settings — blocked senders", type: :system do
   end
 
   it "passes axe in both themes with a block listed" do
-    create(:invitation_block, inviter: inviter, email: user.email_address)
+    user = create(:user)
+    create(:invitation_block, inviter: create_blocked_sender, email: user.email_address)
+    sign_in_via_form(user)
+
     visit settings_invitation_blocks_path
     expect(page).to have_text("Dana Sender")
 
@@ -47,6 +52,8 @@ RSpec.describe "Settings — blocked senders", type: :system do
   end
 
   it "passes axe in both themes on the empty state" do
+    sign_in_via_form(create(:user))
+
     visit settings_invitation_blocks_path
     expect(page).to have_text(I18n.t("settings.invitation_blocks.index.empty_state"))
 

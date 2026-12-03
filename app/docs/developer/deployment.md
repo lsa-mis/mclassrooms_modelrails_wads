@@ -1,6 +1,6 @@
 ---
 title: Deployment
-description: Deploy ModelRails to production with Kamal — SQLite topology, Solid Queue graduation path, SSL configuration, and the runtime invariants that keep deploys safe.
+description: Deploy ModelRails to production with Kamal and deploy from CI, plus the SQLite topology, SSL setup and the invariants that keep deploys safe.
 keywords: kamal deploy production self-hosted fnox age secrets sqlite solid queue single-host stop_timeout graduation rolling deploy ssl https proxy registry github container preflight rails_host placeholder
 ---
 
@@ -74,12 +74,13 @@ Rent a Linux server (a current Ubuntu LTS image works) and note whether it is
   `~/.ssh/known_hosts`. Keep the file: CI needs it in
   [step 6](#6-deploy-from-ci). A staging server gets its own.
 - **A folder for backups.** Once a day the app backs up its database and
-  uploaded files to a folder you name. A folder on the server's own disk is
-  enough to start; a second drive, a NAS, or later a bucket survive more
-  ([Back up the database](#back-up-the-database)):
+  uploaded files to `/srv/backups/<your_app>`, the folder `config/deploy.yml`
+  ships mounted. A folder on the server's own disk is enough to start; a
+  second drive, a NAS, or later a bucket survive more
+  ([Back up the database](backups)):
 
   ```bash
-  mkdir -p /srv/backups && chown 1000:1000 /srv/backups
+  install -d -o 1000 -g 1000 /srv/backups/<your_app>
   ```
 
 Check: `ssh root@<server-ip> docker version` prints the server's Docker
@@ -92,7 +93,7 @@ has a provider console to recover it. A machine you run yourself needs more:
 
 ### 2. Configure `config/deploy.yml`
 
-[Forking](forking) already had you rename `service:`, `image:` and the volume.
+`bin/fork` already renamed `service:`, `image:` and the volume.
 Now set the server, the domain and the architecture:
 
 ```yaml
@@ -110,12 +111,12 @@ builder:
 
 volumes:
   - "modelrails_base_storage:/rails/storage"
-  - "/srv/backups:/backups"    # the folder from step 1
+  - "/srv/backups/modelrails_base:/backups"   # ships set; the folder from step 1
 
 env:
   clear:
     RAILS_HOST: app.yourdomain.com
-    BACKUP_PATH: /backups
+    BACKUP_PATH: /backups      # ships set
 ```
 
 - **`proxy:`** turns on HTTPS. A deploy without it reports healthy while
@@ -123,8 +124,9 @@ env:
 - **`RAILS_HOST`** is the host every email link is built from. Production
   refuses to boot without it ([Production preflight](#production-preflight)).
 - **`BACKUP_PATH`** is where the folder from step 1 appears inside the
-  container. Without it production still boots, and its log says backups are
-  off ([Back up the database](#back-up-the-database)).
+  container. It ships set, so backups run from the first deploy; remove it
+  and production still boots, and its log says backups are off
+  ([Back up the database](backups)).
 - **`registry:`** stays as shipped. `localhost:5555` is Kamal's local
   registry: Kamal runs a registry on the machine doing the deploy, and the
   server pulls the new image from it through the deploy's SSH connection. No
@@ -265,9 +267,9 @@ These are optional. The app reads each one only when it's there:
 | Key | Where it comes from | Can it be regenerated? | Where it's backed up |
 | --- | --- | --- | --- |
 | `mailer.from` | Your choice of sender address. `MAIL_FROM` in `config/deploy.yml` overrides it, and with neither set the sender is `noreply@` your `RAILS_HOST` | Yes, any time | Inside `production.yml.enc` |
-| `oauth.google.client_id`, `oauth.google.client_secret` | A Google OAuth client ([OAuth Setup](getting-started#oauth-setup-optional)) | Yes, at Google; replace both | Inside `production.yml.enc` |
-| `oauth.github.client_id`, `oauth.github.client_secret` | A GitHub OAuth app ([OAuth Setup](getting-started#oauth-setup-optional)) | Yes, at GitHub; replace both | Inside `production.yml.enc` |
-| `object_storage.access_key_id`, `object_storage.secret_access_key` | Your backup bucket's provider ([Move to a bucket](#move-to-a-bucket-when-the-data-matters)) | Yes, at the provider | Inside `production.yml.enc` |
+| `oauth.google.client_id`, `oauth.google.client_secret` | A Google OAuth client ([OAuth Setup](local-development#oauth-setup-optional)) | Yes, at Google; replace both | Inside `production.yml.enc` |
+| `oauth.github.client_id`, `oauth.github.client_secret` | A GitHub OAuth app ([OAuth Setup](local-development#oauth-setup-optional)) | Yes, at GitHub; replace both | Inside `production.yml.enc` |
+| `object_storage.access_key_id`, `object_storage.secret_access_key` | Your backup bucket's provider ([Move to a bucket](backups#move-to-a-bucket-when-the-data-matters)) | Yes, at the provider | Inside `production.yml.enc` |
 | `aws.access_key_id`, `aws.secret_access_key` | AWS. Only the commented-out `amazon:` service in `config/storage.yml` reads them | Yes, at AWS | Inside `production.yml.enc` |
 
 **Never leave a placeholder under `oauth:`.** The sign-in page offers a
@@ -314,11 +316,14 @@ the box through Action Mailer, so a deployment with no mail server boots,
 reports healthy at `/up`, and nobody can sign in. The preflight guard refuses
 that boot, which is why this step sits before the first deploy.
 
-**The quick way:** run `bin/mail-setup`. It asks for your provider and login,
-writes them to the production credentials and `config/deploy.yml`, and closes by
-saying what to commit, what production still refuses and how to prove delivery.
-Run it again to swap providers or replace a login. The recipes below are the same
-steps by hand.
+**The quick way:** the first time, run `bin/production-setup`, as in
+[Quickstart §4](quickstart#4-production-secrets-and-mail). It runs
+`bin/mail-setup`, which asks for your provider and login, writes them to the
+production credentials and `config/deploy.yml`, and closes by saying what to
+commit, what production still refuses and how to prove delivery. It then sets
+up the encryption keys production also needs to boot. Later, run
+`bin/mail-setup` on its own to swap providers or replace a login. The recipes
+below are the same steps by hand.
 
 Mail leaves over SMTP. Where it goes comes from the environment and how it
 signs in comes from the credentials, which keep every app-runtime secret.
@@ -487,7 +492,7 @@ bin/kamal setup     # First time only
 bin/kamal deploy    # Every deploy after
 ```
 
-CI verifies your production image builds on every pull request that touches a build input (the `image_scan` workflow's cold build) and on every push to `main` (the `docker_build` workflow; see [Getting Started](/docs/developer/getting-started)), and the pre-push hook runs the same build locally when you change one, so the first time you run `kamal deploy` you're not also debugging Dockerfile issues.
+CI verifies your production image builds on every pull request that touches a build input (the `image_scan` workflow's cold build) and on every push to `main` (the `docker_build` check; see [Checks on GitHub](/docs/developer/checks-on-github)), and the pre-push hook runs the same build locally when you change one, so the first time you run `kamal deploy` you're not also debugging Dockerfile issues.
 
 Check: `curl -s -o /dev/null -w '%{http_code}\n' https://app.yourdomain.com/up`
 prints `200`, and the site loads in a browser. Then take the first backup by
@@ -516,7 +521,7 @@ from `next` by `bin/release cut` ([Releasing](releasing)).
 | `main` | production (`bin/kamal deploy`) | `DEPLOY_PRODUCTION=true` |
 | `release/**` | staging (`bin/kamal deploy -d staging`) | `DEPLOY_STAGING=true` |
 
-Until a variable is `true`, its deploy is skipped. Each job runs in the GitHub
+Until a variable is `true`, its deploy is skipped. [How changes ship](changing-the-defaults#how-changes-ship) says where to set one. Each job runs in the GitHub
 environment of the same name (`production` or `staging`). Give each one these
 secrets:
 
@@ -547,160 +552,9 @@ The runner reaches the server the way your laptop does, over SSH open to the
 internet with keys only. If SSH is reachable only over a private network, the
 runner joins that network first: [SSH over a private network](#ssh-over-a-private-network).
 
-## Back up the database
+## Backups
 
-Once a day, `DatabaseBackupJob` makes one file holding the database and the
-uploaded files, and stores it in a folder or a bucket. The database copy comes
-from SQLite's own `VACUUM INTO`, which takes a consistent copy while the app
-keeps writing, and is checked with SQLite's integrity check before it's kept.
-
-Production boots without a destination, so an idea you're still testing can
-ship first. Until you set one, the boot log and every scheduled run say
-"Backups are off", and `backup:status` says the same. Set one before real
-people put real data in.
-
-- **Backed up:** `storage/production.sqlite3`, which holds every account,
-  workspace and record, and the uploaded files beside it on the storage volume.
-- **Not needed:** the cache and cable databases, which rebuild themselves.
-- **An accepted loss:** the queue database. Jobs waiting at the moment of a
-  disaster are lost; recurring ones run again on schedule.
-- **How much you can lose:** up to a day. `BACKUP_SCHEDULE` takes any schedule
-  Solid Queue reads, such as `every hour` or `every day at 4am`, under
-  `env.clear` in `config/deploy.yml`. Each backup holds every uploaded file, so
-  a frequent schedule multiplies the space a large upload folder takes.
-- **The key that opens them:** a backup decrypts only with `production.key`,
-  so keep that key in your password manager, off the server.
-
-### Start with a folder
-
-Set `BACKUP_PATH` to a folder the container can write to. Where that folder
-lives decides what the backups survive:
-
-| The folder is on | It survives | It doesn't survive |
-| --- | --- | --- |
-| The server's own disk, such as `/srv/backups` | a bad migration, a deleted record | a dead disk |
-| A second drive, or a NAS on your network | a dead server disk | a fire, flood or theft that takes the site |
-| A bucket elsewhere ([next section](#move-to-a-bucket-when-the-data-matters)) | losing the whole site | |
-
-On the server, make the folder and let the container's user, uid 1000, write
-to it. For a NAS or a drive, mount it there first so it comes back at boot
-(NFS or SMB in `/etc/fstab`).
-
-```bash
-ssh root@<server-ip> "mkdir -p /srv/backups && chown 1000:1000 /srv/backups"
-```
-
-Then pass it into the container and point `BACKUP_PATH` at it in
-`config/deploy.yml`:
-
-```yaml
-volumes:
-  - "modelrails_base_storage:/rails/storage"
-  - "/srv/backups:/backups"
-
-env:
-  clear:
-    BACKUP_PATH: /backups
-```
-
-- **Retention:** after each backup the app deletes that deployment's backups
-  older than `BACKUP_RETENTION_DAYS`, 30 unless you set it. That means the
-  server can delete its own backups, so on a NAS turn on its snapshots, which
-  the server can't reach, against someone who breaks in.
-- **On the database's disk:** when the folder shares a disk with the database,
-  every backup logs a warning and `backup:status` repeats it. The backup still
-  runs. That's expected for `/srv/backups`. For a NAS it means the drive isn't
-  mounted, and the backups are landing on the server's own disk.
-
-The backups sit in the folder as ordinary files, under `backups/<deployment>/`,
-so you can copy them anywhere by hand.
-
-### Move to a bucket when the data matters
-
-A bucket with a different company from your server's survives losing the
-whole site. It costs a little each month, which is why it's the second step,
-not the first. Remove `BACKUP_PATH`, name the bucket under `env.clear`, and put
-its key in `bin/rails credentials:edit --environment production`:
-
-```yaml
-env:
-  clear:
-    OBJECT_STORAGE_BUCKET: yourapp-backups
-    OBJECT_STORAGE_REGION: eu-central-003
-    OBJECT_STORAGE_ENDPOINT: https://s3.eu-central-003.backblazeb2.com
-```
-
-```yaml
-object_storage:
-  access_key_id: ...
-  secret_access_key: ...
-```
-
-Production refuses to boot with a bucket that's missing its region or key, or
-with both `BACKUP_PATH` and a bucket set.
-
-| Provider | `OBJECT_STORAGE_REGION` | `OBJECT_STORAGE_ENDPOINT` |
-| --- | --- | --- |
-| Backblaze B2 | the bucket's region, such as `eu-central-003` | `https://s3.<region>.backblazeb2.com` |
-| Cloudflare R2 | `auto` | `https://<account-id>.r2.cloudflarestorage.com` |
-| Hetzner Object Storage | the location, such as `fsn1` | `https://<location>.your-objectstorage.com` |
-| Amazon S3 | the bucket's region, such as `eu-central-1` | leave it unset |
-
-A server you run yourself, such as Garage, usually also needs
-`OBJECT_STORAGE_FORCE_PATH_STYLE: "true"`.
-
-- **The key:** scope it as narrowly as the provider allows, to this one bucket
-  and, where the provider can, without permission to delete. The app only
-  uploads and downloads, so a key taken from the server can't erase the
-  history.
-- **Retention:** give the bucket a lifecycle rule that deletes objects under
-  `backups/` after 30 days, or whatever window you want. The bucket deletes old
-  backups, not the app, which is what lets the key go without delete
-  permission.
-
-Each backup is `backups/<deployment>/<time>.tar.gz`, and
-`backups/<deployment>/latest` names the newest. The deployment is
-`production`, or the credentials a deploy runs on (`staging`), so staging can
-share the bucket, or the folder, without touching production's backups.
-
-### Check it runs
-
-`bin/kamal app exec "bin/rails backup:status"` names the latest backup, and
-its time should be within your schedule, a day by default. A backup that fails
-is a failed `DatabaseBackupJob`; the next scheduled run tries again.
-
-### Restore
-
-A restore replaces the live database, so the app stops for it:
-
-```bash
-bin/kamal app version                           # note the running version
-bin/kamal app stop
-bin/kamal app exec "bin/rails backup:restore"   # the latest backup
-bin/kamal app start --version <that version>
-```
-
-`app start` on its own starts your checkout's commit, and fails with "did
-the container boot?" once your branch has moved past what's deployed.
-
-To go further back, name a backup from the folder or the bucket's listing:
-
-```bash
-bin/kamal app exec "bin/rails 'backup:restore[backups/production/2026-11-01T020005Z.tar.gz]'"
-```
-
-The restore checks the backup's database with SQLite's integrity check before
-it touches anything. It then brings back any uploaded file that's missing, and
-moves the current database aside, with its WAL files, as
-`production.sqlite3.before-restore-<time>`, so a restore can itself be undone.
-Delete that file once you're sure.
-
-The same restore moves an app to a new server: deploy there, copy a backup
-into its folder under the same name, and restore it by that name.
-
-**Practise a restore before you need one.** Run it once on staging or a
-throwaway server, and write down the date. A backup nobody has restored is
-a hope, not a backup.
+Set a backup destination before real people put real data in. [Backups](backups) covers the daily backup, moving it to a bucket, checking it runs, and restoring.
 
 ## Keep deploy secrets in fnox
 
@@ -806,8 +660,8 @@ Check: `fnox check --all` passes, and `bin/kamal deploy` works as before.
 ### Keep the deploy host out of a public repository
 
 `config/deploy.yml` names your server, and anyone can read a public
-repository. Store the server's address with fnox instead, typing it at the
-hidden prompt:
+repository. `bin/deploy-setup` offers to keep the address in fnox instead, and
+does both steps below. By hand, store it, typing it at the hidden prompt:
 
 ```bash
 fnox set KAMAL_HOST --provider age-production
@@ -817,26 +671,23 @@ Then read it in `config/deploy.yml`. The template ships this `servers:` block
 (before):
 
 ```yaml
-# Deploy to these servers.
 servers:
   web:
     hosts:
       - 192.168.0.1
 ```
 
-Replace those lines with these (after). The comment line stays a comment:
+Replace the host's line with this one (after), all on one line:
 
 ```yaml
-# Deploy to these servers.
-# <% deploy_host = ENV.fetch("KAMAL_HOST") { `fnox get KAMAL_HOST 2>/dev/null`[/\S+/] || "deploy-host.invalid" } %>
 servers:
   web:
     hosts:
-      - <%= deploy_host %>
+      - <%= ENV.fetch("KAMAL_HOST") { `fnox get KAMAL_HOST 2>/dev/null`[/\S+/] || "deploy-host.invalid" } %>
 ```
 
-Kamal runs the whole file through ERB before it reads the YAML, comment lines
-included, so the second line sets `deploy_host` and adds nothing to the YAML.
+Kamal runs the whole file through ERB before it reads the YAML, so the line
+becomes the address.
 
 `KAMAL_HOST` in the environment wins over fnox, so a CI job can pass it as a
 secret instead. With neither, the name is `deploy-host.invalid`, which never
@@ -1121,7 +972,7 @@ With `ssl: false`, kamal-proxy forwards `X-Forwarded-Proto`, and the shipped
 Rails settings stay as they are ([SSL configuration](#ssl-configuration-paired-changes-required)).
 
 **Its data is backed up off the machine**, to a bucket elsewhere or to a NAS
-or fireproof drive on your network ([Back up the database](#back-up-the-database)).
+or fireproof drive on your network ([Back up the database](backups)).
 A copy on the same machine, such as a Garage bucket there, can only ever be a
 second copy, since it dies with the machine. A restore has been tested.
 
@@ -1242,7 +1093,7 @@ Steps 2 and 5 of [First deploy](#first-deploy) cover these:
 
 ## Production preflight
 
-`config/initializers/required_production_config.rb` refuses to boot a production process when `RAILS_HOST` is unset or still a placeholder (`example.com`, anything ending in `.example`), when `SMTP_ADDRESS` is unset, `localhost` or a placeholder, or the credentials' `smtp.user_name` or `smtp.password` is blank (see [Configure outbound mail](#4-configure-outbound-mail)), when the Active Record encryption keys are missing from the production credentials, or when a backup bucket is half configured or set alongside `BACKUP_PATH` ([Back up the database](#back-up-the-database)). With no backup destination at all it boots and logs that backups are off. The reason it refuses rather than warns: every mailer link — magic links, password resets, invitations — is generated from `RAILS_HOST`, and DNS-rebinding protection (`config.hosts`) is derived from it. With a placeholder value the app boots, `/up` reports healthy, and nobody can sign in. Missing encryption keys fail the same way — healthy `/up`, then the first read of a user raises. A failed boot is the only version of either failure you can see. Keys: `bin/rails db:encryption:init`, pasted into `bin/rails credentials:edit --environment production` ([Forking](/docs/developer/forking#bootstrap-secrets-and-configuration)).
+`config/initializers/required_production_config.rb` refuses to boot a production process when `RAILS_HOST` is unset or still a placeholder (`example.com`, anything ending in `.example`), when `SMTP_ADDRESS` is unset, `localhost` or a placeholder, or the credentials' `smtp.user_name` or `smtp.password` is blank (see [Configure outbound mail](#4-configure-outbound-mail)), when the Active Record encryption keys are missing from the production credentials, or when a backup bucket is half configured or set alongside `BACKUP_PATH` ([Back up the database](backups)). With no backup destination at all it boots and logs that backups are off. The reason it refuses rather than warns: every mailer link — magic links, password resets, invitations — is generated from `RAILS_HOST`, and DNS-rebinding protection (`config.hosts`) is derived from it. With a placeholder value the app boots, `/up` reports healthy, and nobody can sign in. Missing encryption keys fail the same way — healthy `/up`, then the first read of a user raises. A failed boot is the only version of either failure you can see. Keys: `bin/rails db:encryption:init`, pasted into `bin/rails credentials:edit --environment production` ([Forking](/docs/developer/forking#bootstrap-secrets-and-configuration)).
 
 **Before you deploy**, `bin/rails deploy:check` applies the same rules on your
 machine and lists every one that fails, not only the first. It reads the deploy
@@ -1302,7 +1153,7 @@ This holds:
 - Solid Cable (`storage/production_cable.sqlite3`)
 - Active Storage file uploads (if you use disk storage)
 
-Losing it loses your entire app state. The primary database and the uploaded files are backed up once you set a destination ([Back up the database](#back-up-the-database)); copying a live SQLite file with `cp` is not a backup.
+Losing it loses your entire app state. The primary database and the uploaded files are backed up once you set a destination ([Back up the database](backups)); copying a live SQLite file with `cp` is not a backup.
 
 ## File serving is already offloaded — don't configure X-Sendfile
 
@@ -1393,7 +1244,8 @@ that constraint belongs to the app, not to the deploy tool.
 
 ## See also
 
-- [Getting Started](/docs/developer/getting-started) — Dev environment + CI pipeline overview
+- [Local Development](/docs/developer/local-development) — Dev environment
+- [Checks on GitHub](/docs/developer/checks-on-github) — what CI runs on every pull request and on a schedule
 - [Background Jobs](/docs/developer/background-jobs) — Solid Queue topology, named queues, recurring jobs
 - [Security](/docs/developer/security) — Auth, headers, rate limiting
 - [Forking](/docs/developer/forking) — Identity rename, fork-owned files, pulling upstream updates

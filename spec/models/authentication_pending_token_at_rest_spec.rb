@@ -9,15 +9,15 @@ require "rails_helper"
 # determinism would make the two columns byte-identical for the same token,
 # letting a leaked dump join a parked signup to its invitation.
 RSpec.describe Authentication, "pending invitation token at rest" do
-  let(:invitation) { create(:invitation) }
-  let(:authentication) { create(:authentication, pending_invitation_token: invitation.token) }
-
   it "is declared encrypted, non-deterministically" do
     expect(Authentication.encrypted_attributes).to include(:pending_invitation_token)
     expect(Authentication.type_for_attribute("pending_invitation_token")).not_to be_deterministic
   end
 
   it "stores ciphertext and reads back the plaintext" do
+    invitation = create(:invitation)
+    authentication = create(:authentication, pending_invitation_token: invitation.token)
+
     raw = Authentication.connection.select_value(
       Authentication.sanitize_sql([ "SELECT pending_invitation_token FROM authentications WHERE id = ?", authentication.id ])
     )

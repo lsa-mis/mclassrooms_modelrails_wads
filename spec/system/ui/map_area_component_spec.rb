@@ -14,10 +14,9 @@ require "rails_helper"
 # non-blank `alt` (its accessible name) — this spec asserts that contract on the
 # rendered markup, then audits the subtree with NO color-contrast exclude.
 RSpec.describe "Map / Area component accessibility", type: :system do
-  # `let`, NOT a top-level constant: a constant assigned inside an RSpec.describe
-  # block leaks to ::SCOPE, so multiple scoped 0b specs would clobber each other and
-  # axe would scope to the wrong selector ("No elements found for include").
-  let(:scope) { [ "#ma-scope" ] }
+  # A method, not a top-level constant: a constant in describe leaks to ::SCOPE
+  # and points axe at the wrong selector.
+  def scope = [ "#ma-scope" ]
 
   it "default: renders the usemap image + labeled areas and passes AAA in both themes" do
     visit "/rails/view_components/ui/map_area_component/default"

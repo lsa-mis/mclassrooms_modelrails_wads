@@ -7,11 +7,7 @@ require_relative "../../db/migrate/20260903190000_enforce_one_preferences_row_pe
 # pre-migration state (a plain index), the example drives up/down from there,
 # and RSpec's rollback undoes the DDL with everything else.
 RSpec.describe EnforceOnePreferencesRowPerUser do
-  let(:raw) { Class.new(ActiveRecord::Base) { self.table_name = "user_preferences" } }
-  let(:migration) { described_class.new }
-  let(:user) { create(:user) }
-
-  before { ActiveRecord::Migration.suppress_messages { migration.down } }
+  before { ActiveRecord::Migration.suppress_messages { described_class.new.down } }
 
   after do
     ActiveRecord::Base.connection.schema_cache.clear!
@@ -19,6 +15,9 @@ RSpec.describe EnforceOnePreferencesRowPerUser do
   end
 
   it "keeps the most recently updated duplicate, then refuses a second row" do
+    migration = described_class.new
+    raw = Class.new(ActiveRecord::Base) { self.table_name = "user_preferences" }
+    user = create(:user)
     older = raw.create!(user_id: user.id, theme: "dark", created_at: 2.days.ago, updated_at: 2.days.ago)
     newer = raw.create!(user_id: user.id, theme: "light", created_at: 1.day.ago, updated_at: 1.hour.ago)
 

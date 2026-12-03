@@ -5,7 +5,9 @@ require "rails_helper"
 # The floor is a whole-suite number (standards: testing/tdd-workflow, Coverage Goals; #1315).
 RSpec.describe CoverageConfig do
   describe ".floor_for" do
-    let(:suite) { %w[spec/a_spec.rb spec/lib/b_spec.rb spec/system/c_spec.rb] }
+    def suite
+      %w[spec/a_spec.rb spec/lib/b_spec.rb spec/system/c_spec.rb]
+    end
 
     it "keeps the floor when the run is every spec file" do
       expect(described_class.floor_for(suite, suite)).to eq(described_class::MINIMUM)

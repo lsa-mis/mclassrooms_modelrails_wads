@@ -3,8 +3,9 @@ require "rails_helper"
 # Forms must reach FormDefaultsHelper#form_with, which adds novalidate (#1117):
 # no form_for/form_tag, and components call helpers.form_with. button_to is exempt.
 RSpec.describe "Code smell: forms route through form_with" do
-  let(:bypass_anywhere) { /\bform_(?:for|tag)\b/ }
-  let(:bypass_in_component) { /(?<!helpers\.)\bform_with\b/ }
+  def bypass_anywhere = /\bform_(?:for|tag)\b/
+
+  def bypass_in_component = /(?<!helpers\.)\bform_with\b/
 
   # POSITIVE CONTROL: an empty list is also what a broken pattern produces.
   it "recognises every spelling it claims to cover" do

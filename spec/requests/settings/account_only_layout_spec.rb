@@ -1,11 +1,9 @@
 require "rails_helper"
 
 RSpec.describe "Account settings layout is account-only", type: :request do
-  let(:user) { create(:user) }
-
-  before { sign_in(user) }
-
   it "renders account settings with no workspace identity bar, announcer, or workspace-kind hook" do
+    sign_in(create(:user))
+
     get edit_settings_profile_path
     doc = Nokogiri::HTML(response.body)
     expect(doc.at_css("#settings-aria-live")).to be_nil

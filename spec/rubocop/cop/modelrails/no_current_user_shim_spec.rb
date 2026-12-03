@@ -7,7 +7,7 @@ require_relative "../../../../lib/rubocop/modelrails"
 RSpec.describe RuboCop::Cop::ModelRails::NoCurrentUserShim, :config do
   include RuboCop::RSpec::ExpectOffense
 
-  let(:config) { RuboCop::Config.new("ModelRails/NoCurrentUserShim" => { "Enabled" => true }) }
+  def config = RuboCop::Config.new("ModelRails/NoCurrentUserShim" => { "Enabled" => true })
 
   it "flags a current_user definition" do
     expect_offense(<<~RUBY, "app/controllers/things_controller.rb")

@@ -18,6 +18,8 @@ The onboarding wizard is active only when `WORKSPACE_ON_SIGNUP=none`. In every o
 2. `Current.user && !Current.user.onboarded?` — a signed-in user who has not yet completed setup.
 3. `request.format.html?` — a page navigation, not a background XHR or JSON request.
 
+When `CODE_OF_CONDUCT` is on, its gate is declared ahead of this one: someone who has done neither agrees to the [code of conduct](/docs/developer/users-and-workspaces#code-of-conduct) first, then starts the wizard.
+
 Controllers that must stay reachable mid-wizard (the wizard itself, sign-out, email verification/resend, re-authentication, the client area and the operations area) call `skip_onboarding_requirement`.
 
 ## State model
@@ -79,4 +81,4 @@ To customize onboarding in a fork:
 - **Different/more steps** — add step controllers inheriting from `Onboarding::BaseController`; add routes under `namespace :onboarding`; update `Onboarding::WorkspacesController#create` to redirect into your first added step instead of stamping `onboarded_at` directly.
 - **Different state** — override `User#onboarding_step` to return your custom symbols; add a corresponding `when` branch in `OnboardingsController#show`.
 - **Skip onboarding entirely** — override `User#onboarded?` to always return `true`, or remove the `RequiresOnboarding` include from `ApplicationController`.
-- **Different landing** — override `authenticated_home_path` in `Authenticatable` (see [/docs/presets-none](/docs/developer/presets-none)).
+- **Different landing** — override `authenticated_home_path` in `Authenticatable` (see [Workspace-optional (none)](/docs/developer/presets-none)).

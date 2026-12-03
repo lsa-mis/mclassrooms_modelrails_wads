@@ -11,7 +11,7 @@ require "rails_helper"
 # base placement, not the collision behaviour (which is exercised by the fallback firing
 # naturally in the stacking-context previews).
 RSpec.describe "Popover placement", type: :system do
-  let(:gap) { 8 } # mt-2 / mb-2 / mr-2 / ml-2
+  def gap = 8 # mt-2 / mb-2 / mr-2 / ml-2
 
   def place_and_open(side, align)
     visit "/rails/view_components/ui/popover_component/playground?side=#{side}&align=#{align}"

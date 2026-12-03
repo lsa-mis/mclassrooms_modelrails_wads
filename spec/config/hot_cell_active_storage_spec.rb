@@ -66,7 +66,9 @@ RSpec.describe "Active Storage through a Hot Cell" do
       blob = upload(name, content_type)
       variant = nil
 
-      expect(cell_operations { variant = thumbnail(blob) }).to include("active_storage.transformers.image.vips")
+      operations = cell_operations { variant = thumbnail(blob) }
+
+      expect(operations).to include("active_storage.transformers.image.vips")
       expect(variant.image.download.bytesize).to be > 0
     end
   end
@@ -74,7 +76,9 @@ RSpec.describe "Active Storage through a Hot Cell" do
   it "records width and height through the cell" do
     blob = upload("sample.png", "image/png")
 
-    expect(cell_operations { blob.analyze }).to include("active_storage.analyzers.image.vips")
+    operations = cell_operations { blob.analyze }
+
+    expect(operations).to include("active_storage.analyzers.image.vips")
     expect(blob.metadata.slice("width", "height")).to eq("width" => 16, "height" => 16)
   end
 
@@ -83,12 +87,13 @@ RSpec.describe "Active Storage through a Hot Cell" do
   end
 
   it "classifies an unreachable cell as a transient failure" do
+    cell_root = HotCell.root
     Dir.mktmpdir("hotcell", "/tmp") do |nobody_listening|
       HotCell.root = nobody_listening
 
       expect { thumbnail(upload("sample.png", "image/png")) }.to raise_error(HotCell::TransientFailure)
     ensure
-      HotCell.root = @root
+      HotCell.root = cell_root
     end
   end
 end

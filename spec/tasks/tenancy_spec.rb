@@ -5,13 +5,14 @@ RSpec.describe "Tenancy rake tasks" do
   before(:all) { RakeTasks.load_once }
 
   describe "tenancy:owner_setup_link" do
-    let(:owner) { create(:user, email_address: "owner@acme.test") }
-
     around do |example|
       original = ENV["APP_HOST"]
-      ENV["APP_HOST"] = "acme.example.com"
       example.run
       original.nil? ? ENV.delete("APP_HOST") : ENV["APP_HOST"] = original
+    end
+
+    def create_owner
+      create(:user, email_address: "owner@acme.test")
     end
 
     def run_task(*args)
@@ -26,7 +27,8 @@ RSpec.describe "Tenancy rake tasks" do
     end
 
     it "prints a link on the configured host, valid for the token lifetime" do
-      owner
+      owner = create_owner
+      ENV["APP_HOST"] = "acme.example.com"
 
       output = run_task(owner.email_address)
 
@@ -34,21 +36,30 @@ RSpec.describe "Tenancy rake tasks" do
       expect(output).to include("15 minutes")
     end
 
-    it "mints a usable token — the printed link resolves back to the owner" do
-      owner
+    it "prints a link on the mailer's host when APP_HOST is unset" do
+      owner = create_owner
+      ENV.delete("APP_HOST")
+      allow(ActionMailer::Base).to receive(:default_url_options).and_return(host: "mail.example.com")
 
       output = run_task(owner.email_address)
 
-      # The link must contain a magic-link callback URL with a non-empty token
-      expect(output).to include("/magic_link_callback/")
+      expect(output).to include("://mail.example.com/magic_link_callback/")
+      expect(output).not_to include("localhost")
+    end
+
+    it "mints a usable token — the printed link resolves back to the owner" do
+      owner = create_owner
+
+      output = run_task(owner.email_address)
+
       token = output[%r{/magic_link_callback/([^/\s]+)}, 1]
-      expect(token).to be_present
-      # Token is a URL-safe base64 string (SecureRandom.urlsafe_base64(32))
-      expect(token).to match(/\A[A-Za-z0-9\-_]+\z/)
+      record = MagicLinkToken.find_valid(token)
+      expect(record.email).to eq(owner.email_address)
+      expect(record.intent).to eq("set_password")
     end
 
     it "falls back to TENANCY_OWNER_EMAIL when no email arg is given" do
-      owner
+      owner = create_owner
       ENV["TENANCY_OWNER_EMAIL"] = owner.email_address
 
       output = run_task

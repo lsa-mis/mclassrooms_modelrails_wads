@@ -3,10 +3,18 @@ require "rails_helper"
 RSpec.describe "Sessions new-device detection", type: :request do
   include ActiveJob::TestHelper
 
-  let(:user) { create(:user) }
+  def mac_ua
+    "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2) AppleWebKit/605.1.15"
+  end
+
+  def disable_new_device_alerts
+    allow(Rails.configuration.x.session).to receive(:new_device_notification).and_return(false)
+  end
 
   describe "POST /session — successful sign-in" do
     it "fires SignInFromNewDeviceNotifier on the first sign-in from a browser" do
+      user = create(:user)
+
       expect {
         post session_path, params: {
           email_address: user.email_address,
@@ -16,6 +24,8 @@ RSpec.describe "Sessions new-device detection", type: :request do
     end
 
     it "records the browser fingerprint on the user" do
+      user = create(:user)
+
       post session_path, params: {
         email_address: user.email_address,
         password: "SecureP@ssw0rd123!"
@@ -27,6 +37,8 @@ RSpec.describe "Sessions new-device detection", type: :request do
     end
 
     it "does NOT re-fire the notifier on a subsequent sign-in from the same browser" do
+      user = create(:user)
+
       ua = "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2) AppleWebKit/605.1.15"
       # First sign-in primes the fingerprint.
       post session_path, params: {
@@ -44,6 +56,8 @@ RSpec.describe "Sessions new-device detection", type: :request do
     end
 
     it "fires the notifier when the user signs in from a different browser" do
+      user = create(:user)
+
       first_ua  = "Mozilla/5.0 (Macintosh) Safari"
       second_ua = "Mozilla/5.0 (Windows NT 10.0) Chrome/120"
 
@@ -68,6 +82,8 @@ RSpec.describe "Sessions new-device detection", type: :request do
     # the legit user). Lock this in with a fully-realistic request flow that
     # does NOT use travel/time-helpers.
     it "fires for two distinct devices signing in within the same minute" do
+      user = create(:user)
+
       first_ua  = "Mozilla/5.0 (Macintosh) Safari"
       second_ua = "Mozilla/5.0 (Windows NT 10.0) Chrome/120"
 
@@ -90,6 +106,8 @@ RSpec.describe "Sessions new-device detection", type: :request do
     end
 
     it "does not fire on a failed sign-in attempt" do
+      user = create(:user)
+
       expect {
         post session_path, params: {
           email_address: user.email_address,
@@ -101,6 +119,8 @@ RSpec.describe "Sessions new-device detection", type: :request do
 
   describe "POST /session — browser version bumps" do
     it "does not re-fire the notifier when only the browser version changed" do
+      user = create(:user)
+
       post session_path, params: {
         email_address: user.email_address,
         password: "SecureP@ssw0rd123!"
@@ -117,15 +137,10 @@ RSpec.describe "Sessions new-device detection", type: :request do
   end
 
   describe "POST /session — new_device_notification flag" do
-    around do |example|
-      original = Rails.configuration.x.session.new_device_notification
-      Rails.configuration.x.session.new_device_notification = false
-      example.run
-    ensure
-      Rails.configuration.x.session.new_device_notification = original
-    end
-
     it "suppresses the alert but still records the fingerprint when disabled" do
+      user = create(:user)
+      disable_new_device_alerts
+
       expect {
         post session_path, params: {
           email_address: user.email_address,
@@ -142,9 +157,9 @@ RSpec.describe "Sessions new-device detection", type: :request do
   # SQLite + Solid Queue stack, even a "queue down" surfaces as one), so a
   # genuine programming bug propagates instead of being silently masked.
   describe "POST /session — device-detection error handling" do
-    let(:mac_ua) { "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2) AppleWebKit/605.1.15" }
-
     it "swallows infrastructure (ActiveRecord) errors so sign-in still succeeds" do
+      user = create(:user)
+
       allow(SignInFromNewDeviceNotifier).to receive(:with)
         .and_raise(ActiveRecord::StatementInvalid.new("simulated DB hiccup"))
 
@@ -157,6 +172,8 @@ RSpec.describe "Sessions new-device detection", type: :request do
     end
 
     it "lets an unexpected programming error surface instead of masking it" do
+      user = create(:user)
+
       allow(SignInFromNewDeviceNotifier).to receive(:with)
         .and_raise(NoMethodError.new("undefined method 'boom'"))
 
@@ -169,9 +186,9 @@ RSpec.describe "Sessions new-device detection", type: :request do
   end
 
   describe "POST /session — new-device audit trail" do
-    let(:mac_ua) { "Mozilla/5.0 (Macintosh; Intel Mac OS X 14_2) AppleWebKit/605.1.15" }
-
     it "writes user.signed_in_new_device on first sign-in from a new browser" do
+      user = create(:user)
+
       expect {
         post session_path,
           params: { email_address: user.email_address, password: "SecureP@ssw0rd123!" },
@@ -182,7 +199,8 @@ RSpec.describe "Sessions new-device detection", type: :request do
     end
 
     it "writes the audit row even when the alert flag is off" do
-      allow(Rails.configuration.x.session).to receive(:new_device_notification).and_return(false)
+      user = create(:user)
+      disable_new_device_alerts
 
       expect {
         post session_path,
@@ -196,6 +214,8 @@ RSpec.describe "Sessions new-device detection", type: :request do
     end
 
     it "does not write a second row for a known browser" do
+      user = create(:user)
+
       post session_path,
         params: { email_address: user.email_address, password: "SecureP@ssw0rd123!" },
         headers: { "User-Agent" => mac_ua }
@@ -219,13 +239,12 @@ RSpec.describe "Sessions new-device detection", type: :request do
     # not re-enter detection (no repeat row attempt, no repeat alert).
     it "swallows an ActiveRecord error from the audit write, still records the browser, and does not re-detect on the next sign-in" do
       # Narrowed to the new-device action specifically (`.and_call_original`
-      # for everything else) — user onboarding writes its own unrelated
-      # ActivityLog rows (workspace.created, membership.created) during the
-      # factory build below, and a blanket stub would raise on those too.
+      # for everything else): user onboarding writes unrelated ActivityLog rows.
       allow(ActivityLog).to receive(:create!).and_call_original
       allow(ActivityLog).to receive(:create!)
         .with(hash_including(action: "user.signed_in_new_device"))
         .and_raise(ActiveRecord::StatementInvalid.new("simulated DB hiccup"))
+      user = create(:user)
 
       post session_path,
         params: { email_address: user.email_address, password: "SecureP@ssw0rd123!" },
@@ -258,7 +277,7 @@ RSpec.describe "Sessions new-device detection", type: :request do
     # This fails if the rescue is widened to StandardError, if the guard raises
     # an ActiveRecord error instead, or if the guard is removed.
     it "lets a drifted action literal escape the best-effort rescue instead of swallowing it" do
-      user # materialize before the stub: onboarding writes non-security rows of its own.
+      user = create(:user) # created before the stub: onboarding writes non-security rows of its own.
       stub_const("ActivityLog::SECURITY_ACTIONS", %w[user.password_changed])
 
       expect {

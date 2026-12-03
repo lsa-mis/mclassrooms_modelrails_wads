@@ -38,7 +38,7 @@ RSpec.describe UI::SwitchComponent, type: :component do
   it "omits native checked when unchecked" do
     render_inline(described_class.new(name: "notifications"))
 
-    expect(page).not_to have_css("input[checked]")
+    expect(page).not_to have_checked_field
   end
 
   # The clickable track <label for> must point at the input id — clicking the
@@ -47,7 +47,7 @@ RSpec.describe UI::SwitchComponent, type: :component do
     render_inline(described_class.new(id: "notify_switch"))
 
     expect(page).to have_css("input#notify_switch[type='checkbox']")
-    expect(page).to have_css("label[for='notify_switch']")
+    expect(page).to have_selector(:label, for: "notify_switch")
   end
 
   # AAA 2.5.5 target size: the clickable track label carries a >=44px hit area.
@@ -116,6 +116,6 @@ RSpec.describe UI::SwitchComponent, type: :component do
   it "renders a text label associated with the input" do
     render_inline(described_class.new(id: "notify_switch", label: "Email notifications"))
 
-    expect(page).to have_css("label[for='notify_switch']", text: "Email notifications")
+    expect(page).to have_selector(:label, text: "Email notifications", for: "notify_switch")
   end
 end

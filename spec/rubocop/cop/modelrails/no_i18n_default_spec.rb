@@ -7,7 +7,7 @@ require_relative "../../../../lib/rubocop/modelrails"
 RSpec.describe RuboCop::Cop::ModelRails::NoI18nDefault, :config do
   include RuboCop::RSpec::ExpectOffense
 
-  let(:config) { RuboCop::Config.new("ModelRails/NoI18nDefault" => { "Enabled" => true }) }
+  def config = RuboCop::Config.new("ModelRails/NoI18nDefault" => { "Enabled" => true })
 
   it "flags a literal default on t()" do
     expect_offense(<<~RUBY, "app/helpers/things_helper.rb")

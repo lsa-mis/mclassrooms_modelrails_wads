@@ -6,12 +6,10 @@ require "rails_helper"
 # committed but whose `Noticed::EventJob` never landed carries no
 # `dispatched_at`, and after a grace window this sweep re-enqueues it.
 RSpec.describe NotificationDispatchReconcileJob, type: :job do
-  let(:user) { create(:user) }
-
-  # `enqueue_job: false` is noticed's own switch for "write the rows, skip the
-  # enqueue" — exactly the state a lost enqueue leaves behind, and it keeps the
-  # setup out of the block the matcher measures.
+  # `enqueue_job: false` writes the rows and skips the enqueue: the state a lost
+  # enqueue leaves, with nothing for the matcher to count from setup.
   def undispatched_event(age: 10.minutes)
+    user = create(:user)
     WelcomeNotifier.with(record: user).deliver(user, enqueue_job: false)
     Noticed::Event.where(type: "WelcomeNotifier").last.tap do |event|
       event.update_columns(created_at: age.ago)
@@ -85,6 +83,7 @@ RSpec.describe NotificationDispatchReconcileJob, type: :job do
   # the email and broadcast legs never ran.
   describe "the #927 scenario" do
     it "recovers an event whose enqueue raised after the rows committed" do
+      user = create(:user)
       configured = instance_double(ActiveJob::ConfiguredJob)
       allow(Noticed::EventJob).to receive(:set).and_return(configured)
       allow(configured).to receive(:perform_later)
@@ -104,36 +103,47 @@ RSpec.describe NotificationDispatchReconcileJob, type: :job do
       end
     end
   end
+
   # Dead workers' failed executions are counted (#1065). The queue tables are absent
   # in test, so this pins the message, not the query.
   describe "failed EventJob reporting" do
-    def stub_stuck_count(count)
-      allow(described_class).to receive(:stuck_event_job_count).and_return(count)
+    # Replaced whole: doubling a method on it would load its missing table.
+    def stub_solid_queue_jobs
+      class_double(ActiveRecord::Base).tap { |jobs| stub_const("SolidQueue::Job", jobs) }
+    end
+
+    def stub_stuck_executions(count)
+      scope = instance_double(ActiveRecord::Relation, count: count)
+      allow(stub_solid_queue_jobs).to receive(:where).with(class_name: "Noticed::EventJob").and_return(scope)
+      allow(scope).to receive(:joins).with(:failed_execution).and_return(scope)
     end
 
     it "names the count when executions are stuck" do
-      stub_stuck_count(3)
-
-      expect(Rails.logger).to receive(:warn).with(/3 Noticed::EventJob execution\(s\) sitting in/)
+      stub_stuck_executions(3)
+      allow(Rails.logger).to receive(:warn)
 
       described_class.perform_now
+
+      expect(Rails.logger).to have_received(:warn).with(/3 Noticed::EventJob execution\(s\) sitting in/).once
     end
 
     it "stays quiet when none are stuck" do
-      stub_stuck_count(0)
-
-      expect(Rails.logger).not_to receive(:warn)
+      stub_stuck_executions(0)
+      allow(Rails.logger).to receive(:warn)
 
       described_class.perform_now
+
+      expect(Rails.logger).not_to have_received(:warn)
     end
 
     # The probe must not fail the reconcile; in test it always errors (no queue tables).
     it "never lets the probe fail the reconcile" do
-      allow(described_class).to receive(:stuck_event_job_count)
+      allow(stub_solid_queue_jobs).to receive(:where)
         .and_raise(ActiveRecord::StatementInvalid, "queue db gone")
       allow(Rails.error).to receive(:report)
 
       expect { described_class.perform_now }.not_to raise_error
+
       expect(Rails.error).to have_received(:report)
         .with(instance_of(ActiveRecord::StatementInvalid), hash_including(handled: true))
     end

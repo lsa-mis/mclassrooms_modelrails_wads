@@ -10,26 +10,23 @@ require "rails_helper"
 RSpec.describe UI::InputComponent, "field styling parity with TailwindFormBuilder", type: :component do
   include Capybara::RSpecMatchers
 
-  let(:user) { User.new }
-  let(:builder) { TailwindFormBuilder.new(:user, user, vc_test_controller.view_context, {}) }
-
   it "applies the same base chrome classes in normal state as the builder's text_field" do
     render_inline(described_class.new(name: "user[first_name]"))
     direct_class = page.find("input")[:class]
 
-    builder_result = parse(builder.text_field(:first_name))
+    builder_result = parse(tailwind_builder_for.text_field(:first_name))
     builder_class = builder_result.find("input")[:class]
 
     expect(direct_class).to eq(builder_class)
   end
 
   it "applies the same error-state classes as the builder's text_field on an invalid field" do
-    user.errors.add(:first_name, "can't be blank")
+    user = user_with_first_name_error
 
     render_inline(described_class.new(name: "user[first_name]", invalid: true))
     direct_class = page.find("input")[:class]
 
-    builder_result = parse(builder.text_field(:first_name))
+    builder_result = parse(tailwind_builder_for(user).text_field(:first_name))
     builder_class = builder_result.find("input")[:class]
 
     expect(direct_class).to eq(builder_class)

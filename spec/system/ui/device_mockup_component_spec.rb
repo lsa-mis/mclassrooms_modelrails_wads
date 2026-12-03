@@ -16,10 +16,10 @@ require "rails_helper"
 # image is present, and the decorative chrome is hidden — then audits each
 # scenario scoped to `#dm-scope` with NO color-contrast exclude.
 RSpec.describe "DeviceMockup component accessibility", type: :system do
-  # `let`, NOT a top-level constant: a constant assigned inside an RSpec.describe
-  # block leaks to ::SCOPE, so multiple scoped 0b specs would clobber each other and
-  # axe would scope to the wrong selector ("No elements found for include").
-  let(:scope) { [ "#dm-scope" ] }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def scope
+    [ "#dm-scope" ]
+  end
 
   it "phone: renders the frame, slotted image, and aria-hidden notch; passes AAA in both themes" do
     visit "/rails/view_components/ui/device_mockup_component/phone"

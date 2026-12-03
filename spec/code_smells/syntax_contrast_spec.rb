@@ -7,8 +7,9 @@ require "rails_helper"
 RSpec.describe "Code smell: syntax highlighting clears AAA text contrast" do
   include ContrastMath
 
-  let(:syntax)  { File.read(Rails.root.join("app/assets/tailwind/_syntax.css")) }
-  let(:signals) { File.read(Rails.root.join("app/assets/tailwind/tokens/_signals.css")) }
+  def syntax_css = File.read(Rails.root.join("app/assets/tailwind/_syntax.css"))
+
+  def signal_tokens_css = File.read(Rails.root.join("app/assets/tailwind/tokens/_signals.css"))
 
   # Tailwind v4 slate, which the neutral primitives point at (_primitives.css).
   def slate(shade)
@@ -20,9 +21,10 @@ RSpec.describe "Code smell: syntax highlighting clears AAA text contrast" do
   end
 
   # Painted on no glyph: `.w` colours whitespace, and the -bg tokens are grounds.
-  let(:not_text) { %w[whitespace error-bg insert-bg] }
+  def not_text = %w[whitespace error-bg insert-bg]
 
   def block(theme)
+    syntax = syntax_css
     theme == :light ? syntax[/^:root \{.*?^\}/m] : syntax[/^\.dark \{.*?^\}/m]
   end
 
@@ -45,7 +47,7 @@ RSpec.describe "Code smell: syntax highlighting clears AAA text contrast" do
     tokens = syntax_tokens(theme)
     {
       "surface" => oklch_to_rgb(*slate(theme == :light ? 50 : 900)),
-      "warning-surface (.hll)" => token_rgb(signals, "warning-surface", theme),
+      "warning-surface (.hll)" => token_rgb(signal_tokens_css, "warning-surface", theme),
       "error-bg" => rgb(tokens.fetch("error-bg")),
       "insert-bg" => rgb(tokens.fetch("insert-bg"))
     }.compact
