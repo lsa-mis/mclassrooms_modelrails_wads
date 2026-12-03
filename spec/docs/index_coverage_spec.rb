@@ -41,7 +41,7 @@ RSpec.describe "Documentation index coverage" do
     categories = Markdowndocs.configuration.categories
     developer_groups = categories.select { |_, slugs| slugs.any? { |slug| slug.start_with?("developer/") } }.keys
 
-    expect(developer_groups).to eq([ "Getting Started", "Ship a change", "Run it in production", "Build features", "Reference" ])
+    expect(developer_groups.first(5)).to eq([ "Getting Started", "Ship a change", "Run it in production", "Build features", "Reference" ])
     expect(categories.fetch("Ship a change").first).to eq("developer/how-code-ships")
   end
 

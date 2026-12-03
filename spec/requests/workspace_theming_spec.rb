@@ -13,9 +13,13 @@ RSpec.describe "Workspace theming (main element)", type: :request do
   end
 
   it "renders an org workspace at the default hue with the brand's own tokens" do
+    user = create(:user)
+    sign_in(user)
     org = create(:workspace, primary_color: Identity::DEFAULT_HUE)
     create(:membership, :owner, user: user, workspace: org)
+
     get workspace_path(org)
+
     expect(response.body).not_to include("data-workspace-branded")
     expect(response.body).not_to include("--ws-primary")
   end

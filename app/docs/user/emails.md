@@ -37,6 +37,12 @@ Setting up mail for your own deployment, or changing what the emails say? See [E
 | ----- | ------- | ------------- | --------- | ------ |
 | Workspace invitation | Admin invites a member by email | `InvitationMailer.with(invitation:).invite` | Invitee's email | 7 days |
 
+### Feedback Emails
+
+| Email | Trigger | Mailer action | Recipient | Expiry |
+| ----- | ------- | ------------- | --------- | ------ |
+| Feedback submission | Someone sends feedback while the feedback service is not configured, or it fails | `FeedbackMailer.submission` | The directory's admins | N/A (informational) |
+
 ### Magic Link Emails
 
 | Email | Trigger | Mailer action | Recipient | Expiry |

@@ -136,19 +136,29 @@ RSpec.describe WorkspacePolicy do
   # test env exercised above) keeps the member-visible dashboard. See
   # WorkspacePolicy#show? and ApplicationController#not_authorized_redirect_path.
   describe "show? under the shared (directory) posture" do
-    before { allow(TenancyConfig).to receive(:shared?).and_return(true) }
-
-    let(:owner)  { create(:user).tap { |u| create(:membership, :owner, user: u, workspace: workspace) } }
-    let(:admin)  { create(:user).tap { |u| create(:membership, user: u, workspace: workspace, role: Role.system_default!("admin")) } }
-    let(:member) { create(:user).tap { |u| create(:membership, user: u, workspace: workspace) } }
-    let(:viewer) { create(:user).tap { |u| create(:membership, user: u, workspace: workspace, role: Role.system_default!("viewer")) } }
+    def seat(workspace, role_slug = nil)
+      attributes = role_slug ? { role: Role.system_default!(role_slug) } : {}
+      create(:user).tap { |user| create(:membership, user: user, workspace: workspace, **attributes) }
+    end
 
     it "allows directory admins (owner, admin) to view the dashboard" do
+      allow(TenancyConfig).to receive(:shared?).and_return(true)
+      workspace = create(:workspace)
+      Current.workspace = workspace
+      owner = create(:user).tap { |user| create(:membership, :owner, user: user, workspace: workspace) }
+      admin = seat(workspace, "admin")
+
       expect(described_class.new(owner, workspace).show?).to be true
       expect(described_class.new(admin, workspace).show?).to be true
     end
 
     it "denies non-admin members and viewers (the dashboard is an admin surface)" do
+      allow(TenancyConfig).to receive(:shared?).and_return(true)
+      workspace = create(:workspace)
+      Current.workspace = workspace
+      member = seat(workspace)
+      viewer = seat(workspace, "viewer")
+
       expect(described_class.new(member, workspace).show?).to be false
       expect(described_class.new(viewer, workspace).show?).to be false
     end

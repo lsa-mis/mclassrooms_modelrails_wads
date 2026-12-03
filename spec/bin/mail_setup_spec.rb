@@ -138,7 +138,7 @@ RSpec.describe MailSetup do
       expect(described_class.editable?(":bad: [")).to be(false)
     end
 
-    it "reads the plain values under env.clear" do
+    it "reads the plain values under env.clear", :template_only do
       expect(described_class.values(real)).to include("SMTP_ADDRESS" => "smtp.postmarkapp.com")
       expect(described_class.values(":bad: [")).to eq({})
     end
@@ -984,7 +984,7 @@ RSpec.describe MailSetup do
         end
       end
 
-      it "offers Replace login?, default No, when the address is unchanged and a login exists" do
+      it "offers Replace login?, default No, when the address is unchanged and a login exists", :template_only do
         with_flow_dir do |flow_dir|
           allow(flow_dir.credentials).to receive(:login?).and_return(true)
 
@@ -995,7 +995,7 @@ RSpec.describe MailSetup do
         end
       end
 
-      it "replaces the login on a yes" do
+      it "replaces the login on a yes", :template_only do
         with_flow_dir do |flow_dir|
           allow(flow_dir.credentials).to receive(:login?).and_return(true)
 
@@ -1170,7 +1170,7 @@ RSpec.describe MailSetup do
       end
     end
 
-    it "skips the key backup once the credentials file is committed" do
+    it "skips the key backup once the credentials file is committed", :template_only do
       with_flow_dir do |flow_dir|
         allow(flow_dir.credentials).to receive(:login?).and_return(true)
 
@@ -1231,7 +1231,7 @@ RSpec.describe MailSetup do
         end
       end
 
-      it "says deploy.yml already has the answers, then what was written" do
+      it "says deploy.yml already has the answers, then what was written", :template_only do
         with_flow_dir do |flow_dir|
           rails_writes(flow_dir, enc(flow_dir), key(flow_dir))
 
@@ -1243,7 +1243,7 @@ RSpec.describe MailSetup do
         end
       end
 
-      it "marks a rewritten file without (new)" do
+      it "marks a rewritten file without (new)", :template_only do
         with_flow_dir do |flow_dir|
           enc(flow_dir).write("before")
           key(flow_dir).write("key")

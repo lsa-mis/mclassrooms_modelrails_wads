@@ -58,7 +58,7 @@ bin/dev
 ```
 
 Fuller setup notes, including SSO configuration, live at
-[`app/docs/developer/getting-started.md`](app/docs/developer/getting-started.md)
+[`app/docs/developer/local-development.md`](app/docs/developer/local-development.md)
 and render at `/docs` in the running app.
 
 ## Tests

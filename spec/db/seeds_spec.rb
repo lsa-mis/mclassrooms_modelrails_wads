@@ -45,7 +45,7 @@ RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
 
     Rails.application.load_seed
 
-    expect(logged.find { |m| m.to_s.include?("[tenancy]") }).to include("://mail.example.com/workspaces/acme")
+    expect(logged.find { |m| m.to_s.include?("[tenancy]") }).to include("://mail.example.com:3000/workspaces/acme")
   end
 
   # MiClassrooms Task 4 bug fix: outside production the seed used to call

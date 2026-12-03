@@ -9,9 +9,9 @@ RSpec.describe "Lexxy editor aria contract", type: :system do
     workspace = create(:workspace, slug: "lexxy-aria-workspace", personal: false)
     unit = create(:unit, workspace: workspace)
     room = create(:room, building: create(:building, workspace: workspace), workspace: workspace, unit: unit)
-    editor = create(:user).tap { |user| create(:editor_assignment, user: user, unit: unit) }
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    editor = create(:user).tap { |user| create(:editor_assignment, user: user, unit: unit) }
     sign_in_via_form(editor)
     form_id = ActionView::RecordIdentifier.dom_id(room, :new_note)
     field_id = "#{form_id}_note_body"

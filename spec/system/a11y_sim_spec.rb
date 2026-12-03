@@ -100,6 +100,7 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
       # 2026-07-15 panel: the tip was pinned to the LEFT of the menu, which on a
       # phone (menu hugging the left edge) put it off-screen at x=-199. It now
       # falls back to above-the-menu, clamped to the viewport.
+      simulate_development
       cdp_resize(390, 900)
       visit root_path
       dismiss_cookie_banner

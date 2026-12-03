@@ -43,7 +43,7 @@ RSpec.describe "Tenancy rake tasks" do
 
       output = run_task(owner.email_address)
 
-      expect(output).to include("://mail.example.com/magic_link_callback/")
+      expect(output).to include("://mail.example.com:3000/magic_link_callback/")
       expect(output).not_to include("localhost")
     end
 

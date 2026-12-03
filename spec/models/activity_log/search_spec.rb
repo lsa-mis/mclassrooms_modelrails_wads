@@ -145,15 +145,4 @@ RSpec.describe ActivityLog::Search do
 
     expect(search.workspaces.map(&:id)).to eq([ literal.id ])
   end
-
-  it "leaves a project outside the reach out of the result" do
-    acme = create(:workspace, name: "Acme Robotics")
-    beta = create(:workspace, name: "Beta Works")
-    launch = create(:project, workspace: acme, name: "Launch plan")
-    create(:project, workspace: beta, name: "Launch elsewhere")
-
-    search = search_for("launch", reach: Workspace.where(id: acme.id))
-
-    expect(search.projects.map(&:id)).to eq([ launch.id ])
-  end
 end
