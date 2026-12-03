@@ -599,6 +599,13 @@ Read the template's release notes on its GitHub releases page: breaking changes
 and migrations are called out there. If a change sounds structural (schema,
 `deploy.yml`), read its PR before syncing, not after.
 
+A release that drops a column usually follows one that stopped using it, but
+not always: the changelog says which. If you deploy, check that the release
+before the drop no longer uses the column, and deploy that one first. Where it
+still does, stop the old processes before migrating. `bin/docker-entrypoint`
+migrates before the new server starts, so an old process still using the column
+would fail.
+
 Then check whether upstream touched files **you own** — those changes will NOT
 arrive through the merge (the driver keeps yours):
 

@@ -4,6 +4,24 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.03-3
+
+### Fixed
+
+- The system-spec `cdp_intercept` helper lets requests that match no pattern reach later intercepts and continues a held request if its callback raises; the forking guide no longer says a column-drop release always follows one that stopped using the column.
+
+## v2026.12.03-2
+
+### Changed
+
+- Gems and CI actions are updated, including `cuprite` 0.21 with `ferrum` 0.21, `puma`, `noticed`, `view_component`, `ruby/setup-ruby` and `jdx/mise-action`; forks that copy the system-spec CDP helpers need the matching `cdp_evaluate_async` and `cdp_intercept` changes.
+
+## v2026.12.03
+
+### Changed
+
+- The forking guide says to deploy through a release that drops a column one release at a time, not in one jump.
+
 ## v2026.12.02
 
 ### Added
