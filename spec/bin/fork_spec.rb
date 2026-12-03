@@ -691,10 +691,8 @@ RSpec.describe ForkFlow do
     end
   end
 
-  # A synced mirror of the template (acme/modelrails_base_mirror) is the
-  # template under another name, so TEMPLATE_REMOTE cannot know it. --template
-  # names it explicitly; the match is URL equality, never a looser pattern, so
-  # the anchoring guarantee above ("me/not_modelrails_base" is left alone) holds.
+  # A mirror of the template under another name (acme/modelrails_base_mirror)
+  # is named explicitly with --template; the match is exact URL equality.
   describe "--template (a mirror of the template under another name)" do
     let(:mirror_bare) { workdir.join("modelrails_base_mirror.git") }
 

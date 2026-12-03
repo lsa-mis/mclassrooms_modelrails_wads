@@ -1261,10 +1261,8 @@ RSpec.describe "Template invariants" do
         "forks would abort in preflight"
     end
 
-    # In a fork these tokens are gone BECAUSE bin/fork ran; the check is about
-    # the template's own tree, so it goes inert on the same .fork.yml signal
-    # the placeholder-hygiene group below switches on. Without this every
-    # fork's first CI run failed here, whatever it pushed.
+    # In a fork these tokens are gone because bin/fork ran, so this check is
+    # template-only and goes inert on the .fork.yml signal.
     it "searches for tokens that are still present in each file", :template_only do
       stale = ForkFlow::SUBSTITUTIONS.flat_map do |path, substitutions|
         content = File.read(root.join(path))
