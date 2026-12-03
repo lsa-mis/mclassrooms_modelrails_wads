@@ -15,8 +15,10 @@ require "rails_helper"
 RSpec.describe "Command component accessibility and keyboard operation", type: :system do
   preview = "/rails/view_components/ui/command_component/default"
 
-  # `let` (used in helper defs); bare constants collide across workers (#608).
-  let(:input_selector) { "input[role='combobox']" }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def input_selector
+    "input[role='combobox']"
+  end
 
   def open_palette
     find("[data-action='click->command#open']").click

@@ -7,7 +7,7 @@ require_relative "../../../../lib/rubocop/modelrails"
 RSpec.describe RuboCop::Cop::ModelRails::NoAmbientCurrentInModels, :config do
   include RuboCop::RSpec::ExpectOffense
 
-  let(:config) { RuboCop::Config.new("ModelRails/NoAmbientCurrentInModels" => { "Enabled" => true }) }
+  def config = RuboCop::Config.new("ModelRails/NoAmbientCurrentInModels" => { "Enabled" => true })
 
   it "flags a Current read in a model, however it is spelled" do
     expect_offense(<<~RUBY, "app/models/membership/ownership.rb")

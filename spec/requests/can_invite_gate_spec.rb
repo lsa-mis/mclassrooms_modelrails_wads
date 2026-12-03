@@ -116,9 +116,8 @@ RSpec.describe "User#can_invite? — verified_at writer inventory", type: :reque
   end
 
   describe "the gate on onboarding, the fourth surface" do
-    before { allow(TenancyConfig).to receive(:onboarding).and_return(:none) }
-
     it "refuses invitations from an unverified sender during first-run too" do
+      allow(TenancyConfig).to receive(:onboarding).and_return(:none)
       unverified = create(:user, :unverified_email, :with_zero_workspaces)
       workspace = create(:workspace)
       create(:project, workspace: workspace)

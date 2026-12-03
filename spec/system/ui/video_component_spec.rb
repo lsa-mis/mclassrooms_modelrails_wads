@@ -10,7 +10,9 @@ require "rails_helper"
 # default (AA) rule set; the authoritative AAA 7:1 audit is the CI-only
 # wcag2aaa after-hook (spec/support/axe_accessibility.rb).
 RSpec.describe "Video component accessibility", type: :system do
-  let(:scope) { [ "[data-test='video']" ] }
+  # A method, not a top-level constant: a constant in describe leaks to ::SCOPE
+  # and points axe at the wrong selector.
+  def scope = [ "[data-test='video']" ]
 
   it "default: native video controls pass AAA in both themes" do
     visit "/rails/view_components/ui/video_component/default"

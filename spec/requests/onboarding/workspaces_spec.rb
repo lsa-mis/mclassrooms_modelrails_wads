@@ -1,8 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Onboarding · account step", type: :request do
-  before { allow(TenancyConfig).to receive(:onboarding).and_return(:none) }
-
   def signed_in_newcomer
     user = create(:user, :with_zero_workspaces)
     sign_in(user)
@@ -10,13 +8,18 @@ RSpec.describe "Onboarding · account step", type: :request do
   end
 
   it "renders the name-your-account form" do
+    configure_onboarding
     signed_in_newcomer
+
     get new_onboarding_workspace_path
+
     expect(response).to have_http_status(:ok)
   end
 
   it "creates the workspace + owner membership and advances to the project step" do
+    configure_onboarding
     user = signed_in_newcomer
+
     expect {
       post onboarding_workspace_path, params: { workspace: { name: "Acme Co" } }
     }.to change(Workspace.kept, :count).by(1)
@@ -29,8 +32,11 @@ RSpec.describe "Onboarding · account step", type: :request do
   end
 
   it "re-renders on a blank name" do
+    configure_onboarding
     signed_in_newcomer
+
     post onboarding_workspace_path, params: { workspace: { name: "" } }
+
     expect(response).to have_http_status(:unprocessable_entity)
   end
 end

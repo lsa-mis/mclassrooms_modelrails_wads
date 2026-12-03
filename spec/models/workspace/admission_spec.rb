@@ -4,17 +4,20 @@ require "rails_helper"
 # examples describe the model; this file is scoped by directory to the trait.
 RSpec.describe Workspace, type: :model do
   describe "#open_join?" do
-    before { permit_open_join_links }
-
     it "is true for an org workspace with join_policy 'open_link' when instance permits it" do
+      permit_open_join_links
+
       workspace = build(:workspace, :open_link)
+
       expect(workspace).to be_open_join
     end
 
     it "is false on a personal workspace, regardless of policy (hard guard)" do
+      permit_open_join_links
       # Build without validation so we can simulate a malformed row reaching the predicate.
       workspace = build(:workspace, personal: true)
       workspace.join_policy = "open_link"
+
       expect(workspace).not_to be_open_join
     end
 
@@ -22,39 +25,48 @@ RSpec.describe Workspace, type: :model do
       allow(Rails.configuration.x.signup).to receive(:permitted_join_strategies).and_return(%i[invite])
       workspace = build(:workspace, personal: false)
       workspace.join_policy = "open_link"
+
       expect(workspace).not_to be_open_join
     end
 
     it "is false for invite policy" do
+      permit_open_join_links
+
       workspace = build(:workspace, join_policy: "invite", personal: false)
+
       expect(workspace).not_to be_open_join
     end
   end
 
-  # Single membership-grant entry point — extracted from Invitation so the
-  # open-link self-join path can share the same lock + capacity + discarded-
-  # reactivation + role-reconciliation logic.
   describe "#accepting_open_joins?" do
-    before { permit_open_join_links }
-
     it "is true when the join policy is open and the workspace is admittable" do
+      permit_open_join_links
+
       workspace = create(:workspace, :open_link)
+
       expect(workspace.accepting_open_joins?).to be(true)
     end
 
     it "is false when the join policy is not open" do
+      permit_open_join_links
       workspace = create(:workspace, :open_link)
+
       workspace.update!(join_policy: "invite")
+
       expect(workspace.accepting_open_joins?).to be(false)
     end
 
     it "is false when the workspace is not admittable (archived/suspended)" do
+      permit_open_join_links
       workspace = create(:workspace, :open_link)
+
       workspace.archive!
+
       expect(workspace.accepting_open_joins?).to be(false)
     end
   end
 
+  # Single membership-grant entry point, shared by invitations and the open-link self-join.
   describe "#admit" do
     def admit_workspace
       create(:workspace, max_members: 3, personal: false)
@@ -92,6 +104,7 @@ RSpec.describe Workspace, type: :model do
       workspace.suspend!
 
       expect { workspace.admit(user, role: member_role) }.to raise_error(Workspace::NotAdmittableError)
+
       expect(user.reload.onboarded?).to be(false)
     end
 
@@ -191,9 +204,7 @@ RSpec.describe Workspace, type: :model do
           stub_shared_posture(workspace)
           owner_role = Role.system_default!("owner")
 
-          expect {
-            workspace.admit(user, role: owner_role)
-          }.not_to raise_error
+          workspace.admit(user, role: owner_role)
 
           expect(workspace.memberships.find_by!(user: user).role).to eq(owner_role)
         end
@@ -210,13 +221,8 @@ RSpec.describe Workspace, type: :model do
       end
     end
 
-    # Rails runs a row's commit callbacks on the LAST instance of it saved in
-    # the transaction (run_commit_callbacks_on_first_saved_instances_in_transaction
-    # is false), so the reconciling instance — not the one that did the INSERT —
-    # is what the actor rule reads. The interleaving is real, not theoretical:
-    # Signupable#commit_signup_atomically runs `user.save!` (→ User#onboard_workspace
-    # → the :shared placeholder membership) and PendingClaims#claim! (→
-    # Invitation#accept! → #admit) inside ONE transaction.
+    # Commit callbacks run on the LAST instance saved in the transaction, so the reconciling
+    # one decides the actor. Signupable#commit_signup_atomically reaches this interleaving.
     context "when a second instance of the row saves in the same transaction" do
       # Users are created before `shared?` is stubbed: the stub must not reach
       # User#onboard_workspace, which reads TenancyConfig.onboarding.
@@ -296,6 +302,7 @@ RSpec.describe Workspace, type: :model do
   describe "#at_capacity?" do
     it "is true when kept memberships have reached max_members" do
       workspace = create(:workspace, max_members: 1)
+
       create(:membership, workspace: workspace)
 
       expect(workspace.at_capacity?).to be true
@@ -303,6 +310,7 @@ RSpec.describe Workspace, type: :model do
 
     it "is false below the limit" do
       workspace = create(:workspace, max_members: 2)
+
       create(:membership, workspace: workspace)
 
       expect(workspace.at_capacity?).to be false
@@ -310,6 +318,7 @@ RSpec.describe Workspace, type: :model do
 
     it "does not count discarded memberships" do
       workspace = create(:workspace, max_members: 1)
+
       create(:membership, :deactivated, workspace: workspace)
 
       expect(workspace.at_capacity?).to be false
@@ -319,6 +328,7 @@ RSpec.describe Workspace, type: :model do
   describe "#at_project_capacity?" do
     it "is true when kept projects have reached max_projects" do
       workspace = create(:workspace, max_projects: 1)
+
       create(:project, workspace: workspace)
 
       expect(workspace.at_project_capacity?).to be true
@@ -326,6 +336,7 @@ RSpec.describe Workspace, type: :model do
 
     it "is false below the limit" do
       workspace = create(:workspace, max_projects: 2)
+
       create(:project, workspace: workspace)
 
       expect(workspace.at_project_capacity?).to be false
@@ -333,6 +344,7 @@ RSpec.describe Workspace, type: :model do
 
     it "does not count discarded projects" do
       workspace = create(:workspace, max_projects: 1)
+
       create(:project, workspace: workspace).discard!
 
       expect(workspace.at_project_capacity?).to be false
@@ -344,24 +356,31 @@ RSpec.describe Workspace, type: :model do
   describe "#admittable?" do
     it "is true only when active (kept, not archived, not suspended)" do
       workspace = create(:workspace)
+
       expect(workspace.admittable?).to be(true)
     end
 
     it "is false when archived" do
       workspace = create(:workspace)
+
       workspace.archive!
+
       expect(workspace.admittable?).to be(false)
     end
 
     it "is false when suspended" do
       workspace = create(:workspace)
+
       workspace.suspend!
+
       expect(workspace.admittable?).to be(false)
     end
 
     it "is false when discarded" do
       workspace = create(:workspace)
+
       workspace.discard!
+
       expect(workspace.admittable?).to be(false)
     end
   end
@@ -372,7 +391,9 @@ RSpec.describe Workspace, type: :model do
       joiner = create(:user)
       role = Role.system_default!("member")
       workspace.archive!
+
       expect { workspace.admit(joiner, role: role) }.to raise_error(Workspace::NotAdmittableError)
+
       expect(workspace.reload.memberships.where(user: joiner)).to be_empty
     end
 
@@ -381,6 +402,7 @@ RSpec.describe Workspace, type: :model do
       joiner = create(:user)
       role = Role.system_default!("member")
       workspace.suspend!
+
       expect { workspace.admit(joiner, role: role) }.to raise_error(Workspace::NotAdmittableError)
     end
 
@@ -388,6 +410,7 @@ RSpec.describe Workspace, type: :model do
       workspace = create(:workspace)
       joiner = create(:user)
       role = Role.system_default!("member")
+
       expect { workspace.admit(joiner, role: role) }.to change { workspace.memberships.kept.count }.by(1)
     end
   end

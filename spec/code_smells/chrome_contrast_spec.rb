@@ -6,10 +6,13 @@ require "rails_helper"
 RSpec.describe "Code smell: a branded header clears the contrast floors" do
   include ContrastMath
 
-  let(:brand)    { File.read(Rails.root.join("app/assets/tailwind/tokens/_brand.css")) }
-  let(:semantic) { File.read(Rails.root.join("app/assets/tailwind/tokens/_semantic.css")) }
-  let(:text_tokens) { %w[on-chrome on-chrome-strong on-chrome-muted on-chrome-hover] }
-  let(:mark_tokens) { %w[chrome-mark chrome-focus] }
+  def brand_css = File.read(Rails.root.join("app/assets/tailwind/tokens/_brand.css"))
+
+  def semantic_css = File.read(Rails.root.join("app/assets/tailwind/tokens/_semantic.css"))
+
+  def text_tokens = %w[on-chrome on-chrome-strong on-chrome-muted on-chrome-hover]
+
+  def mark_tokens = %w[chrome-mark chrome-focus]
 
   # The brand may set one value for both themes; a second occurrence is the dark one.
   def chrome_rgb(css, name, theme)
@@ -44,7 +47,9 @@ RSpec.describe "Code smell: a branded header clears the contrast floors" do
   end
 
   it "holds whatever chrome the brand file sets to AAA text and 3:1 marks" do
-    expect(violations(brand)).to be_empty, violations(brand).join("\n")
+    found = violations(brand_css)
+
+    expect(found).to be_empty, found.join("\n")
   end
 
   it "defaults every chrome token to a semantic token the suite already measures" do
@@ -54,13 +59,14 @@ RSpec.describe "Code smell: a branded header clears the contrast floors" do
       "on-chrome-muted" => "text-muted", "on-chrome-hover" => "interactive-hover",
       "chrome-mark" => "on-chrome-strong", "chrome-focus" => "interactive-focus"
     }.each do |chrome, base|
-      expect(semantic).to match(/--color-#{chrome}:\s*var\(--color-#{base}\);/),
+      expect(semantic_css).to match(/--color-#{chrome}:\s*var\(--color-#{base}\);/),
         "--color-#{chrome} should default to var(--color-#{base}) so an unbranded header is today's"
     end
   end
 
   # _brand.css loads before _semantic.css, so a default at :root's specificity would beat the brand.
   it "declares the chrome defaults at zero specificity" do
+    semantic = semantic_css
     defaults = semantic[/^:where\(:root\)\s*\{[^}]*\}/m].to_s
 
     expect(defaults).to include("--color-chrome:"), "the chrome defaults belong in a :where(:root) block"

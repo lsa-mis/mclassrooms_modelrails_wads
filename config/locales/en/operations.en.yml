@@ -12,6 +12,7 @@ en:
       users: "Users"
       activity: "Activity"
       operators: "Operators"
+      access_requests: "Access requests"
     workspaces:
       index:
         title: "%{Workspaces}"
@@ -205,6 +206,37 @@ en:
         already_revoked: "That operator access was already revoked."
         last_operator: "The last operator cannot be revoked from here. Use rails operators:revoke on the server."
         self_revoke: "You cannot revoke your own operator access. Ask another operator to do it."
+    access_requests:
+      index:
+        title: "Access requests"
+        description: "People who asked to join this invite-only instance, waiting ones first. Admitting emails them a sign-up link."
+        caption: "Access requests"
+        empty: "Nobody has asked for access yet."
+        columns:
+          email: "Email address"
+          note: "Note"
+          requested: "Requested"
+          status: "Status"
+          actions: "Actions"
+        status:
+          pending: "Waiting"
+          admitted: "Admitted"
+          declined: "Declined"
+        admit: "Admit"
+        admit_aria_label: "Admit %{email}"
+        decline: "Decline"
+        decline_aria_label: "Decline %{email}"
+        decline_confirm: "Decline %{email}? They won't be emailed."
+      admissions:
+        create:
+          success: "Admitted. They've been emailed a sign-up link."
+          unsent: "Admitted, but the email couldn't be sent just now. They can get a sign-up link by signing in with that address."
+          already_decided: "That request was already answered."
+          already_has_account: "That person already has an account, so the request was removed and nothing was sent."
+      declines:
+        create:
+          success: "Declined."
+          already_decided: "That request was already answered."
   # First app-level override of a humanized attribute name — must match
   # workspaces.new.owner_email above, or the error summary names a field the
   # form doesn't. See i18n.md (ignore_unused caveat) for why.

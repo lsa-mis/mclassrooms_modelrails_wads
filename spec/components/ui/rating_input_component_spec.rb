@@ -25,9 +25,9 @@ RSpec.describe UI::RatingInputComponent, type: :component do
   it "renders max star buttons each with a per-star label" do
     render_inline(described_class.new(value: 2, max: 5))
 
-    expect(page).to have_css("button[type='button']", count: 5)
+    expect(page).to have_button(count: 5)
     (1..5).each do |i|
-      expect(page).to have_css("button[type='button'][aria-label='Rate #{i} of 5']")
+      expect(page).to have_button("Rate #{i} of 5")
     end
   end
 
@@ -69,7 +69,7 @@ RSpec.describe UI::RatingInputComponent, type: :component do
   it "omits the hidden input without a name" do
     render_inline(described_class.new(value: 4, max: 5))
 
-    expect(page).not_to have_css("input[type='hidden']", visible: :all)
+    expect(page).not_to have_field(type: "hidden", visible: :all)
   end
 
   it "clamps the value to the max" do

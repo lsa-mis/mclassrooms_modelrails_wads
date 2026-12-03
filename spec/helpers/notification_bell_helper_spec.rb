@@ -1,26 +1,22 @@
 require "rails_helper"
 
 RSpec.describe NotificationBellHelper, type: :helper do
-  let(:user) { create(:user) }
-  let(:owner_role) do
-    Role.find_or_create_by!(slug: "owner", workspace_id: nil) do |r|
-      r.name = "Owner"
-      r.permissions = { manage_workspace: true, manage_members: true, manage_projects: true, manage_settings: true }
-    end
-  end
-
   describe "#unread_notification_summary" do
     it "returns count 0 and nil severity when there are no unread notifications" do
+      user = create(:user)
+
       expect(helper.unread_notification_summary(user)).to eq(count: 0, severity: nil)
     end
 
     it "returns the total count and the highest severity present" do
+      user = create(:user)
+
       # danger
       PasswordChangedNotifier.with(record: user).deliver(user)
 
       # warning — user must be a workspace owner to receive
       warning_workspace = create(:workspace)
-      create(:membership, user: user, workspace: warning_workspace, role: owner_role)
+      create(:membership, :owner, user: user, workspace: warning_workspace)
       WorkspaceCapacityApproachingNotifier
         .with(record: warning_workspace, metric: :members, current: 8, limit: 10)
         .deliver(user)
@@ -31,31 +27,37 @@ RSpec.describe NotificationBellHelper, type: :helper do
       WorkspaceMemberAddedNotifier.with(record: added_membership).deliver(user)
 
       result = helper.unread_notification_summary(user)
+
       expect(result[:count]).to eq(3)
       expect(result[:severity]).to eq(:danger)
     end
 
     it "ranks warning above info above success" do
+      user = create(:user)
       warning_workspace = create(:workspace)
-      create(:membership, user: user, workspace: warning_workspace, role: owner_role)
+      create(:membership, :owner, user: user, workspace: warning_workspace)
       WorkspaceCapacityApproachingNotifier
         .with(record: warning_workspace, metric: :members, current: 8, limit: 10)
         .deliver(user)
-
       invitation = create(:invitation, email: user.email_address)
       WorkspaceInvitationResentNotifier.with(record: invitation).deliver(user)
 
       result = helper.unread_notification_summary(user)
+
       expect(result[:severity]).to eq(:warning)
     end
 
     it "memoizes the summary so repeated calls in one render pass hit the DB once" do
-      expect(UnreadNotificationSummary).to receive(:new).once.and_call_original
+      user = create(:user)
+      allow(UnreadNotificationSummary).to receive(:new).and_call_original
 
       2.times { helper.unread_notification_summary(user) }
+
+      expect(UnreadNotificationSummary).to have_received(:new).once
     end
 
     it "keys the memo by user, not globally" do
+      user = create(:user)
       other_user = create(:user)
       PasswordChangedNotifier.with(record: user).deliver(user)
 
@@ -64,34 +66,37 @@ RSpec.describe NotificationBellHelper, type: :helper do
     end
 
     it "defaults to :info severity when a notifier class is missing" do
+      user = create(:user)
       # Simulate orphaned notifier row by stubbing the breakdown directly.
       allow(user).to receive(:unread_notification_breakdown).and_return("DeletedNotifier" => 1)
-      expect(Rails.logger).to receive(:warn).with(/Stale notifier class.*DeletedNotifier/)
+      allow(Rails.logger).to receive(:warn)
 
       result = helper.unread_notification_summary(user)
+
       expect(result[:severity]).to eq(:info)
       expect(result[:count]).to eq(1)
+      expect(Rails.logger).to have_received(:warn).once
+      expect(Rails.logger).to have_received(:warn).with(/Stale notifier class.*DeletedNotifier/)
     end
 
     it "logs a warning for each stale notifier class and resolves around them" do
-      # Mixes two stale classes with a valid one to prove the resolver doesn't
-      # short-circuit on the first stale class and still computes the highest
-      # severity across the remaining valid notifier(s). WorkspaceMemberAdded
-      # is severity :success; stale classes fall back to :info. :info ranks
-      # higher than :success in SEVERITY_RANK, so :info wins.
+      user = create(:user)
+      # WorkspaceMemberAdded is :success and stale classes fall back to :info, which
+      # ranks higher, so :info proves the resolver kept going past the first stale one.
       allow(user).to receive(:unread_notification_breakdown).and_return(
         "DeletedNotifierA"             => 1,
         "DeletedNotifierB"             => 2,
         "WorkspaceMemberAddedNotifier" => 1
       )
-
-      expect(Rails.logger).to receive(:warn).with(/Stale notifier class.*DeletedNotifierA/)
-      expect(Rails.logger).to receive(:warn).with(/Stale notifier class.*DeletedNotifierB/)
+      allow(Rails.logger).to receive(:warn)
 
       result = helper.unread_notification_summary(user)
 
       expect(result[:severity]).to eq(:info)
       expect(result[:count]).to eq(4)
+      expect(Rails.logger).to have_received(:warn).twice
+      expect(Rails.logger).to have_received(:warn).with(/Stale notifier class.*DeletedNotifierA/)
+      expect(Rails.logger).to have_received(:warn).with(/Stale notifier class.*DeletedNotifierB/)
     end
   end
 
@@ -163,42 +168,56 @@ RSpec.describe NotificationBellHelper, type: :helper do
 
   describe "#avatar_button_aria_label" do
     it "returns the plain label when there are no unread notifications" do
+      user = create(:user)
+
       expect(helper.avatar_button_aria_label(user)).to eq("User menu for #{user.full_name}")
     end
 
     it "includes count and severity phrase when unread > 0" do
+      user = create(:user)
       PasswordChangedNotifier.with(record: user).deliver(user)
 
       label = helper.avatar_button_aria_label(user)
+
       expect(label).to include("1 unread notification,")
       expect(label).not_to include("1 unread notifications")
       expect(label).to include("a security alert")
     end
 
     it "uses the plural form when unread > 1" do
+      user = create(:user)
       3.times do |i|
         PasswordChangedNotifier.with(record: user, idempotency_key: "k_#{i}").deliver(user)
       end
 
       label = helper.avatar_button_aria_label(user)
+
       expect(label).to include("3 unread notifications")
     end
 
-    # Pins the explicit-summary contract used by the view partials and by
-    # NotificationBroadcaster. When the caller has already computed the
-    # summary, we MUST NOT re-query the user's unread breakdown.
+    # The view partials and NotificationBroadcaster pass a computed summary,
+    # which must not re-query the user's unread breakdown.
     it "accepts an explicit summary argument (skips the re-query)" do
+      user = create(:user)
       precomputed = { count: 0, severity: nil }
-      expect(user).not_to receive(:unread_notification_breakdown)
-      expect(helper.avatar_button_aria_label(user, precomputed)).to eq("User menu for #{user.full_name}")
+      allow(user).to receive(:unread_notification_breakdown).and_call_original
+
+      label = helper.avatar_button_aria_label(user, precomputed)
+
+      expect(label).to eq("User menu for #{user.full_name}")
+      expect(user).not_to have_received(:unread_notification_breakdown)
     end
 
     it "uses the explicit summary's severity phrase when unread > 0" do
+      user = create(:user)
       precomputed = { count: 5, severity: :warning }
-      expect(user).not_to receive(:unread_notification_breakdown)
+      allow(user).to receive(:unread_notification_breakdown).and_call_original
+
       label = helper.avatar_button_aria_label(user, precomputed)
+
       expect(label).to include("5 unread notifications")
       expect(label).to include("an important update")
+      expect(user).not_to have_received(:unread_notification_breakdown)
     end
   end
 end

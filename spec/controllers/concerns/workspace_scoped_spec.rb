@@ -14,6 +14,7 @@ RSpec.describe WorkspaceScoped, type: :request do
 
       freeze_time do
         get workspace_path(workspace)
+
         expect(membership.reload.last_accessed_at).to eq(Time.current)
       end
     end
@@ -28,6 +29,7 @@ RSpec.describe WorkspaceScoped, type: :request do
       # Discarded membership shouldn't be touched; visiting the workspace will
       # raise/redirect via set_workspace's RecordNotFound branch.
       get workspace_path(workspace)
+
       expect(membership.reload.last_accessed_at).to be_within(1.second).of(original)
     end
 
@@ -41,9 +43,11 @@ RSpec.describe WorkspaceScoped, type: :request do
       allow(Membership).to receive(:where)
         .with(hash_including(:user_id, :workspace_id, :discarded_at))
         .and_return(bad_relation)
+      allow(Rails.error).to receive(:report)
 
-      expect(Rails.error).to receive(:report).with(instance_of(ActiveRecord::StatementInvalid), anything)
       expect { get workspace_path(workspace) }.not_to raise_error
+
+      expect(Rails.error).to have_received(:report).with(instance_of(ActiveRecord::StatementInvalid), anything)
     end
   end
 end

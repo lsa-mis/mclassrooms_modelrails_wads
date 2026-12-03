@@ -1,15 +1,17 @@
 require "rails_helper"
 
 RSpec.describe "Project edit danger zone", type: :system do
-  let(:creator) { create(:user) }
-  let(:project) { create(:project, created_by: creator, name: "Launch Plan") }
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
+  def sign_in_as_creator_of_project
+    creator = create(:user)
+    project = create(:project, created_by: creator, name: "Launch Plan")
+    sign_in_via_form(creator)
+    project
+  end
 
   context "as the project creator" do
-    before { sign_in_via_form(creator) }
-
     it "archives (not deletes) via the Archive action" do
+      project = sign_in_as_creator_of_project
+
       visit edit_workspace_project_path(project.workspace, project)
       click_button I18n.t("workspaces.projects.archive.trigger")
       expect(page).to have_css("dialog[open]")
@@ -24,6 +26,8 @@ RSpec.describe "Project edit danger zone", type: :system do
     end
 
     it "deletes permanently via the Delete action" do
+      project = sign_in_as_creator_of_project
+
       visit edit_workspace_project_path(project.workspace, project)
       click_button I18n.t("workspaces.projects.destroy.trigger")
       expect(page).to have_css("dialog[open]")
@@ -37,6 +41,8 @@ RSpec.describe "Project edit danger zone", type: :system do
     end
 
     it "passes axe AAA with the archive dialog open, both themes" do
+      project = sign_in_as_creator_of_project
+
       visit edit_workspace_project_path(project.workspace, project)
       click_button I18n.t("workspaces.projects.archive.trigger")
       expect(page).to have_css("dialog[open]")
@@ -46,14 +52,12 @@ RSpec.describe "Project edit danger zone", type: :system do
   end
 
   context "as a project viewer (not the creator, no manage_workspace permission)" do
-    let(:viewer) { create(:user) }
-
-    before do
+    it "cannot reach the edit page at all (edit? defers to update?, creator-only)" do
+      project = create(:project, created_by: create(:user), name: "Launch Plan")
+      viewer = create(:user)
       create(:project_membership, :viewer, project: project, user: viewer)
       sign_in_via_form(viewer)
-    end
 
-    it "cannot reach the edit page at all (edit? defers to update?, creator-only)" do
       visit edit_workspace_project_path(project.workspace, project)
       expect(page).to have_current_path(workspace_path(project.workspace))
       expect(page).to have_text(I18n.t("errors.not_authorized"))

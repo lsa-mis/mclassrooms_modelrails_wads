@@ -1,4 +1,11 @@
 <h1><%= t("magic_link_mailer.registration_link.greeting") %></h1>
+<% if @admitted %>
+<p><%= t("magic_link_mailer.registration_link.admitted") %></p>
+<% end %>
 <p><%= t("magic_link_mailer.registration_link.body") %></p>
 <p><%= link_to t("magic_link_mailer.registration_link.action"), @link_url %></p>
 <p><%= t("magic_link_mailer.registration_link.expiry") %></p>
+<% if @admitted %>
+<p><%= t("magic_link_mailer.registration_link.oauth_unavailable") %></p>
+<p><%= t("magic_link_mailer.registration_link.expired_link") %> <%= link_to new_session_url, new_session_url %></p>
+<% end %>

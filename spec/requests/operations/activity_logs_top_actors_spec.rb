@@ -11,10 +11,6 @@ require "rails_helper"
 # every matching row, not the rows that happen to be on this page, and only the
 # handful of names actually shown are decrypted.
 RSpec.describe "Operations activity ledger top actors", type: :request do
-  let(:operator) { create(:user).tap { |u| Operatorship.grant!(user: u) } }
-
-  before { sign_in(operator) }
-
   def strip(body) = Capybara.string(body).find("[data-role=top-actors]", visible: :all)
   def entries(body) = strip(body).all("[data-role=top-actor]", visible: :all)
 
@@ -28,6 +24,7 @@ RSpec.describe "Operations activity ledger top actors", type: :request do
   end
 
   it "names the busiest people for the current filter, with their counts" do
+    sign_in_new_operator
     workspace = create(:workspace)
     ada = create(:user, first_name: "Ada", last_name: "Lovelace")
     grace = create(:user, first_name: "Grace", last_name: "Hopper")
@@ -43,12 +40,14 @@ RSpec.describe "Operations activity ledger top actors", type: :request do
   # The property that makes this worth building rather than counting the page:
   # the count is of everything that matched, not of what fitted on the screen.
   it "counts every matching row, not the rows on this page" do
+    sign_in_new_operator
     workspace = create(:workspace)
     ada = create(:user, first_name: "Ada", last_name: "Lovelace")
     busy(ada, workspace, 30)
     total = ActivityLog.where(actor_id: ada.id).count
 
     get operations_activity_logs_path(rows: "25")
+
     shown = Capybara.string(response.body).all("tbody tr").size
 
     expect(total).to be > shown
@@ -56,6 +55,7 @@ RSpec.describe "Operations activity ledger top actors", type: :request do
   end
 
   it "moves with the filter rather than describing the whole instance" do
+    sign_in_new_operator
     here = create(:workspace, name: "Here")
     elsewhere = create(:workspace, name: "Elsewhere")
     ada = create(:user, first_name: "Ada", last_name: "Lovelace")
@@ -72,6 +72,7 @@ RSpec.describe "Operations activity ledger top actors", type: :request do
   # "System" is not a who. Rows with no actor are jobs, the console or seeds, and
   # counting them would answer a different question than the one being asked.
   it "leaves actorless rows out — the strip answers who, and System is not a who" do
+    sign_in_new_operator
     workspace = create(:workspace)
     ada = create(:user, first_name: "Ada", last_name: "Lovelace")
     busy(ada, workspace, 1)
@@ -84,6 +85,7 @@ RSpec.describe "Operations activity ledger top actors", type: :request do
   end
 
   it "shows only the few busiest, not everyone who appears" do
+    sign_in_new_operator
     workspace = create(:workspace)
     stub_const("Operations::ActivityLogsController::TOP_ACTORS", 2)
     project = create(:project, workspace: workspace)
@@ -96,6 +98,7 @@ RSpec.describe "Operations activity ledger top actors", type: :request do
 
   # A deleted actor claimed a slot and then vanished, shortening the strip (#1250).
   it "stays full when one of the busiest has since been deleted" do
+    sign_in_new_operator
     workspace = create(:workspace)
     stub_const("Operations::ActivityLogsController::TOP_ACTORS", 2)
     project = create(:project, workspace: workspace)
@@ -104,6 +107,7 @@ RSpec.describe "Operations activity ledger top actors", type: :request do
     2.times { |i| busy(create(:user, first_name: "Still#{i}", last_name: "Here"), workspace, i + 1, project: project) }
 
     departing.destroy!
+
     get operations_activity_logs_path
 
     expect(entries(response.body).size).to eq(2)
@@ -114,11 +118,13 @@ RSpec.describe "Operations activity ledger top actors", type: :request do
   # A way INTO the ledger, not a decoration on top of it — and through the same
   # pivot the row details already use, so there is one way to narrow to a person.
   it "makes each entry filter to that person" do
+    sign_in_new_operator
     workspace = create(:workspace)
     ada = create(:user, first_name: "Ada", last_name: "Lovelace")
     busy(ada, workspace, 1)
 
     get operations_activity_logs_path
+
     link = entries(response.body).first.find("a", visible: :all)
 
     expect(link[:href]).to include(CGI.escape(ada.email_address))
@@ -127,6 +133,7 @@ RSpec.describe "Operations activity ledger top actors", type: :request do
   end
 
   it "says nothing at all when no row has an actor" do
+    sign_in_new_operator
     workspace = create(:workspace)
     create(:project, workspace: workspace).update!(name: "Unattributed")
 
@@ -136,6 +143,7 @@ RSpec.describe "Operations activity ledger top actors", type: :request do
   end
 
   it "says nothing when the filter matched no rows" do
+    sign_in_new_operator
     create(:workspace)
 
     get operations_activity_logs_path(q: "nobody@example.com")

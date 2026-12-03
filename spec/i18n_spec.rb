@@ -8,7 +8,9 @@ require "i18n/tasks"
 # Runs as a normal spec so CI and the Lefthook pre-push hook both pick it up
 # with no separate step to keep in sync.
 RSpec.describe I18n do
-  let(:i18n) { I18n::Tasks::BaseTask.new }
+  def i18n
+    I18n::Tasks::BaseTask.new
+  end
 
   it "does not have missing keys" do
     missing_keys = i18n.missing_keys

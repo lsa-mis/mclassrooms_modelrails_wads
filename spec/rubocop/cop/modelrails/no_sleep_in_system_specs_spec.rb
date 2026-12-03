@@ -7,7 +7,7 @@ require_relative "../../../../lib/rubocop/modelrails"
 RSpec.describe RuboCop::Cop::ModelRails::NoSleepInSystemSpecs, :config do
   include RuboCop::RSpec::ExpectOffense
 
-  let(:config) { RuboCop::Config.new("ModelRails/NoSleepInSystemSpecs" => { "Enabled" => true }) }
+  def config = RuboCop::Config.new("ModelRails/NoSleepInSystemSpecs" => { "Enabled" => true })
 
   it "flags a bare sleep before an assertion" do
     expect_offense(<<~RUBY, "spec/system/things_spec.rb")

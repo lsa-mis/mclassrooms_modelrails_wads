@@ -9,7 +9,7 @@ require "rails_helper"
 # aria-expanded), Escape closes + returns focus to the toggle, an outside click closes. NOTE:
 # per-spec axe runs AA locally; the AAA 7:1 audit is the CI-only wcag2aaa hook.
 RSpec.describe "Navbar component accessibility", type: :system do
-  before do
+  def visit_mobile_navbar
     visit "/rails/view_components/ui/navbar_component/basic"
     page.current_window.resize_to(375, 800)
   end
@@ -19,6 +19,8 @@ RSpec.describe "Navbar component accessibility", type: :system do
   end
 
   it "renders the nav and the open mobile menu passes AAA in both themes" do
+    visit_mobile_navbar
+
     expect(page).to have_css("nav[aria-label='Main']")
     expect(toggle["aria-expanded"]).to eq("false")
     expect(page).to have_css("[data-navbar-target='menu']", visible: :hidden)
@@ -35,6 +37,8 @@ RSpec.describe "Navbar component accessibility", type: :system do
   end
 
   it "the hamburger toggles the mobile menu and syncs aria-expanded" do
+    visit_mobile_navbar
+
     expect(page).to have_css("[data-navbar-target='menu']", visible: :hidden)
 
     toggle.click
@@ -47,6 +51,8 @@ RSpec.describe "Navbar component accessibility", type: :system do
   end
 
   it "Escape closes the menu and returns focus to the hamburger" do
+    visit_mobile_navbar
+
     toggle.click
     expect(page).to have_css("[data-navbar-target='menu']", visible: :visible)
 
@@ -57,6 +63,8 @@ RSpec.describe "Navbar component accessibility", type: :system do
   end
 
   it "an outside click closes the menu" do
+    visit_mobile_navbar
+
     toggle.click
     expect(page).to have_css("[data-navbar-target='menu']", visible: :visible)
 

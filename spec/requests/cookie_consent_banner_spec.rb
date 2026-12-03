@@ -37,13 +37,16 @@ RSpec.describe "Cookie consent banner", type: :request do
   end
 
   describe "manage mode (reopened after consent was already given)" do
-    before do
+    def save_consent
       cookies[Biscuit.configuration.cookie_name] =
         Biscuit::Consent.build_value(analytics: true, marketing: false, preferences: true).to_json
     end
 
     it "drops the accept/reject/manage shortcuts, showing only checkboxes + Save" do
+      save_consent
+
       get new_session_path
+
       doc = Nokogiri::HTML(response.body)
 
       expect(doc.at_css("button[data-action='click->biscuit#acceptAll']")).to be_nil
@@ -54,7 +57,10 @@ RSpec.describe "Cookie consent banner", type: :request do
     end
 
     it "pre-fills the category checkboxes from the saved consent" do
+      save_consent
+
       get new_session_path
+
       doc = Nokogiri::HTML(response.body)
 
       expect(doc.at_css("input[data-category='analytics']")["checked"]).to eq("checked")
@@ -63,7 +69,10 @@ RSpec.describe "Cookie consent banner", type: :request do
     end
 
     it "server-renders the banner hidden via the hidden attribute (no flash), not CSS" do
+      save_consent
+
       get new_session_path
+
       banner = Nokogiri::HTML(response.body).at_css("[data-biscuit-target='banner']")
       expect(banner["hidden"]).to eq("hidden")
     end

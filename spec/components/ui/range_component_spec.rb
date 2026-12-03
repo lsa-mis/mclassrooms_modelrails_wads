@@ -12,7 +12,7 @@ RSpec.describe UI::RangeComponent, type: :component do
   it "emits the value when supplied" do
     render_inline(described_class.new(value: 7))
 
-    expect(page).to have_css("input[type='range'][value='7']")
+    expect(page).to have_field(type: "range", with: "7")
   end
 
   it "omits the value when nil" do

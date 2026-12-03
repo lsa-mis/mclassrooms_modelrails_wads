@@ -8,10 +8,9 @@ require_relative "../../db/migrate/20260907120000_rewrite_email_authentication_u
 # address, as every writer wrote it before this release), drives up and down,
 # and RSpec's rollback undoes the writes.
 RSpec.describe RewriteEmailAuthenticationUidsToUserIds do
-  let(:migration) { described_class.new }
-  let(:user) { create(:user) }
-
   it "replaces the mirrored address with the user's id, and restores it on down" do
+    migration = described_class.new
+    user = create(:user)
     email_auth = user.authentications.email.sole
     email_auth.update_column(:uid, user.email_address)
     oauth = create(:authentication, :google, user: user)
@@ -29,6 +28,8 @@ RSpec.describe RewriteEmailAuthenticationUidsToUserIds do
   end
 
   it "reads and writes uid through the same deterministic cipher the app uses" do
+    migration = described_class.new
+    user = create(:user)
     email_auth = user.authentications.email.sole
 
     ActiveRecord::Migration.suppress_messages { migration.up }

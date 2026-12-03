@@ -31,6 +31,7 @@ RSpec.describe Toastable, type: :controller do
   describe "#success_toast" do
     it "appends to toast-pills with the pill partial" do
       get :index, as: :turbo_stream
+
       expect(response.body).to include('action="append"')
       expect(response.body).to include('target="toast-pills"')
       expect(response.body).to include("It worked")
@@ -40,6 +41,7 @@ RSpec.describe Toastable, type: :controller do
   describe "#error_toast" do
     it "appends to toast-cards with the card partial" do
       post :create, as: :turbo_stream
+
       expect(response.body).to include('action="append"')
       expect(response.body).to include('target="toast-cards"')
       expect(response.body).to include("Something failed")
@@ -49,6 +51,7 @@ RSpec.describe Toastable, type: :controller do
   describe "#warning_toast" do
     it "appends to toast-cards with the card partial" do
       patch :update, as: :turbo_stream
+
       expect(response.body).to include('action="append"')
       expect(response.body).to include('target="toast-cards"')
       expect(response.body).to include("Watch out")

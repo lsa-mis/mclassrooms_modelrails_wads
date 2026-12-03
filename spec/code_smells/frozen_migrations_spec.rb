@@ -3,7 +3,7 @@ require "rails_helper"
 # Migrations must not touch live app classes; data work uses an inline model (#449).
 # Walks the receiver chain, which `X.unscoped.update_all` once evaded (#942).
 RSpec.describe "Code smell: migrations reference no live app classes" do
-  let(:data_calls) do
+  def data_calls
     %w[
       update_all delete_all destroy_all create create! find_each find_by where
       reset_column_information upsert upsert_all in_batches

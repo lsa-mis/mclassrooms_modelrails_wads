@@ -168,7 +168,7 @@ RSpec.describe "Project Resources", type: :request do
         expect(response).to have_http_status(:unprocessable_entity)
         summary = Capybara.string(response.body).find("[role='alert']")
         expect(summary).to have_text("Position must be greater than or equal to 0")
-        expect(summary).to have_no_css("a[href='#resource_position']")
+        expect(summary).to have_no_link(href: "#resource_position")
       end
     end
 

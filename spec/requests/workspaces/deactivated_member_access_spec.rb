@@ -8,17 +8,19 @@ require "rails_helper"
 # refused, and `user_not_authorized` sent the browser back to the very page
 # that had just refused it.
 RSpec.describe "Deactivated member workspace access", type: :request do
-  let(:workspace) { create(:workspace) }
-  let(:owner) { create(:user) }
-  let(:member) { create(:user) }
-
-  before do
+  def workspace_of_signed_in_removed_member
+    workspace = create(:workspace)
+    owner = create(:user)
+    member = create(:user)
     create(:membership, :owner, user: owner, workspace: workspace)
     create(:membership, user: member, workspace: workspace).deactivate!
     sign_in(member)
+    workspace
   end
 
   it "sends a removed member to the workspace index, not back to the workspace" do
+    workspace = workspace_of_signed_in_removed_member
+
     get workspace_path(workspace)
 
     expect(response).to redirect_to(workspaces_path)
@@ -27,6 +29,8 @@ RSpec.describe "Deactivated member workspace access", type: :request do
   end
 
   it "settles on the index in a single hop" do
+    workspace = workspace_of_signed_in_removed_member
+
     get workspace_path(workspace)
     follow_redirect!
 
@@ -36,18 +40,16 @@ RSpec.describe "Deactivated member workspace access", type: :request do
   # Defense in depth for the same loop: whatever refuses a request at the
   # workspace's OWN path, the handler must not answer with that path.
   describe "the not-authorized handler" do
-    let(:visitor) { create(:user) }
-
-    before do
+    it "redirects to the workspace index rather than to the refused page" do
+      workspace = workspace_of_signed_in_removed_member
+      visitor = create(:user)
       create(:membership, user: visitor, workspace: workspace)
       sign_in(visitor)
       # Nothing real refuses a kept member on this page any more (that was the
       # bug), so the refusal is stubbed to reach the handler branch.
       allow(WorkspacePolicy).to receive(:new)
         .and_return(instance_double(WorkspacePolicy, show?: false))
-    end
 
-    it "redirects to the workspace index rather than to the refused page" do
       get workspace_path(workspace)
 
       expect(response).to redirect_to(workspaces_path)

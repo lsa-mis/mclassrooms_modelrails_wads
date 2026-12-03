@@ -9,7 +9,7 @@ load Rails.root.join("bin/mail-setup")
 
 RSpec.describe MailSetup do
   describe MailSetup::CredentialsText do
-    let(:login) { { user_name: "u", password: "p" } }
+    def login = { user_name: "u", password: "p" }
 
     def parsed(text) = YAML.unsafe_load(text)
 
@@ -22,6 +22,7 @@ RSpec.describe MailSetup do
 
     it "replaces only the smtp block, leaving smtp_broadcast alone" do
       before = "smtp:\n  user_name: old\n  password: old\nsmtp_broadcast:\n  password: other\n# tail\nz: 1\n"
+
       after = described_class.with_login(before, **login)
 
       expect(parsed(after).keys).to eq(%w[smtp smtp_broadcast z])
@@ -82,9 +83,9 @@ RSpec.describe MailSetup do
   end
 
   describe MailSetup::DeployFile do
-    let(:real) { Rails.root.join("config/deploy.yml").read }
-    let(:values) { { "SMTP_ADDRESS" => "email-smtp.us-east-1.amazonaws.com", "SMTP_PORT" => "587", "MAIL_FROM" => "hi@acme.example" } }
-    let(:mail_from_comment) { real.lines.grep(/# MAIL_FROM:/) }
+    def real = Rails.root.join("config/deploy.yml").read
+    def values = { "SMTP_ADDRESS" => "email-smtp.us-east-1.amazonaws.com", "SMTP_PORT" => "587", "MAIL_FROM" => "hi@acme.example" }
+    def mail_from_comment = real.lines.grep(/# MAIL_FROM:/)
 
     def clear_values(text) = YAML.safe_load(text, aliases: true).dig("env", "clear")
 
@@ -97,17 +98,26 @@ RSpec.describe MailSetup do
 
     it "leaves an existing MAIL_FROM alone when none is given" do
       with_sender = described_class.with_values(real, values)
+
       after = described_class.with_values(with_sender, values.except("MAIL_FROM").merge("SMTP_ADDRESS" => "smtp.example.org"))
 
       expect(clear_values(after)).to include("MAIL_FROM" => "hi@acme.example", "SMTP_ADDRESS" => "smtp.example.org")
     end
 
     it "keeps the MAIL_FROM comment when no sender is given" do
-      expect(described_class.with_values(real, values.except("MAIL_FROM"))).to include(mail_from_comment.first)
+      comment = "    # MAIL_FROM: hello@app.yourdomain.com   # default: noreply@RAILS_HOST\n"
+      commented = "env:\n  clear:\n    SMTP_ADDRESS: old.example\n#{comment}"
+
+      expect(described_class.with_values(commented, values.except("MAIL_FROM"))).to include(comment)
+    end
+
+    it "finds the MAIL_FROM comment it fills in, in the template's own deploy.yml", :template_only do
+      expect(mail_from_comment).to contain_exactly(/^\s+# MAIL_FROM: /)
     end
 
     it "inserts the port and sender directly after the address when they're absent" do
       bare = "env:\n  clear:\n    SMTP_ADDRESS: old.example\n    OTHER: 1\n"
+
       after = described_class.with_values(bare, values)
 
       expect(after).to eq("env:\n  clear:\n    SMTP_ADDRESS: email-smtp.us-east-1.amazonaws.com\n    SMTP_PORT: 587\n    MAIL_FROM: hi@acme.example\n    OTHER: 1\n")
@@ -159,10 +169,8 @@ RSpec.describe MailSetup do
   end
 
   describe MailSetup::ProductionCredentials do
-    let(:app) { build_app_fixture }
-    let(:credentials) { described_class.new(root: app.to_s) }
-    let(:login) { { user_name: "fake-u", password: "abc #def" } }
-    let(:touched_env) { %w[BUNDLE_GEMFILE BOOTSNAP_CACHE_DIR RAILS_MASTER_KEY RAILS_CREDENTIALS_ENV VISUAL] }
+    def login = { user_name: "fake-u", password: "abc #def" }
+    def touched_env = %w[BUNDLE_GEMFILE BOOTSNAP_CACHE_DIR RAILS_MASTER_KEY RAILS_CREDENTIALS_ENV VISUAL]
 
     around do |example|
       kept = ENV.to_h.slice(*touched_env)
@@ -175,7 +183,12 @@ RSpec.describe MailSetup do
       touched_env.each { |key| ENV[key] = kept[key] }
     end
 
-    after { FileUtils.rm_rf(app.dirname) }
+    def with_app(name: "app")
+      root = build_app_fixture(name:)
+      yield root
+    ensure
+      FileUtils.rm_rf(root.dirname) if root
+    end
 
     def build_app_fixture(name: "app")
       root = Pathname.new(Dir.mktmpdir).join(name)
@@ -190,198 +203,238 @@ RSpec.describe MailSetup do
       root
     end
 
-    def raw_write(text)
+    def raw_write(app, text)
       env = CleanGitEnv::HASH.merge("VISUAL" => %(#{RbConfig.ruby} -e "File.write(ARGV[0], ENV.fetch('CONTENT'))"), "CONTENT" => text)
       system(env, "bin/rails", "credentials:edit", "--environment", "production", chdir: app.to_s, out: File::NULL, err: File::NULL)
     end
 
-    def show
+    def show(app)
       IO.popen(CleanGitEnv::HASH, %w[bin/rails credentials:show --environment production], chdir: app.to_s, err: File::NULL, &:read)
     end
 
     it "creates credentials on a first run without printing anything" do
-      expect { expect(credentials.write_login(**login)).to be(true) }.not_to output.to_stdout_from_any_process
+      with_app do |app|
+        credentials = described_class.new(root: app.to_s)
 
-      expect(app.join("config/credentials/production.key")).to exist
-      expect(app.join("config/credentials/production.yml.enc")).to exist
-      expect(credentials.login_matches?(**login)).to be(true)
-      expect(show).to include("secret_key_base")
+        expect { expect(credentials.write_login(**login)).to be(true) }.not_to output.to_stdout_from_any_process
+
+        expect(app.join("config/credentials/production.key")).to exist
+        expect(app.join("config/credentials/production.yml.enc")).to exist
+        expect(credentials.login_matches?(**login)).to be(true)
+        expect(show(app)).to include("secret_key_base")
+      end
     end
 
     it "works from a checkout path with a space" do
-      spaced = build_app_fixture(name: "my app")
-
-      expect(described_class.new(root: spaced.to_s).write_login(**login)).to be(true)
-    ensure
-      FileUtils.rm_rf(spaced.dirname)
+      with_app(name: "my app") do |spaced|
+        expect(described_class.new(root: spaced.to_s).write_login(**login)).to be(true)
+      end
     end
 
     it "reports a failed re-run, though Rails exits 0, and keeps the old login" do
-      credentials.write_login(**login)
-      failing = described_class.new(root: app.to_s)
-      allow(failing).to receive(:stand_in_command).and_return("false")
+      with_app do |app|
+        credentials = described_class.new(root: app.to_s)
+        credentials.write_login(**login)
+        failing = described_class.new(root: app.to_s)
+        allow(failing).to receive(:stand_in_command).and_return("false")
 
-      expect(failing.write_login(user_name: "new", password: "new")).to be(false)
-      expect(credentials.login_matches?(**login)).to be(true)
+        expect(failing.write_login(user_name: "new", password: "new")).to be(false)
+        expect(credentials.login_matches?(**login)).to be(true)
+      end
     end
 
     it "explains a failed save by its error's name, never the login it was given" do
-      failing = described_class.new(root: app.to_s)
-      allow(failing).to receive(:stand_in_command).and_return(%(#{RbConfig.ruby} -e "warn STDIN.read; raise ArgumentError"))
+      with_app do |app|
+        failing = described_class.new(root: app.to_s)
+        allow(failing).to receive(:stand_in_command).and_return(%(#{RbConfig.ruby} -e "warn STDIN.read; raise ArgumentError"))
 
-      expect(failing.write_login(**login)).to be(false)
-      expect(failing.failure).to include("ArgumentError")
-      expect(failing.failure).not_to include(login[:user_name])
-      expect(failing.failure).not_to include(login[:password])
+        expect(failing.write_login(**login)).to be(false)
+        expect(failing.failure).to include("ArgumentError")
+        expect(failing.failure).not_to include(login[:user_name])
+        expect(failing.failure).not_to include(login[:password])
+      end
     end
 
     it "isn't redirected to staging by RAILS_CREDENTIALS_ENV" do
-      ENV["RAILS_CREDENTIALS_ENV"] = "staging"
+      with_app do |app|
+        credentials = described_class.new(root: app.to_s)
+        ENV["RAILS_CREDENTIALS_ENV"] = "staging"
 
-      expect(credentials.write_login(**login)).to be(true)
-      expect(app.join("config/credentials/production.yml.enc")).to exist
-      expect(app.join("config/credentials/staging.key")).not_to exist
+        expect(credentials.write_login(**login)).to be(true)
+        expect(app.join("config/credentials/production.yml.enc")).to exist
+        expect(app.join("config/credentials/staging.key")).not_to exist
+      end
     end
 
     it "tells a wrong key from invalid YAML" do
-      credentials.write_login(**login)
-      expect(described_class.new(root: app.to_s).readability).to eq(:readable)
+      with_app do |app|
+        described_class.new(root: app.to_s).write_login(**login)
+        expect(described_class.new(root: app.to_s).readability).to eq(:readable)
 
-      key = app.join("config/credentials/production.key")
-      good = key.read
-      key.write("0" * 32)
-      expect(described_class.new(root: app.to_s).readability).to eq(:wrong_key)
+        key = app.join("config/credentials/production.key")
+        good = key.read
+        key.write("0" * 32)
+        expect(described_class.new(root: app.to_s).readability).to eq(:wrong_key)
 
-      key.write(good)
-      raw_write("smtp: bad: yaml: here\n")
-      expect(described_class.new(root: app.to_s).readability).to eq(:invalid_yaml)
+        key.write(good)
+        raw_write(app, "smtp: bad: yaml: here\n")
+        expect(described_class.new(root: app.to_s).readability).to eq(:invalid_yaml)
+      end
     end
 
     it "reads a file with an alias and a date, as the app does" do
-      raw_write(%(base: &b\n  a: 1\ncopy: *b\nwhen: 2026-01-01\nmailer:\n  from: hi@acme.example\nsmtp:\n  user_name: "u"\n  password: "p"\n))
+      with_app do |app|
+        credentials = described_class.new(root: app.to_s)
+        raw_write(app, %(base: &b\n  a: 1\ncopy: *b\nwhen: 2026-01-01\nmailer:\n  from: hi@acme.example\nsmtp:\n  user_name: "u"\n  password: "p"\n))
 
-      expect(credentials.readability).to eq(:readable)
-      expect(credentials.login_matches?(user_name: "u", password: "p")).to be(true)
-      expect(credentials.mailer_from).to eq("hi@acme.example")
+        expect(credentials.readability).to eq(:readable)
+        expect(credentials.login_matches?(user_name: "u", password: "p")).to be(true)
+        expect(credentials.mailer_from).to eq("hi@acme.example")
+      end
     end
 
     it "stays consistent across a run when another fork's key is exported" do
-      ENV["RAILS_MASTER_KEY"] = "b" * 32
-      changes = MailSetup::KeyDecision.decide(root: app.to_s, env: ENV)
-      run = described_class.new(root: app.to_s, env: changes)
+      with_app do |app|
+        ENV["RAILS_MASTER_KEY"] = "b" * 32
+        changes = MailSetup::KeyDecision.decide(root: app.to_s, env: ENV)
+        run = described_class.new(root: app.to_s, env: changes)
 
-      expect(run.write_login(**login)).to be(true)
-      expect(app.join("config/credentials/production.key")).to exist
-      expect(run.login_matches?(**login)).to be(true)
+        expect(run.write_login(**login)).to be(true)
+        expect(app.join("config/credentials/production.key")).to exist
+        expect(run.login_matches?(**login)).to be(true)
+      end
     end
 
     it "sees a missing login field" do
-      raw_write(%(smtp:\n  user_name: "u"\n))
+      with_app do |app|
+        credentials = described_class.new(root: app.to_s)
+        raw_write(app, %(smtp:\n  user_name: "u"\n))
 
-      expect(credentials.login?).to be(false)
+        expect(credentials.login?).to be(false)
+      end
     end
 
     context "with a recording bin/rails" do
-      let(:log) { app.join("rails.log") }
-
-      before do
-        FileUtils.mv(app.join("bin/rails"), app.join("bin/rails.real"))
-        app.join("bin/rails").write(<<~SHIM)
-          #!/usr/bin/env ruby
-          require "json"
-          secrets = #{[ login[:user_name], login[:password] ].inspect}
-          found = ENV.to_h.values.any? { |value| secrets.any? { |secret| value.include?(secret) } }
-          call = { argv: ARGV, visual: ENV["VISUAL"], redirected: ENV.key?("RAILS_CREDENTIALS_ENV"), secret_in_env: found }
-          File.write(#{log.to_s.inspect}, JSON.generate(call) + "\\n", mode: "a")
-          exec(File.expand_path("rails.real", __dir__), *ARGV)
-        SHIM
-        app.join("bin/rails").chmod(0o755)
+      def with_recording_app
+        with_app do |app|
+          log = app.join("rails.log")
+          FileUtils.mv(app.join("bin/rails"), app.join("bin/rails.real"))
+          app.join("bin/rails").write(<<~SHIM)
+            #!/usr/bin/env ruby
+            require "json"
+            secrets = #{[ login[:user_name], login[:password] ].inspect}
+            found = ENV.to_h.values.any? { |value| secrets.any? { |secret| value.include?(secret) } }
+            call = { argv: ARGV, visual: ENV["VISUAL"], redirected: ENV.key?("RAILS_CREDENTIALS_ENV"), secret_in_env: found }
+            File.write(#{log.to_s.inspect}, JSON.generate(call) + "\\n", mode: "a")
+            exec(File.expand_path("rails.real", __dir__), *ARGV)
+          SHIM
+          app.join("bin/rails").chmod(0o755)
+          yield app, log
+        end
       end
 
       def leaks(text, secrets) = secrets.select { |secret| text.include?(secret) }
 
       it "keeps the login and key out of arguments, environment and deploy.yml" do
-        ENV["VISUAL"] = "decoy"
-        credentials.write_login(**login)
-        credentials.login_matches?(**login)
-        key = app.join("config/credentials/production.key").read.strip
+        with_recording_app do |app, log|
+          credentials = described_class.new(root: app.to_s)
+          ENV["VISUAL"] = "decoy"
+          credentials.write_login(**login)
+          credentials.login_matches?(**login)
+          key = app.join("config/credentials/production.key").read.strip
 
-        calls = log.readlines.map { |line| JSON.parse(line) }
-        edit = calls.find { |call| call["argv"].first == "credentials:edit" }
+          calls = log.readlines.map { |line| JSON.parse(line) }
+          edit = calls.find { |call| call["argv"].first == "credentials:edit" }
 
-        expect(leaks(log.read + app.join("config/deploy.yml").read, [ login[:user_name], login[:password], key ])).to be_empty
-        expect(calls.map { |call| call["secret_in_env"] }).to all(be(false))
-        expect(edit["visual"]).to include("--write-login")
-        expect(edit["redirected"]).to be(false)
+          expect(leaks(log.read + app.join("config/deploy.yml").read, [ login[:user_name], login[:password], key ])).to be_empty
+          expect(calls.map { |call| call["secret_in_env"] }).to all(be(false))
+          expect(edit["visual"]).to include("--write-login")
+          expect(edit["redirected"]).to be(false)
+        end
       end
 
       it "has a scanner that finds a planted secret" do
-        log.write("planted-sentinel")
+        with_recording_app do |_app, log|
+          log.write("planted-sentinel")
 
-        expect(leaks(log.read, [ "planted-sentinel" ])).to eq([ "planted-sentinel" ])
+          expect(leaks(log.read, [ "planted-sentinel" ])).to eq([ "planted-sentinel" ])
+        end
       end
 
       it "has a shim that notices a login in the environment" do
-        ENV["PLANTED_LOGIN"] = login[:password]
-        credentials.write_login(**login)
+        with_recording_app do |app, log|
+          credentials = described_class.new(root: app.to_s)
+          ENV["PLANTED_LOGIN"] = login[:password]
+          credentials.write_login(**login)
 
-        expect(log.readlines.map { |line| JSON.parse(line)["secret_in_env"] }).to all(be(true))
-      ensure
-        ENV.delete("PLANTED_LOGIN")
+          expect(log.readlines.map { |line| JSON.parse(line)["secret_in_env"] }).to all(be(true))
+        ensure
+          ENV.delete("PLANTED_LOGIN")
+        end
       end
 
       it "doesn't record the parent's environment" do
-        ENV["PARENT_VALUE"] = "must-stay-out-of-the-log"
-        credentials.write_login(**login)
+        with_recording_app do |app, log|
+          credentials = described_class.new(root: app.to_s)
+          ENV["PARENT_VALUE"] = "must-stay-out-of-the-log"
+          credentials.write_login(**login)
 
-        expect(log.read.include?("must-stay-out-of-the-log")).to be(false)
-      ensure
-        ENV.delete("PARENT_VALUE")
+          expect(log.read.include?("must-stay-out-of-the-log")).to be(false)
+        ensure
+          ENV.delete("PARENT_VALUE")
+        end
       end
     end
   end
 
   describe "bin/mail-setup --write-login" do
-    let(:dir) { Pathname.new(Dir.mktmpdir) }
-    let(:file) { dir.join("credentials.yml") }
+    def with_credentials_file(text)
+      Dir.mktmpdir do |dir|
+        file = Pathname.new(dir).join("credentials.yml")
+        file.write(text)
+        yield file
+      end
+    end
 
-    after { FileUtils.rm_rf(dir) }
-
-    def stand_in(stdin)
+    def stand_in(file, stdin)
       Open3.capture3(RbConfig.ruby, Rails.root.join("bin/mail-setup").to_s, "--write-login", file.to_s, stdin_data: stdin)
     end
 
     it "writes the login when the edit is safe, printing nothing" do
-      file.write("a: 1\n")
-      out, err, status = stand_in(%({"user_name":"u","password":"p"}))
+      with_credentials_file("a: 1\n") do |file|
+        out, err, status = stand_in(file, %({"user_name":"u","password":"p"}))
 
-      expect([ out, status.exitstatus ]).to eq([ "", 0 ])
-      expect(err.lines.grep(/\bp\b/)).to be_empty
-      expect(YAML.unsafe_load(file.read)["smtp"]).to eq("user_name" => "u", "password" => "p")
+        expect([ out, status.exitstatus ]).to eq([ "", 0 ])
+        expect(err.lines.grep(/\bp\b/)).to be_empty
+        expect(YAML.unsafe_load(file.read)["smtp"]).to eq("user_name" => "u", "password" => "p")
+      end
     end
 
     it "leaves a file it can't edit safely untouched, exits 1 and prints nothing" do
-      file.write("a: b: c\n")
-      out, _err, status = stand_in(%({"user_name":"FAKESECRET","password":"FAKESECRET"}))
+      with_credentials_file("a: b: c\n") do |file|
+        out, _err, status = stand_in(file, %({"user_name":"FAKESECRET","password":"FAKESECRET"}))
 
-      expect(file.read).to eq("a: b: c\n")
-      expect([ out, status.exitstatus ]).to eq([ "", 1 ])
+        expect(file.read).to eq("a: b: c\n")
+        expect([ out, status.exitstatus ]).to eq([ "", 1 ])
+      end
     end
 
     it "prints no value when its input is broken" do
-      file.write("a: 1\n")
-      out, err, status = stand_in("FAKESECRET not json")
+      with_credentials_file("a: 1\n") do |file|
+        out, err, status = stand_in(file, "FAKESECRET not json")
 
-      expect(file.read).to eq("a: 1\n")
-      expect(status.exitstatus).to eq(1)
-      expect(out + err).not_to include("FAKESECRET")
+        expect(file.read).to eq("a: 1\n")
+        expect(status.exitstatus).to eq(1)
+        expect(out + err).not_to include("FAKESECRET")
+      end
     end
 
     it "names the error it stopped on, so the caller can say why" do
-      file.write("a: 1\n")
-      _out, err, _status = stand_in("FAKESECRET not json")
+      with_credentials_file("a: 1\n") do |file|
+        _out, err, _status = stand_in(file, "FAKESECRET not json")
 
-      expect(err).to include("JSON::ParserError")
+        expect(err).to include("JSON::ParserError")
+      end
     end
   end
 
@@ -409,87 +462,109 @@ RSpec.describe MailSetup do
   end
 
   describe MailSetup::KeyDecision do
-    let(:root) { Pathname.new(Dir.mktmpdir) }
-    let(:key_file) { root.join("config/credentials/production.key") }
-    let(:enc_file) { root.join("config/credentials/production.yml.enc") }
-    let(:no_history) { ->(_path) { false } }
+    def with_root
+      Dir.mktmpdir do |dir|
+        root = Pathname.new(dir)
+        FileUtils.mkdir_p(root.join("config/credentials"))
+        yield root
+      end
+    end
 
-    before { FileUtils.mkdir_p(key_file.dirname) }
-    after { FileUtils.rm_rf(root) }
+    def key_file(root) = root.join("config/credentials/production.key")
+    def enc_file(root) = root.join("config/credentials/production.yml.enc")
+    def no_history = ->(_path) { false }
 
-    def decide(env: {}, history: no_history) = described_class.decide(root: root.to_s, env:, history:)
+    def decide(root, env: {}, history: no_history) = described_class.decide(root: root.to_s, env:, history:)
 
     it "stops when the exported key differs from production.key, without printing either" do
-      key_file.write("a" * 32)
-      enc_file.write("x")
+      with_root do |root|
+        key_file(root).write("a" * 32)
+        enc_file(root).write("x")
 
-      expect { decide(env: { "RAILS_MASTER_KEY" => "b" * 32 }) }.to raise_error(MailSetup::Stop) { |error|
-        expect(error.message).to include("unset RAILS_MASTER_KEY")
-        expect(error.message).not_to include("a" * 32, "b" * 32)
-      }
+        expect { decide(root, env: { "RAILS_MASTER_KEY" => "b" * 32 }) }.to raise_error(MailSetup::Stop) { |error|
+          expect(error.message).to include("unset RAILS_MASTER_KEY")
+          expect(error.message).not_to include("a" * 32, "b" * 32)
+        }
+      end
     end
 
     it "unsets an exported key when there's no credentials file yet" do
-      expect(decide(env: { "RAILS_MASTER_KEY" => "b" * 32 })).to eq("RAILS_MASTER_KEY" => nil)
+      with_root do |root|
+        expect(decide(root, env: { "RAILS_MASTER_KEY" => "b" * 32 })).to eq("RAILS_MASTER_KEY" => nil)
+      end
     end
 
     it "uses an exported key when the file exists and there's no production.key" do
-      enc_file.write("x")
+      with_root do |root|
+        enc_file(root).write("x")
 
-      expect(decide(env: { "RAILS_MASTER_KEY" => "b" * 32 })).to eq({})
+        expect(decide(root, env: { "RAILS_MASTER_KEY" => "b" * 32 })).to eq({})
+      end
     end
 
     it "continues when the exported key matches production.key" do
-      key_file.write("#{"a" * 32}\n")
-      enc_file.write("x")
+      with_root do |root|
+        key_file(root).write("#{"a" * 32}\n")
+        enc_file(root).write("x")
 
-      expect(decide(env: { "RAILS_MASTER_KEY" => "a" * 32 })).to eq({})
+        expect(decide(root, env: { "RAILS_MASTER_KEY" => "a" * 32 })).to eq({})
+      end
     end
 
     it "stops on a comma-separated key" do
-      expect { decide(env: { "RAILS_MASTER_KEY" => "#{"a" * 32},#{"b" * 32}" }) }
-        .to raise_error(MailSetup::Stop, /one key/)
+      with_root do |root|
+        expect { decide(root, env: { "RAILS_MASTER_KEY" => "#{"a" * 32},#{"b" * 32}" }) }
+          .to raise_error(MailSetup::Stop, /one key/)
+      end
     end
 
     it "stops when the file exists with no key at all, creating none" do
-      enc_file.write("x")
+      with_root do |root|
+        enc_file(root).write("x")
 
-      expect { decide }.to raise_error(MailSetup::Stop, /whoever set/)
-      expect(key_file).not_to exist
+        expect { decide(root) }.to raise_error(MailSetup::Stop, /whoever set/)
+        expect(key_file(root)).not_to exist
+      end
     end
 
     it "refuses when git history has a credentials file and the disk doesn't" do
-      expect { decide(history: ->(path) { path == MailSetup::ProductionCredentials::FILE }) }
-        .to raise_error(MailSetup::Stop, /git history/)
+      with_root do |root|
+        expect { decide(root, history: ->(path) { path == MailSetup::ProductionCredentials::FILE }) }
+          .to raise_error(MailSetup::Stop, /git history/)
+      end
     end
 
     it "continues to a first run when there are no credentials anywhere" do
-      expect(decide).to eq({})
+      with_root do |root|
+        expect(decide(root)).to eq({})
+      end
     end
 
     it "notices root credentials that a new production file would replace" do
-      root.join("config/credentials.yml.enc").write("x")
+      with_root do |root|
+        root.join("config/credentials.yml.enc").write("x")
 
-      expect(described_class.replaces_root?(root: root.to_s)).to be(true)
-      enc_file.write("x")
-      expect(described_class.replaces_root?(root: root.to_s)).to be(false)
+        expect(described_class.replaces_root?(root: root.to_s)).to be(true)
+        enc_file(root).write("x")
+        expect(described_class.replaces_root?(root: root.to_s)).to be(false)
+      end
     end
 
     it "reads history through git, seeing a credentials file that was committed and removed" do
-      system(CleanGitEnv::HASH, "git", "-C", root.to_s, "init", "-q", exception: true)
-      enc_file.write("x")
-      system(CleanGitEnv::HASH, "git", "-C", root.to_s, "add", ".", exception: true)
-      system(CleanGitEnv::HASH, "git", "-C", root.to_s, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-qm", "x", exception: true)
-      enc_file.delete
+      with_root do |root|
+        system(CleanGitEnv::HASH, "git", "-C", root.to_s, "init", "-q", exception: true)
+        enc_file(root).write("x")
+        system(CleanGitEnv::HASH, "git", "-C", root.to_s, "add", ".", exception: true)
+        system(CleanGitEnv::HASH, "git", "-C", root.to_s, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-qm", "x", exception: true)
+        enc_file(root).delete
 
-      expect { described_class.decide(root: root.to_s, env: {}) }.to raise_error(MailSetup::Stop, /git history/)
+        expect { described_class.decide(root: root.to_s, env: {}) }.to raise_error(MailSetup::Stop, /git history/)
+      end
     end
   end
 
   describe MailSetup::Prompts do
-    let(:output) { StringIO.new }
-
-    def prompts(*answers)
+    def prompts(*answers, output: StringIO.new)
       input = StringIO.new(answers.join)
       def input.noecho = yield(self)
       described_class.new(input:, output:)
@@ -501,7 +576,7 @@ RSpec.describe MailSetup do
         input = StringIO.new(answers.join)
         def input.noecho = yield(self)
         input.define_singleton_method(:iflush) { flushes << :flushed }
-        [ described_class.new(input:, output:), flushes ]
+        [ described_class.new(input:, output: StringIO.new), flushes ]
       end
 
       it "flushes pending input when the token prompt reads a blank line" do
@@ -519,7 +594,9 @@ RSpec.describe MailSetup do
       end
 
       it "says typing is hidden" do
-        prompts("tok\n").secret("Server API token")
+        output = StringIO.new
+
+        prompts("tok\n", output:).secret("Server API token")
 
         expect(output.string).to include("Server API token", "typing is hidden")
       end
@@ -549,7 +626,9 @@ RSpec.describe MailSetup do
       end
 
       it "asks again after invalid bytes, without raising or repeating them" do
-        expect(prompts("FAKE\xFF\n", "tok\n").secret("Token")).to eq("tok")
+        output = StringIO.new
+
+        expect(prompts("FAKE\xFF\n", "tok\n", output:).secret("Token")).to eq("tok")
         expect(output.string).not_to include("FAKE")
       end
 
@@ -557,7 +636,7 @@ RSpec.describe MailSetup do
         input = StringIO.new
         def input.noecho = raise(Interrupt)
 
-        expect { described_class.new(input:, output:).secret("Token") }.to raise_error(MailSetup::Declined)
+        expect { described_class.new(input:, output: StringIO.new).secret("Token") }.to raise_error(MailSetup::Declined)
       end
     end
 
@@ -571,12 +650,16 @@ RSpec.describe MailSetup do
       end
 
       it "returns nil for a blank answer, keeping the line" do
-        expect(prompts("\n").sender(current: "old@acme.example", logins: [])).to be_nil
+        output = StringIO.new
+
+        expect(prompts("\n", output:).sender(current: "old@acme.example", logins: [])).to be_nil
         expect(output.string).to include("old@acme.example")
       end
 
       it "refuses a pasted login without repeating it" do
-        expect(prompts("FAKE@TOKEN\n", "hi@acme.example\n").sender(current: nil, logins: [ "FAKE@TOKEN" ])).to eq("hi@acme.example")
+        output = StringIO.new
+
+        expect(prompts("FAKE@TOKEN\n", "hi@acme.example\n", output:).sender(current: nil, logins: [ "FAKE@TOKEN" ])).to eq("hi@acme.example")
         expect(output.string).not_to include("FAKE@TOKEN")
       end
     end
@@ -593,7 +676,9 @@ RSpec.describe MailSetup do
       end
 
       it "refuses 465 and says why" do
-        expect(prompts("465\n", "587\n").port).to eq("587")
+        output = StringIO.new
+
+        expect(prompts("465\n", "587\n", output:).port).to eq("587")
         expect(output.string).to include("STARTTLS")
       end
 
@@ -610,7 +695,9 @@ RSpec.describe MailSetup do
 
     describe "#choice" do
       it "numbers the options and asks until one is picked" do
-        expect(prompts("9\n", "2\n").choice("Provider", %w[A B])).to eq("B")
+        output = StringIO.new
+
+        expect(prompts("9\n", "2\n", output:).choice("Provider", %w[A B])).to eq("B")
         expect(output.string).to include("1) A", "2) B")
       end
     end
@@ -696,436 +783,529 @@ RSpec.describe MailSetup do
   end
 
   describe "the flow" do
-    let(:root) { Pathname.new(Dir.mktmpdir) }
-    let(:output) { StringIO.new }
-    let(:env) { {} }
-    let(:deploy) { root.join("config/deploy.yml") }
-    let(:credentials) do
+    def build_credentials
       instance_double(MailSetup::ProductionCredentials, readability: :readable, login?: false, mailer_from: nil, write_login: true, failure: nil)
     end
 
-    before do
-      FileUtils.mkdir_p(root.join("config/credentials"))
-      root.join("config/application.rb").write("module MyApp\nend\n")
-      FileUtils.cp(Rails.root.join("config/deploy.yml"), deploy)
-      git("init", "-q")
-      git("add", ".")
-      git("-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-qm", "x")
-      allow($stdin).to receive(:tty?).and_return(true)
+    def git(root, *args) = system(CleanGitEnv::HASH, "git", "-C", root.to_s, *args, exception: true)
+
+    # Yields a committed checkout with its output buffer, credentials double and the env the flow runs under.
+    def with_flow_dir(env: {})
+      Dir.mktmpdir do |dir|
+        root = Pathname.new(dir)
+        FileUtils.mkdir_p(root.join("config/credentials"))
+        root.join("config/application.rb").write("module MyApp\nend\n")
+        FileUtils.cp(Rails.root.join("config/deploy.yml"), root.join("config/deploy.yml"))
+        git(root, "init", "-q")
+        git(root, "add", ".")
+        git(root, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-qm", "x")
+        yield Struct.new(:root, :output, :credentials, :env).new(root, StringIO.new, build_credentials, env)
+      end
     end
 
-    after { FileUtils.rm_rf(root) }
+    def deploy(flow_dir) = flow_dir.root.join("config/deploy.yml")
 
-    def git(*args) = system(CleanGitEnv::HASH, "git", "-C", root.to_s, *args, exception: true)
-
-    def flow(*answers)
+    def flow(flow_dir, *answers, tty: true)
+      allow($stdin).to receive(:tty?).and_return(tty)
       input = StringIO.new(answers.map { |answer| "#{answer}\n" }.join)
       def input.noecho = yield(self)
-      described_class.new(root: root.to_s, prompts: MailSetup::Prompts.new(input:, output:), credentials:, env:, output:).tap do |setup|
+      prompts = MailSetup::Prompts.new(input:, output: flow_dir.output)
+      described_class.new(root: flow_dir.root.to_s, prompts:, credentials: flow_dir.credentials, env: flow_dir.env, output: flow_dir.output).tap do |setup|
         allow(setup).to receive(:bundle_available?).and_return(true)
       end
     end
 
-    def clear = YAML.safe_load(deploy.read, aliases: true).dig("env", "clear")
+    def clear(flow_dir) = YAML.safe_load(deploy(flow_dir).read, aliases: true).dig("env", "clear")
+
+    def write_credentials_files(flow_dir)
+      flow_dir.root.join("config/credentials/production.yml.enc").write("x")
+      flow_dir.root.join("config/credentials/production.key").write("x")
+    end
 
     describe "stopping before it asks anything" do
       it "needs a terminal" do
-        allow($stdin).to receive(:tty?).and_return(false)
+        with_flow_dir do |flow_dir|
+          setup = flow(flow_dir, tty: false)
 
-        expect(flow.run).to eq(1)
-        expect(output.string).to include("terminal")
-        expect(credentials).not_to have_received(:write_login)
+          expect(setup.run).to eq(1)
+          expect(flow_dir.output.string).to include("terminal")
+          expect(flow_dir.credentials).not_to have_received(:write_login)
+        end
       end
 
       it "needs the bundle" do
-        setup = flow
-        allow(setup).to receive(:bundle_available?).and_return(false)
+        with_flow_dir do |flow_dir|
+          setup = flow(flow_dir)
+          allow(setup).to receive(:bundle_available?).and_return(false)
 
-        expect(setup.run).to eq(1)
-        expect(output.string).to include("bin/setup")
+          expect(setup.run).to eq(1)
+          expect(flow_dir.output.string).to include("bin/setup")
+        end
       end
 
       it "needs a fork, and says to run bin/fork" do
-        root.join("config/application.rb").write("module ModelrailsBase\nend\n")
-        git("add", ".")
-        git("-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-qm", "y")
+        with_flow_dir do |flow_dir|
+          flow_dir.root.join("config/application.rb").write("module ModelrailsBase\nend\n")
+          git(flow_dir.root, "add", ".")
+          git(flow_dir.root, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-qm", "y")
 
-        expect(flow.run).to eq(1)
-        expect(output.string).to include("bin/fork")
+          expect(flow(flow_dir).run).to eq(1)
+          expect(flow_dir.output.string).to include("bin/fork")
+        end
       end
 
       it "proceeds on a renamed repo with no .fork.yml" do
-        expect(flow("1", "tok", "").run).to eq(0)
+        with_flow_dir do |flow_dir|
+          expect(flow(flow_dir, "1", "tok", "").run).to eq(0)
+        end
       end
 
       context "when bin/production-setup runs it" do
-        let(:env) { { "PRODUCTION_SETUP" => "1" } }
-
         it "leaves the commit, back-up and deploy steps to bin/production-setup" do
-          expect(flow("1", "tok", "").run).to eq(0)
+          with_flow_dir(env: { "PRODUCTION_SETUP" => "1" }) do |flow_dir|
+            expect(flow(flow_dir, "1", "tok", "").run).to eq(0)
 
-          expect(output.string).to include("nothing has been sent yet")
-          expect(output.string).not_to include("Do this now")
+            expect(flow_dir.output.string).to include("nothing has been sent yet")
+            expect(flow_dir.output.string).not_to include("Do this now")
+          end
         end
       end
 
       it "gives a wrong key its own sentence" do
-        allow(credentials).to receive_messages(readability: :wrong_key)
-        root.join("config/credentials/production.yml.enc").write("x")
-        root.join("config/credentials/production.key").write("x")
+        with_flow_dir do |flow_dir|
+          allow(flow_dir.credentials).to receive_messages(readability: :wrong_key)
+          write_credentials_files(flow_dir)
 
-        expect(flow.run).to eq(1)
-        expect(output.string).to include("right key")
-        expect(output.string).not_to include("Choose")
+          expect(flow(flow_dir).run).to eq(1)
+          expect(flow_dir.output.string).to include("right key")
+          expect(flow_dir.output.string).not_to include("Choose")
+        end
       end
 
       it "gives invalid YAML its own sentence, naming the repair" do
-        allow(credentials).to receive_messages(readability: :invalid_yaml)
-        root.join("config/credentials/production.yml.enc").write("x")
-        root.join("config/credentials/production.key").write("x")
+        with_flow_dir do |flow_dir|
+          allow(flow_dir.credentials).to receive_messages(readability: :invalid_yaml)
+          write_credentials_files(flow_dir)
 
-        expect(flow.run).to eq(1)
-        expect(output.string).to include("unset RAILS_MASTER_KEY", "bin/rails encrypted:edit config/credentials/production.yml.enc --key config/credentials/production.key")
+          expect(flow(flow_dir).run).to eq(1)
+          expect(flow_dir.output.string).to include("unset RAILS_MASTER_KEY", "bin/rails encrypted:edit config/credentials/production.yml.enc --key config/credentials/production.key")
+        end
       end
     end
 
     describe "opening" do
       it "says what's needed, and whether deploy.yml can be written, before asking" do
-        flow("1", "tok", "").run
+        with_flow_dir do |flow_dir|
+          flow(flow_dir, "1", "tok", "").run
 
-        expect(output.string.index("login")).to be < output.string.index("1) Postmark")
-        expect(output.string).to include("config/deploy.yml will be updated")
+          expect(flow_dir.output.string.index("login")).to be < flow_dir.output.string.index("1) Postmark")
+          expect(flow_dir.output.string).to include("config/deploy.yml will be updated")
+        end
       end
 
       it "says when deploy.yml can't be written" do
-        deploy.delete
-        flow("1", "tok", "").run
+        with_flow_dir do |flow_dir|
+          deploy(flow_dir).delete
 
-        expect(output.string).to include("set by hand")
+          flow(flow_dir, "1", "tok", "").run
+
+          expect(flow_dir.output.string).to include("set by hand")
+        end
       end
 
       it "changes nothing when the developer stops at the first question" do
-        before = deploy.read
+        with_flow_dir do |flow_dir|
+          before = deploy(flow_dir).read
 
-        expect(flow.run).to eq(1)
-        expect(deploy.read).to eq(before)
-        expect(credentials).not_to have_received(:write_login)
+          expect(flow(flow_dir).run).to eq(1)
+          expect(deploy(flow_dir).read).to eq(before)
+          expect(flow_dir.credentials).not_to have_received(:write_login)
+        end
       end
     end
 
     describe "providers" do
       it "stores one Postmark token as both fields" do
-        flow("1", "tok", "").run
+        with_flow_dir do |flow_dir|
+          flow(flow_dir, "1", "tok", "").run
 
-        expect(credentials).to have_received(:write_login).with(user_name: "tok", password: "tok")
-        expect(clear).to include("SMTP_ADDRESS" => "smtp.postmarkapp.com", "SMTP_PORT" => 587)
+          expect(flow_dir.credentials).to have_received(:write_login).with(user_name: "tok", password: "tok")
+          expect(clear(flow_dir)).to include("SMTP_ADDRESS" => "smtp.postmarkapp.com", "SMTP_PORT" => 587)
+        end
       end
 
       it "builds the SES address from a region" do
-        flow("2", "us-east-1", "user", "pass", "hi@acme.example").run
+        with_flow_dir do |flow_dir|
+          flow(flow_dir, "2", "us-east-1", "user", "pass", "hi@acme.example").run
 
-        expect(credentials).to have_received(:write_login).with(user_name: "user", password: "pass")
-        expect(clear).to include("SMTP_ADDRESS" => "email-smtp.us-east-1.amazonaws.com", "MAIL_FROM" => "hi@acme.example")
+          expect(flow_dir.credentials).to have_received(:write_login).with(user_name: "user", password: "pass")
+          expect(clear(flow_dir)).to include("SMTP_ADDRESS" => "email-smtp.us-east-1.amazonaws.com", "MAIL_FROM" => "hi@acme.example")
+        end
       end
 
       it "asks another server for its address and port, refusing 465" do
-        flow("3", "smtp.acme.example", "465", "2525", "user", "pass", "").run
+        with_flow_dir do |flow_dir|
+          flow(flow_dir, "3", "smtp.acme.example", "465", "2525", "user", "pass", "").run
 
-        expect(clear).to include("SMTP_ADDRESS" => "smtp.acme.example", "SMTP_PORT" => 2525)
-        expect(output.string).to include("STARTTLS")
+          expect(clear(flow_dir)).to include("SMTP_ADDRESS" => "smtp.acme.example", "SMTP_PORT" => 2525)
+          expect(flow_dir.output.string).to include("STARTTLS")
+        end
       end
 
       it "refuses a pasted login as the sender" do
-        flow("2", "us-east-1", "user", "p@ss", "p@ss", "hi@acme.example").run
+        with_flow_dir do |flow_dir|
+          flow(flow_dir, "2", "us-east-1", "user", "p@ss", "p@ss", "hi@acme.example").run
 
-        expect(clear["MAIL_FROM"]).to eq("hi@acme.example")
+          expect(clear(flow_dir)["MAIL_FROM"]).to eq("hi@acme.example")
+        end
       end
     end
 
     describe "when to ask for a login" do
       it "requires one when the address changes, and writes nothing without it" do
-        allow(credentials).to receive_messages(login?: true)
-        root.join("config/credentials/production.yml.enc").write("x")
-        root.join("config/credentials/production.key").write("x")
-        before = deploy.read
+        with_flow_dir do |flow_dir|
+          allow(flow_dir.credentials).to receive_messages(login?: true)
+          write_credentials_files(flow_dir)
+          before = deploy(flow_dir).read
 
-        expect(flow("2", "us-east-1", "").run).to eq(1)
-        expect(deploy.read).to eq(before)
-        expect(credentials).not_to have_received(:write_login)
+          expect(flow(flow_dir, "2", "us-east-1", "").run).to eq(1)
+          expect(deploy(flow_dir).read).to eq(before)
+          expect(flow_dir.credentials).not_to have_received(:write_login)
+        end
       end
 
       it "counts an address it can't read as changed" do
-        deploy.delete
-        allow(credentials).to receive(:login?).and_return(true)
+        with_flow_dir do |flow_dir|
+          deploy(flow_dir).delete
+          allow(flow_dir.credentials).to receive(:login?).and_return(true)
 
-        expect(flow("1", "").run).to eq(1)
-        expect(credentials).not_to have_received(:write_login)
+          expect(flow(flow_dir, "1", "").run).to eq(1)
+          expect(flow_dir.credentials).not_to have_received(:write_login)
+        end
       end
 
       it "offers Replace login?, default No, when the address is unchanged and a login exists" do
-        allow(credentials).to receive(:login?).and_return(true)
+        with_flow_dir do |flow_dir|
+          allow(flow_dir.credentials).to receive(:login?).and_return(true)
 
-        expect(flow("1", "", "new@acme.example").run).to eq(0)
-        expect(output.string).to include("Replace login?")
-        expect(credentials).not_to have_received(:write_login)
-        expect(clear["MAIL_FROM"]).to eq("new@acme.example")
+          expect(flow(flow_dir, "1", "", "new@acme.example").run).to eq(0)
+          expect(flow_dir.output.string).to include("Replace login?")
+          expect(flow_dir.credentials).not_to have_received(:write_login)
+          expect(clear(flow_dir)["MAIL_FROM"]).to eq("new@acme.example")
+        end
       end
 
       it "replaces the login on a yes" do
-        allow(credentials).to receive(:login?).and_return(true)
+        with_flow_dir do |flow_dir|
+          allow(flow_dir.credentials).to receive(:login?).and_return(true)
 
-        flow("1", "y", "new-token", "").run
+          flow(flow_dir, "1", "y", "new-token", "").run
 
-        expect(credentials).to have_received(:write_login).with(user_name: "new-token", password: "new-token")
+          expect(flow_dir.credentials).to have_received(:write_login).with(user_name: "new-token", password: "new-token")
+        end
       end
 
       it "asks when a field is missing, though the address is unchanged" do
-        allow(credentials).to receive(:login?).and_return(false)
+        with_flow_dir do |flow_dir|
+          allow(flow_dir.credentials).to receive(:login?).and_return(false)
 
-        flow("1", "tok", "").run
+          flow(flow_dir, "1", "tok", "").run
 
-        expect(output.string).not_to include("Replace login?")
-        expect(credentials).to have_received(:write_login)
+          expect(flow_dir.output.string).not_to include("Replace login?")
+          expect(flow_dir.credentials).to have_received(:write_login)
+        end
       end
     end
 
     it "asks before replacing root credentials, defaulting to No" do
-      root.join("config/credentials.yml.enc").write("x")
+      with_flow_dir do |flow_dir|
+        flow_dir.root.join("config/credentials.yml.enc").write("x")
 
-      expect(flow("").run).to eq(1)
-      expect(output.string).to include("config/credentials.yml.enc")
-      expect(credentials).not_to have_received(:write_login)
+        expect(flow(flow_dir, "").run).to eq(1)
+        expect(flow_dir.output.string).to include("config/credentials.yml.enc")
+        expect(flow_dir.credentials).not_to have_received(:write_login)
+      end
     end
 
     it "leaves deploy.yml alone when the credentials write fails" do
-      allow(credentials).to receive(:write_login).and_return(false)
-      before = deploy.read
+      with_flow_dir do |flow_dir|
+        allow(flow_dir.credentials).to receive(:write_login).and_return(false)
+        before = deploy(flow_dir).read
 
-      expect(flow("1", "tok", "").run).to eq(1)
-      expect(deploy.read).to eq(before)
-      expect(output.string).to include("deploy.yml wasn't touched")
+        expect(flow(flow_dir, "1", "tok", "").run).to eq(1)
+        expect(deploy(flow_dir).read).to eq(before)
+        expect(flow_dir.output.string).to include("deploy.yml wasn't touched")
+      end
     end
 
     describe "deploy.yml" do
       it "still writes credentials when it can't be edited" do
-        deploy.write("service: x\n")
+        with_flow_dir do |flow_dir|
+          deploy(flow_dir).write("service: x\n")
 
-        expect(flow("1", "tok", "").run).to eq(0)
-        expect(credentials).to have_received(:write_login)
-        expect(deploy.read).to eq("service: x\n")
+          expect(flow(flow_dir, "1", "tok", "").run).to eq(0)
+          expect(flow_dir.credentials).to have_received(:write_login)
+          expect(deploy(flow_dir).read).to eq("service: x\n")
+        end
       end
 
       it "keeps the file as it was, and exits 1, when its edit doesn't check out" do
-        before = deploy.read
-        allow(MailSetup::DeployFile).to receive(:safe_edit?).and_return(false)
+        with_flow_dir do |flow_dir|
+          before = deploy(flow_dir).read
+          allow(MailSetup::DeployFile).to receive(:safe_edit?).and_return(false)
 
-        expect(flow("1", "tok", "").run).to eq(1)
-        expect(deploy.read).to eq(before)
-        expect(output.string).to include("SMTP_ADDRESS=smtp.postmarkapp.com")
+          expect(flow(flow_dir, "1", "tok", "").run).to eq(1)
+          expect(deploy(flow_dir).read).to eq(before)
+          expect(flow_dir.output.string).to include("SMTP_ADDRESS=smtp.postmarkapp.com")
+        end
       end
 
       it "doesn't say the login changed when it was kept and the edit failed" do
-        allow(credentials).to receive(:login?).and_return(true)
-        allow(MailSetup::DeployFile).to receive(:safe_edit?).and_return(false)
+        with_flow_dir do |flow_dir|
+          allow(flow_dir.credentials).to receive(:login?).and_return(true)
+          allow(MailSetup::DeployFile).to receive(:safe_edit?).and_return(false)
 
-        expect(flow("1", "", "").run).to eq(1)
-        expect(output.string).not_to include("new login is saved")
+          expect(flow(flow_dir, "1", "", "").run).to eq(1)
+          expect(flow_dir.output.string).not_to include("new login is saved")
+        end
       end
 
       it "says a new login is saved when the edit fails after writing one" do
-        allow(MailSetup::DeployFile).to receive(:safe_edit?).and_return(false)
+        with_flow_dir do |flow_dir|
+          allow(MailSetup::DeployFile).to receive(:safe_edit?).and_return(false)
 
-        expect(flow("1", "tok", "").run).to eq(1)
-        expect(output.string).to include("new login is saved")
+          expect(flow(flow_dir, "1", "tok", "").run).to eq(1)
+          expect(flow_dir.output.string).to include("new login is saved")
+        end
       end
 
       it "still gives the key backup when the edit fails on a first run" do
-        root.join("config/credentials/production.yml.enc").write("x")
-        root.join("config/credentials/production.key").write("x")
-        root.join(".gitignore").write("config/credentials/*.key\n")
-        allow(MailSetup::DeployFile).to receive(:safe_edit?).and_return(false)
+        with_flow_dir do |flow_dir|
+          write_credentials_files(flow_dir)
+          flow_dir.root.join(".gitignore").write("config/credentials/*.key\n")
+          allow(MailSetup::DeployFile).to receive(:safe_edit?).and_return(false)
 
-        expect(flow("1", "tok", "").run).to eq(1)
-        expect(output.string).to include("password manager")
+          expect(flow(flow_dir, "1", "tok", "").run).to eq(1)
+          expect(flow_dir.output.string).to include("password manager")
+        end
       end
     end
 
     describe "swap warnings" do
-      before do
-        allow(credentials).to receive(:login?).and_return(true)
-        deploy.write(deploy.read.sub("# MAIL_FROM: hello@app.yourdomain.com", "MAIL_FROM: old@acme.example"))
+      def with_postmark_deployed(&)
+        with_flow_dir do |flow_dir|
+          allow(flow_dir.credentials).to receive(:login?).and_return(true)
+          deploy(flow_dir).write("env:\n  clear:\n    SMTP_ADDRESS: smtp.postmarkapp.com\n    SMTP_PORT: 587\n    MAIL_FROM: old@acme.example\n")
+          yield flow_dir
+        end
       end
 
       it "warns that the sender's domain must be verified at the new provider" do
-        flow("2", "us-east-1", "user", "pass", "").run
+        with_postmark_deployed do |flow_dir|
+          flow(flow_dir, "2", "us-east-1", "user", "pass", "").run
 
-        expect(output.string).to include("old@acme.example", "verified at the new provider")
+          expect(flow_dir.output.string).to include("old@acme.example", "verified at the new provider")
+        end
       end
 
       it "warns about a sender from mailer.from too" do
-        deploy.write(deploy.read.sub("MAIL_FROM: old@acme.example", "# MAIL_FROM: x"))
-        allow(credentials).to receive(:mailer_from).and_return("cred@acme.example")
-        flow("2", "us-east-1", "user", "pass", "").run
+        with_postmark_deployed do |flow_dir|
+          deploy(flow_dir).write(deploy(flow_dir).read.sub("MAIL_FROM: old@acme.example", "# MAIL_FROM: x"))
+          allow(flow_dir.credentials).to receive(:mailer_from).and_return("cred@acme.example")
 
-        expect(output.string).to include("cred@acme.example", "verified at the new provider")
+          flow(flow_dir, "2", "us-east-1", "user", "pass", "").run
+
+          expect(flow_dir.output.string).to include("cred@acme.example", "verified at the new provider")
+        end
       end
 
       it "warns about staging when staging has its own credentials" do
-        root.join("config/credentials/staging.yml.enc").write("x")
-        flow("2", "us-east-1", "user", "pass", "").run
+        with_postmark_deployed do |flow_dir|
+          flow_dir.root.join("config/credentials/staging.yml.enc").write("x")
 
-        expect(output.string).to include("staging", "old login")
+          flow(flow_dir, "2", "us-east-1", "user", "pass", "").run
+
+          expect(flow_dir.output.string).to include("staging", "old login")
+        end
       end
 
       it "doesn't warn about staging for deploy.staging.yml alone" do
-        root.join("config/deploy.staging.yml").write("x: 1\n")
+        with_postmark_deployed do |flow_dir|
+          flow_dir.root.join("config/deploy.staging.yml").write("x: 1\n")
 
-        expect(flow("2", "us-east-1", "user", "pass", "").run).to eq(0)
-        expect(output.string).not_to include("old login")
+          expect(flow(flow_dir, "2", "us-east-1", "user", "pass", "").run).to eq(0)
+          expect(flow_dir.output.string).not_to include("old login")
+        end
       end
     end
 
     it "shows the current address and sender on a re-run, and never the login" do
-      allow(credentials).to receive(:login?).and_return(true)
-      flow("1", "y", "SENTINEL-LOGIN", "").run
+      with_flow_dir do |flow_dir|
+        allow(flow_dir.credentials).to receive(:login?).and_return(true)
 
-      expect(output.string).to include("smtp.postmarkapp.com")
-      expect(output.string).not_to include("SENTINEL-LOGIN")
+        flow(flow_dir, "1", "y", "SENTINEL-LOGIN", "").run
+
+        expect(flow_dir.output.string).to include("smtp.postmarkapp.com")
+        expect(flow_dir.output.string).not_to include("SENTINEL-LOGIN")
+      end
     end
 
     it "closes with what changed, the status and no login" do
-      flow("1", "SENTINEL-LOGIN", "hi@acme.example").run
+      with_flow_dir do |flow_dir|
+        flow(flow_dir, "1", "SENTINEL-LOGIN", "hi@acme.example").run
 
-      expect(output.string).to include("Postmark: smtp.postmarkapp.com, sending as hi@acme.example", "git add config/deploy.yml\n")
-      expect(output.string).not_to include("SENTINEL-LOGIN")
+        expect(flow_dir.output.string).to include("Postmark: smtp.postmarkapp.com, sending as hi@acme.example", "git add config/deploy.yml\n")
+        expect(flow_dir.output.string).not_to include("SENTINEL-LOGIN")
+      end
     end
 
     it "uses the app's name and preset from .fork.yml" do
-      root.join(".fork.yml").write("name: my_app\npreset: shared\n")
-      root.join("config/credentials/production.yml.enc").write("x")
-      root.join("config/credentials/production.key").write("x")
-      flow("1", "tok", "").run
+      with_flow_dir do |flow_dir|
+        flow_dir.root.join(".fork.yml").write("name: my_app\npreset: shared\n")
+        write_credentials_files(flow_dir)
 
-      expect(output.string).to include('labelled "my_app"', "TENANCY_OWNER_EMAIL")
+        flow(flow_dir, "1", "tok", "").run
+
+        expect(flow_dir.output.string).to include('labelled "my_app"', "TENANCY_OWNER_EMAIL")
+      end
     end
 
     it "skips the key backup once the credentials file is committed" do
-      allow(credentials).to receive(:login?).and_return(true)
+      with_flow_dir do |flow_dir|
+        allow(flow_dir.credentials).to receive(:login?).and_return(true)
 
-      expect(flow("1", "", "").run).to eq(0)
-      expect(output.string).not_to include("password manager")
+        expect(flow(flow_dir, "1", "", "").run).to eq(0)
+        expect(flow_dir.output.string).not_to include("password manager")
+      end
     end
 
     context "with a credentials file that was never committed" do
-      before do
-        root.join("config/credentials/production.yml.enc").write("x")
-        root.join("config/credentials/production.key").write("x")
-        root.join(".gitignore").write("config/credentials/*.key\n")
-        end
-
       it "still asks for the key backup, because an interrupted first run left the file" do
-        flow("1", "tok", "").run
+        with_flow_dir do |flow_dir|
+          write_credentials_files(flow_dir)
+          flow_dir.root.join(".gitignore").write("config/credentials/*.key\n")
 
-        expect(output.string).to include("password manager", "git add config/credentials/production.yml.enc")
+          flow(flow_dir, "1", "tok", "").run
+
+          expect(flow_dir.output.string).to include("password manager", "git add config/credentials/production.yml.enc")
+        end
       end
     end
 
     it "doesn't claim nothing was written when stopped during the write" do
-      allow(credentials).to receive(:write_login).and_raise(Interrupt)
+      with_flow_dir do |flow_dir|
+        allow(flow_dir.credentials).to receive(:write_login).and_raise(Interrupt)
 
-      expect(flow("1", "tok", "").run).to eq(1)
-      expect(output.string).not_to include("Nothing was written")
-      expect(output.string).to include("Run bin/mail-setup again")
+        expect(flow(flow_dir, "1", "tok", "").run).to eq(1)
+        expect(flow_dir.output.string).not_to include("Nothing was written")
+        expect(flow_dir.output.string).to include("Run bin/mail-setup again")
+      end
     end
 
     it "does say nothing was written when stopped while asking" do
-      expect(flow("1").run).to eq(1)
-      expect(output.string).to include("Nothing was written")
+      with_flow_dir do |flow_dir|
+        expect(flow(flow_dir, "1").run).to eq(1)
+        expect(flow_dir.output.string).to include("Nothing was written")
+      end
     end
 
     describe "the last line" do
-      let(:enc) { root.join("config/credentials/production.yml.enc") }
-      let(:key) { root.join("config/credentials/production.key") }
+      def enc(flow_dir) = flow_dir.root.join("config/credentials/production.yml.enc")
+      def key(flow_dir) = flow_dir.root.join("config/credentials/production.key")
 
-      def last_lines(count) = output.string.lines.last(count).map(&:chomp)
+      def last_lines(flow_dir, count) = flow_dir.output.string.lines.last(count).map(&:chomp)
 
-      def rails_writes(*files, saved: true)
-        allow(credentials).to receive(:write_login) do
+      def rails_writes(flow_dir, *files, saved: true)
+        allow(flow_dir.credentials).to receive(:write_login) do
           files.each { |file| file.write("written") }
           saved
         end
       end
 
       it "names each file a first run wrote, marking the new ones" do
-        rails_writes(enc, key)
+        with_flow_dir do |flow_dir|
+          rails_writes(flow_dir, enc(flow_dir), key(flow_dir))
 
-        expect(flow("1", "tok", "hi@acme.example").run).to eq(0)
-        expect(last_lines(1)).to eq([ "Wrote config/credentials/production.yml.enc (new), config/credentials/production.key (new), config/deploy.yml." ])
+          expect(flow(flow_dir, "1", "tok", "hi@acme.example").run).to eq(0)
+          expect(last_lines(flow_dir, 1)).to eq([ "Wrote config/credentials/production.yml.enc (new), config/credentials/production.key (new), config/deploy.yml." ])
+        end
       end
 
       it "says deploy.yml already has the answers, then what was written" do
-        rails_writes(enc, key)
+        with_flow_dir do |flow_dir|
+          rails_writes(flow_dir, enc(flow_dir), key(flow_dir))
 
-        expect(flow("1", "tok", "").run).to eq(0)
-        expect(last_lines(2)).to eq([
-          "config/deploy.yml already has these values, so it wasn't changed.",
-          "Wrote config/credentials/production.yml.enc (new), config/credentials/production.key (new)."
-        ])
+          expect(flow(flow_dir, "1", "tok", "").run).to eq(0)
+          expect(last_lines(flow_dir, 2)).to eq([
+            "config/deploy.yml already has these values, so it wasn't changed.",
+            "Wrote config/credentials/production.yml.enc (new), config/credentials/production.key (new)."
+          ])
+        end
       end
 
       it "marks a rewritten file without (new)" do
-        enc.write("before")
-        key.write("key")
-        git("add", ".")
-        git("-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-qm", "creds")
-        rails_writes(enc)
+        with_flow_dir do |flow_dir|
+          enc(flow_dir).write("before")
+          key(flow_dir).write("key")
+          git(flow_dir.root, "add", ".")
+          git(flow_dir.root, "-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-qm", "creds")
+          rails_writes(flow_dir, enc(flow_dir))
 
-        expect(flow("1", "tok", "").run).to eq(0)
-        expect(last_lines(1)).to eq([ "Wrote config/credentials/production.yml.enc." ])
+          expect(flow(flow_dir, "1", "tok", "").run).to eq(0)
+          expect(last_lines(flow_dir, 1)).to eq([ "Wrote config/credentials/production.yml.enc." ])
+        end
       end
 
       it "says why a save failed, and names the key it left behind" do
-        rails_writes(key, saved: false)
-        allow(credentials).to receive(:failure).and_return("bin/rails credentials:edit exited with status 1.")
+        with_flow_dir do |flow_dir|
+          rails_writes(flow_dir, key(flow_dir), saved: false)
+          allow(flow_dir.credentials).to receive(:failure).and_return("bin/rails credentials:edit exited with status 1.")
 
-        expect(flow("1", "tok", "").run).to eq(1)
-        expect(output.string).to include("wasn't touched. bin/rails credentials:edit exited with status 1. Run bin/rails")
-        expect(last_lines(1)).to eq([ "Wrote config/credentials/production.key (new)." ])
+          expect(flow(flow_dir, "1", "tok", "").run).to eq(1)
+          expect(flow_dir.output.string).to include("wasn't touched. bin/rails credentials:edit exited with status 1. Run bin/rails")
+          expect(last_lines(flow_dir, 1)).to eq([ "Wrote config/credentials/production.key (new)." ])
+        end
       end
 
       it "ends on Nothing was written when a failed save left no file behind" do
-        rails_writes(saved: false)
+        with_flow_dir do |flow_dir|
+          rails_writes(flow_dir, saved: false)
 
-        expect(flow("1", "tok", "").run).to eq(1)
-        expect(last_lines(1)).to eq([ "Nothing was written." ])
+          expect(flow(flow_dir, "1", "tok", "").run).to eq(1)
+          expect(last_lines(flow_dir, 1)).to eq([ "Nothing was written." ])
+        end
       end
 
       it "ends on Nothing was written, once, when stopped before asking" do
-        allow($stdin).to receive(:tty?).and_return(false)
-
-        expect(flow.run).to eq(1)
-        expect(last_lines(1)).to eq([ "Nothing was written." ])
-        expect(output.string.scan("Nothing was written").size).to eq(1)
+        with_flow_dir do |flow_dir|
+          expect(flow(flow_dir, tty: false).run).to eq(1)
+          expect(last_lines(flow_dir, 1)).to eq([ "Nothing was written." ])
+          expect(flow_dir.output.string.scan("Nothing was written").size).to eq(1)
+        end
       end
 
       it "ends on Nothing was written, once, when stopped while asking" do
-        expect(flow("1").run).to eq(1)
-        expect(last_lines(1)).to eq([ "Nothing was written." ])
-        expect(output.string.scan("Nothing was written").size).to eq(1)
+        with_flow_dir do |flow_dir|
+          expect(flow(flow_dir, "1").run).to eq(1)
+          expect(last_lines(flow_dir, 1)).to eq([ "Nothing was written." ])
+          expect(flow_dir.output.string.scan("Nothing was written").size).to eq(1)
+        end
       end
     end
 
     it "prints a fixed sentence for an unexpected error, without its message" do
-      allow(credentials).to receive(:write_login).and_raise(StandardError, "FAKE-LOGIN in a message")
+      with_flow_dir do |flow_dir|
+        allow(flow_dir.credentials).to receive(:write_login).and_raise(StandardError, "FAKE-LOGIN in a message")
 
-      expect(flow("1", "tok", "").run).to eq(1)
-      expect(output.string).not_to include("FAKE-LOGIN")
-      expect(output.string).to include("stopped")
+        expect(flow(flow_dir, "1", "tok", "").run).to eq(1)
+        expect(flow_dir.output.string).not_to include("FAKE-LOGIN")
+        expect(flow_dir.output.string).to include("stopped")
+      end
     end
   end
 
   describe MailSetup::ClosingMessage do
-    let(:defaults) do
+    def defaults
       {
         provider: "Postmark", address: "smtp.postmarkapp.com", port: "587", sender: "hello@example.org",
         changed_files: %w[config/credentials/production.yml.enc config/deploy.yml .gitignore], first_run: true,

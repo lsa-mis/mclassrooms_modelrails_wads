@@ -7,12 +7,9 @@ require "rails_helper"
 # Task 5's widened guards drop the normal stale cases earlier, this race is
 # the only path that reaches the rescue, so it must be proven with a stub.
 RSpec.describe "Workspace admission (not_admittable rescue)", type: :request do
-  before do
+  it "redirects to root_path with the generic invalid_or_revoked flash, never disclosing lifecycle state" do
     permit_open_join_links
     allow_any_instance_of(Workspace).to receive(:admit).and_raise(Workspace::NotAdmittableError)
-  end
-
-  it "redirects to root_path with the generic invalid_or_revoked flash, never disclosing lifecycle state" do
     workspace = create(:workspace, :open_link)
     owner = create(:user)
     newcomer = create(:user)
@@ -34,8 +31,6 @@ end
 # setup from spec/requests/workspaces/joins_spec.rb and the invitation setup
 # from spec/requests/invitation_accepts_spec.rb.
 RSpec.describe "Admission into non-active workspaces", type: :request do
-  before { permit_open_join_links }
-
   def non_active_workspace(lifecycle_action)
     workspace = create(:workspace, :open_link)
     owner = create(:user)
@@ -49,10 +44,12 @@ RSpec.describe "Admission into non-active workspaces", type: :request do
 
     context "workspace is #{lifecycle_name}" do
       it "rejects an open-join-link GET with the generic invalid-or-revoked message, no disclosure" do
+        permit_open_join_links
         workspace, owner = non_active_workspace(lifecycle_action)
         newcomer = create(:user)
         link = create(:workspace_join_link, workspace: workspace, created_by: owner)
         sign_in(newcomer)
+
         get workspace_join_path(workspace, token: link.plaintext_token)
 
         expect(response).to redirect_to(root_path)
@@ -61,6 +58,7 @@ RSpec.describe "Admission into non-active workspaces", type: :request do
       end
 
       it "rejects an open-join-link POST — no membership created" do
+        permit_open_join_links
         workspace, owner = non_active_workspace(lifecycle_action)
         newcomer = create(:user)
         link = create(:workspace_join_link, workspace: workspace, created_by: owner)
@@ -76,6 +74,7 @@ RSpec.describe "Admission into non-active workspaces", type: :request do
       end
 
       it "rejects a pending workspace invitation acceptance — no membership created" do
+        permit_open_join_links
         workspace, = non_active_workspace(lifecycle_action)
         invitee = create(:user)
         invitation = create(:invitation, invitable: workspace, email: invitee.email_address)

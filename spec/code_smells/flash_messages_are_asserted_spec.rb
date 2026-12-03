@@ -88,17 +88,15 @@ RSpec.describe "Flash messages are asserted, not just redirects" do
     text.present? && text.length > 8 && specs.include?(text)
   end
 
-  let(:values) { locale_values }
-
   # Skips this file, whose comments name keys as examples.
-  let(:specs) do
+  def all_spec_text
     Dir.glob(Rails.root.join("spec/**/*_spec.rb"))
       .reject { |f| f == __FILE__ }
       .map { |f| File.read(f) }.join("\n")
   end
 
   # Held in a variable, so no key can be read from the line; a new one fails below until someone checks its spec by hand.
-  let(:variable_flashes) do
+  def variable_flashes
     {
       "app/controllers/settings/avatars_controller.rb" => [ "message", "result.error_message" ],
       "app/controllers/settings/connected_account_verifications_controller.rb" =>
@@ -112,7 +110,7 @@ RSpec.describe "Flash messages are asserted, not just redirects" do
   end
 
   # Lines that name a flash without setting one.
-  let(:not_flash_setters) { [ 'toast_stream("notice", message)', 'toast_stream("alert", message)' ] }
+  def not_flash_setters = [ 'toast_stream("notice", message)', 'toast_stream("alert", message)' ]
 
   it "reads a flash from every controller line that names one" do
     unread = controller_sources.flat_map do |path, source|
@@ -146,11 +144,16 @@ RSpec.describe "Flash messages are asserted, not just redirects" do
     RUBY
     keys = flashes_in(planted, "app/controllers/planted_controller.rb").flat_map { |flash| flash[:keys] }
 
+    values = locale_values
+    specs = all_spec_text
+
     expect(keys).to eq(%w[planted.create.planted_lazy planted.absolute planted.suffix])
     expect(keys.reject { |key| asserted?(key, values, specs) }).to eq(keys)
   end
 
   it "asserts every flash a controller sets" do
+    values = locale_values
+    specs = all_spec_text
     unasserted = controller_flashes.flat_map { |flash| flash[:keys] }.uniq.reject { |key| asserted?(key, values, specs) }
 
     expect(unasserted).to be_empty,

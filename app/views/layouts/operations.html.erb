@@ -20,7 +20,11 @@
         [ t("operations.nav.users"), operations_users_path ],
         [ t("operations.nav.activity"), operations_activity_logs_path ],
         [ t("operations.nav.operators"), operations_operatorships_path ]
-      ] + operations_fork_nav_items
+      ]
+      if Rails.configuration.x.signup.access_requests
+        nav_items << [ t("operations.nav.access_requests"), operations_access_requests_path ]
+      end
+      nav_items += operations_fork_nav_items
     %>
     <%# The bordered row is a plain <div>, not the <nav>: the where-you-are strip
         is its own landmark and a landmark nested inside the navigation would be

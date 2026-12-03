@@ -1,11 +1,10 @@
 require "rails_helper"
 
 RSpec.describe "Form draft round trip", type: :system do
-  let(:user) { create(:user) }
-
-  before { sign_in_via_form(user) }
-
   it "saves an encrypted draft, offers recovery, and restores every archetype" do
+    user = create(:user)
+    sign_in_via_form(user)
+
     visit "/draft_harness"
 
     fill_in "Title", with: "Drafted title"
@@ -52,6 +51,8 @@ RSpec.describe "Form draft round trip", type: :system do
   end
 
   it "flushes immediately on navigation (no 300ms data-loss window)" do
+    sign_in_via_form(create(:user))
+
     visit "/draft_harness"
     fill_in "Title", with: "Typed then navigated"
     # Defeat the debounce (#481): without this, any fill_in->visit gap over
@@ -75,6 +76,8 @@ RSpec.describe "Form draft round trip", type: :system do
   end
 
   it "announces honestly when hidden-backed content cannot be restored" do
+    sign_in_via_form(create(:user))
+
     # A bare hidden input cannot be written back, so the restore says so. Not Lexxy,
     # which recovers (lexxy_recovery_spec.rb).
     visit "/draft_harness"
@@ -98,6 +101,8 @@ RSpec.describe "Form draft round trip", type: :system do
   end
 
   it "dispatches input/change on recovered fields (sibling resync contract)" do
+    sign_in_via_form(create(:user))
+
     visit "/draft_harness"
     fill_in "Title", with: "Events"
     wait_for_draft("harness-main")
@@ -112,6 +117,9 @@ RSpec.describe "Form draft round trip", type: :system do
   end
 
   it "discards on request and announces it" do
+    user = create(:user)
+    sign_in_via_form(user)
+
     visit "/draft_harness"
     fill_in "Title", with: "Discard me"
     wait_for_draft("harness-main")
@@ -126,6 +134,8 @@ RSpec.describe "Form draft round trip", type: :system do
 
   # Axe teardown audits the FINAL DOM (CI-only AAA): end revealed.
   it "shows the revealed notice accessibly" do
+    sign_in_via_form(create(:user))
+
     visit "/draft_harness"
     fill_in "Title", with: "Axe state"
     wait_for_draft("harness-main")
@@ -146,6 +156,9 @@ RSpec.describe "Form draft round trip", type: :system do
   # the <form> element itself — that was form_for's job, and form_with never
   # inherited it).
   it "recovers an invitation draft on the real adoption form" do
+    user = create(:user)
+    sign_in_via_form(user)
+
     workspace = user.personal_workspace
     visit new_workspace_invitation_path(workspace)
     fill_in I18n.t("workspaces.invitations.new.emails_label"), with: "a@example.com, b@example.com"

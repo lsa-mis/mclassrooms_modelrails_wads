@@ -1,26 +1,29 @@
 require "rails_helper"
 
 RSpec.describe "Notification preferences", type: :system do
-  let(:password) { "SecureP@ssw0rd123!" }
-  let(:user) { create(:user, password: password) }
-
-  before do
+  def sign_in_with_preferences
+    user = create(:user, password: "SecureP@ssw0rd123!")
     sign_in_via_form(user)
     user.preferences!.update!(timezone: "America/New_York") # one row, never a racing second (#884)
     # Sign-in dispatches a SignInFromNewDeviceNotifier; clearing keeps the
     # bell-tooltip DND test deterministic about the unread count.
     user.notifications.destroy_all
+    user
   end
 
   describe "page render (four-card layout)" do
-    before { visit edit_settings_notification_preferences_path }
-
     it "renders the page heading" do
-      expect(page).to have_css("h1", text: I18n.t("settings.pages.notifications.h1"))
+      sign_in_with_preferences
+      visit edit_settings_notification_preferences_path
+
+      expect(page).to have_selector(:element, "h1", text: I18n.t("settings.pages.notifications.h1"))
     end
 
     it "renders Card 1: Notification Types with 5 rows + security 'Always on' badge" do
-      expect(page).to have_css("h2", text: I18n.t("notifications.preferences.notification_types.heading"))
+      sign_in_with_preferences
+      visit edit_settings_notification_preferences_path
+
+      expect(page).to have_selector(:element, "h2", text: I18n.t("notifications.preferences.notification_types.heading"))
       # 5 type toggles (security disabled-but-rendered + 4 user-toggleable).
       checkboxes = all('input[type="checkbox"][name^="notification_preferences[notification_types]"]', visible: :all)
       expect(checkboxes.size).to eq(5)
@@ -33,7 +36,10 @@ RSpec.describe "Notification preferences", type: :system do
     end
 
     it "renders Card 2: Delivery Method with in_app + email rows + frequency select" do
-      expect(page).to have_css("h2", text: I18n.t("notifications.preferences.delivery_methods.heading"))
+      sign_in_with_preferences
+      visit edit_settings_notification_preferences_path
+
+      expect(page).to have_selector(:element, "h2", text: I18n.t("notifications.preferences.delivery_methods.heading"))
       expect(page).to have_css(
         'input[type="checkbox"][name="notification_preferences[delivery_methods][in_app][enabled]"]',
         visible: :all
@@ -60,7 +66,10 @@ RSpec.describe "Notification preferences", type: :system do
     end
 
     it "renders Card 3: Quiet Hours with toggle + start/end time inputs + day picker + reassurance text" do
-      expect(page).to have_css("h2", text: I18n.t("notifications.preferences.quiet_hours.heading"))
+      sign_in_with_preferences
+      visit edit_settings_notification_preferences_path
+
+      expect(page).to have_selector(:element, "h2", text: I18n.t("notifications.preferences.quiet_hours.heading"))
       expect(page).to have_css(
         'input[type="checkbox"][name="notification_preferences[quiet_hours][enabled]"]',
         visible: :all
@@ -98,7 +107,10 @@ RSpec.describe "Notification preferences", type: :system do
     end
 
     it "renders Card 4: Advanced with the retention dropdown" do
-      expect(page).to have_css("h2", text: I18n.t("notifications.preferences.advanced.heading"))
+      sign_in_with_preferences
+      visit edit_settings_notification_preferences_path
+
+      expect(page).to have_selector(:element, "h2", text: I18n.t("notifications.preferences.advanced.heading"))
       expect(page).to have_css(
         'select[name="notification_preferences[retention_days]"]',
         visible: :all
@@ -108,12 +120,13 @@ RSpec.describe "Notification preferences", type: :system do
 
   describe "auto-save flow" do
     it "flips quiet_hours.enabled when the toggle is clicked and persists" do
+      user = sign_in_with_preferences
       visit edit_settings_notification_preferences_path
 
       expect(user.preferences.notification_preferences.dig("quiet_hours", "enabled")).to eq(false)
 
-      quiet_hours_input = find("input[name='notification_preferences[quiet_hours][enabled]']", visible: :all)
-      find("label[for='#{quiet_hours_input[:id]}']", match: :first, visible: :all).click
+      quiet_hours_input = find(:field, name: "notification_preferences[quiet_hours][enabled]", visible: :all)
+      find(:label, for: quiet_hours_input[:id], match: :first, visible: :all).click
 
       # The PATCH response announces the save into the page-level live region
       # (update.turbo_stream.erb). Waiting on that synchronizes with the round
@@ -130,6 +143,7 @@ RSpec.describe "Notification preferences", type: :system do
     # without this the wiring could be dropped and only the warning tests —
     # which are pure client-side — would still pass.
     it "persists a day chip when it is clicked" do
+      user = sign_in_with_preferences
       user.preferences!.update!(
         notification_preferences: user.preferences.notification_preferences.merge(
           "quiet_hours" => { "enabled" => true, "active_days" => %w[monday] }
@@ -141,7 +155,7 @@ RSpec.describe "Notification preferences", type: :system do
         'input[type="checkbox"][name="notification_preferences[quiet_hours][active_days][]"][value="tuesday"]',
         visible: :all
       )
-      find("label[for='#{tuesday[:id]}']").click
+      find(:label, for: tuesday[:id]).click
 
       expect(page).to have_css("#notifications-live",
         text: I18n.t("notifications.preferences.update.saved_announcement"), visible: :all)
@@ -158,10 +172,11 @@ RSpec.describe "Notification preferences", type: :system do
     # pill appeared frozen even though the data was saved correctly. We
     # measure the knob's bounding-rect to be CSS-implementation-agnostic.
     it "moves the pill's knob horizontally when the toggle is clicked" do
+      sign_in_with_preferences
       visit edit_settings_notification_preferences_path
 
-      toggle_id = find("input[name='notification_preferences[quiet_hours][enabled]']", visible: :all)[:id]
-      toggle_label = find("label[for='#{toggle_id}']", match: :first, visible: :all)
+      toggle_id = find(:field, name: "notification_preferences[quiet_hours][enabled]", visible: :all)[:id]
+      toggle_label = find(:label, for: toggle_id, match: :first, visible: :all)
 
       knob_left_js = <<~JS
         document.getElementById('#{toggle_id}')
@@ -201,6 +216,7 @@ RSpec.describe "Notification preferences", type: :system do
     # timezone surface (no `open` attribute, new value in summary) and
     # updates the page-level aria-live region.
     it "closes the drawer + updates the visible timezone summary on save" do
+      user = sign_in_with_preferences
       user.preferences.update!(timezone: "America/Chicago")
       visit edit_settings_notification_preferences_path
 
@@ -230,7 +246,7 @@ RSpec.describe "Notification preferences", type: :system do
     # the QH toggle enabled BUT no day chips checked, the runtime is
     # silently off — the toggle is misleading. A warning surfaces the
     # contradiction so the user can either re-check a day or disable QH.
-    def set_quiet_hours(enabled:, active_days:)
+    def set_quiet_hours(user, enabled:, active_days:)
       user.preferences!.update!(
         notification_preferences: user.preferences.notification_preferences.merge(
           "quiet_hours" => { "enabled" => enabled, "active_days" => active_days }
@@ -239,7 +255,8 @@ RSpec.describe "Notification preferences", type: :system do
     end
 
     it "shows the warning when quiet hours are enabled with zero active days" do
-      set_quiet_hours(enabled: true, active_days: [])
+      user = sign_in_with_preferences
+      set_quiet_hours(user, enabled: true, active_days: [])
       visit edit_settings_notification_preferences_path
 
       expect(page).to have_text(I18n.t("notifications.preferences.quiet_hours.empty_days_warning"))
@@ -250,7 +267,8 @@ RSpec.describe "Notification preferences", type: :system do
     # "never rendered" or "page broken" — it passed with the controller
     # deleted and with the <p> deleted. Same idiom as footer_cookies_spec.
     it "hides the warning when quiet hours are enabled with at least one active day" do
-      set_quiet_hours(enabled: true, active_days: %w[monday wednesday friday])
+      user = sign_in_with_preferences
+      set_quiet_hours(user, enabled: true, active_days: %w[monday wednesday friday])
       visit edit_settings_notification_preferences_path
 
       expect(page).to have_css("#quiet-hours-empty-days-warning", visible: :hidden)
@@ -258,7 +276,8 @@ RSpec.describe "Notification preferences", type: :system do
     end
 
     it "hides the warning when quiet hours are disabled regardless of days" do
-      set_quiet_hours(enabled: false, active_days: [])
+      user = sign_in_with_preferences
+      set_quiet_hours(user, enabled: false, active_days: [])
       visit edit_settings_notification_preferences_path
 
       expect(page).to have_css("#quiet-hours-empty-days-warning", visible: :hidden)
@@ -266,7 +285,8 @@ RSpec.describe "Notification preferences", type: :system do
     end
 
     it "live: clicking the last checked day to uncheck it reveals the warning without reload" do
-      set_quiet_hours(enabled: true, active_days: %w[monday])
+      user = sign_in_with_preferences
+      set_quiet_hours(user, enabled: true, active_days: %w[monday])
       visit edit_settings_notification_preferences_path
 
       expect(page).not_to have_text(I18n.t("notifications.preferences.quiet_hours.empty_days_warning"))
@@ -279,7 +299,7 @@ RSpec.describe "Notification preferences", type: :system do
         'input[type="checkbox"][name="notification_preferences[quiet_hours][active_days][]"][value="monday"]',
         visible: :all
       )
-      find("label[for='#{monday[:id]}']").click
+      find(:label, for: monday[:id]).click
 
       expect(page).to have_text(I18n.t("notifications.preferences.quiet_hours.empty_days_warning"))
     end
@@ -292,6 +312,7 @@ RSpec.describe "Notification preferences", type: :system do
     # with no idea why it's locked. aria-describedby points at the help
     # span so it's announced together with the control.
     it "the disabled+always-on security toggle has aria-describedby linking to its help text" do
+      sign_in_with_preferences
       visit edit_settings_notification_preferences_path
 
       security_checkbox = find(
@@ -309,6 +330,7 @@ RSpec.describe "Notification preferences", type: :system do
     # no signal the warning is tied to *this* group — fix via the group's
     # aria-describedby pointing at the warning's id.
     it "the Quiet Hours day-chip group references the empty-days warning via aria-describedby" do
+      user = sign_in_with_preferences
       user.preferences!.update!(
         notification_preferences: user.preferences.notification_preferences.merge(
           "quiet_hours" => { "enabled" => true, "active_days" => [] }
@@ -335,6 +357,8 @@ RSpec.describe "Notification preferences", type: :system do
     # into existence and SRs may not fire. The warning must instead live inside
     # a STABLE wrapper that stays in the tree even while the warning is hidden.
     it "announces the empty-days warning via a stable live region, not by toggling the live region itself" do
+      user = sign_in_with_preferences
+
       # Quiet hours disabled = warning hidden = the common case. The live
       # region must still be present and unhidden so a later reveal announces.
       user.preferences!.update!(
@@ -370,6 +394,7 @@ RSpec.describe "Notification preferences", type: :system do
     end
 
     it "saves once, with the final value, after a quick run of changes" do
+      user = sign_in_with_preferences
       visit edit_settings_notification_preferences_path
       options = NotificationPreferences::ALLOWED_RETENTION_DAYS
       labels = options.map { |days| I18n.t("notifications.preferences.advanced.retention_options.#{days}") }

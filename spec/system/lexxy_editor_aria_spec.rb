@@ -5,13 +5,12 @@ require "rails_helper"
 # #754 sets the body's aria contract on the <lexxy-editor> host; screen readers
 # read the contenteditable inside it. Lexxy 1.0 rewrote that forwarding (#1278).
 RSpec.describe "Lexxy editor aria contract", type: :system do
-  let(:user) { create(:user) }
-  let(:workspace) { user.workspaces.sole }
-  let(:project) { create(:project, workspace: workspace, created_by: user) }
-
-  before { sign_in_via_form(user) }
-
   it "carries a server-side body error onto the editable textbox" do
+    user = create(:user)
+    workspace = user.workspaces.sole
+    project = create(:project, workspace: workspace, created_by: user)
+    sign_in_via_form(user)
+
     allow(Document).to receive(:create!) do
       doc = Document.new
       doc.errors.add(:body, "is too plain")

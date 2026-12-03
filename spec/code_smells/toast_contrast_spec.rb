@@ -7,8 +7,13 @@ require "rails_helper"
 RSpec.describe "Code smell: toast icons clear the non-text contrast floor" do
   include ContrastMath
 
-  let(:signals)  { File.read(Rails.root.join("app/assets/tailwind/tokens/_signals.css")) }
-  let(:semantic) { File.read(Rails.root.join("app/assets/tailwind/tokens/_semantic.css")) }
+  def signals
+    File.read(Rails.root.join("app/assets/tailwind/tokens/_signals.css"))
+  end
+
+  def semantic
+    File.read(Rails.root.join("app/assets/tailwind/tokens/_semantic.css"))
+  end
 
   def page_rgb(theme)
     theme == :light ? oklch_to_rgb(98.4, 0.003, 247.858) : oklch_to_rgb(20.8, 0.042, 265.755)

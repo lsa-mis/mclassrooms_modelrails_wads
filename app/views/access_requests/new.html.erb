@@ -1,0 +1,20 @@
+<% content_for(:title) { title_with_error_count(t("access_requests.new.title"), @access_request_form) } %>
+<div class="max-w-md mx-auto px-4 py-16">
+  <h1 class="text-3xl font-bold text-text-heading"><%= t("access_requests.new.title") %></h1>
+  <p class="mt-3 text-text-muted"><%= t("access_requests.new.description") %></p>
+
+  <%= form_with model: @access_request_form, url: access_request_path, scope: "", class: "mt-8 space-y-6" do |form| %>
+    <%= form.email_field :email_address,
+          label: t("sessions.new.email_label"),
+          required: true,
+          autofocus: true,
+          autocomplete: "email" %>
+
+    <%= form.text_area :note,
+          label: t("access_requests.new.note_label"),
+          maxlength: AccessRequestForm::NOTE_MAX_LENGTH,
+          rows: 3 %>
+
+    <%= form.submit t("access_requests.new.submit"), class: "btn-primary w-full" %>
+  <% end %>
+</div>

@@ -59,6 +59,12 @@
                 class: "inline-flex items-center min-h-input px-2 text-sm text-text-muted
                         hover:text-interactive-hover
                         focus-ring rounded" %>
+          <% if Rails.configuration.x.code_of_conduct.required %>
+            <%= link_to t("code_of_conducts.show.title"), main_app.code_of_conduct_path,
+                  class: "inline-flex items-center min-h-input px-2 text-sm text-text-muted
+                          hover:text-interactive-hover
+                          focus-ring rounded" %>
+          <% end %>
           <button type="button"
                   data-action="click->footer#reopenCookies"
                   aria-label="<%= t("footer.cookie_settings") %>"

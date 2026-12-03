@@ -1,8 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "Content Security Policy" do
-  let(:policy) { Rails.application.config.content_security_policy }
-  let(:form_action) { policy.directives["form-action"] || [] }
+  def directive(name) = Rails.application.config.content_security_policy.directives[name] || []
 
   # DOUBLE-ENTRY cross-check (#312): form_action is DERIVED from the provider
   # registry (config/initializers/0_oauth_provider_registry.rb), so the wiring
@@ -17,6 +16,8 @@ RSpec.describe "Content Security Policy" do
   }.freeze
 
   it "allows form-action to every configured OAuth provider host" do
+    form_action = directive("form-action")
+
     OauthHelper::PROVIDER_CONFIG.each_key do |provider|
       expected_host = expected_oauth_hosts_by_provider.fetch(provider) do
         raise <<~MSG.strip
@@ -36,6 +37,8 @@ RSpec.describe "Content Security Policy" do
   it "derives form-action from the registry — exactly :self plus every registered host, nothing hand-added" do
     registry_hosts = Rails.application.config.x.oauth_providers.values.map { |p| p.fetch(:form_action_host) }
 
+    form_action = directive("form-action")
+
     expect(form_action).to match_array([ "'self'", *registry_hosts ]),
       "form_action must be exactly 'self' + the registry's form_action_hosts. " \
       "A host present here but not in the registry was hand-added to the " \
@@ -44,7 +47,7 @@ RSpec.describe "Content Security Policy" do
   end
 
   it "always includes :self in form-action" do
-    expect(form_action).to include(:self).or include("'self'")
+    expect(directive("form-action")).to include(:self).or include("'self'")
   end
 
   describe "report-only mode" do
@@ -62,30 +65,25 @@ RSpec.describe "Content Security Policy" do
   end
 
   describe "nonce generator" do
-    let(:nonce_generator) { Rails.application.config.content_security_policy_nonce_generator }
+    def request_with_session_id(id)
+      session_class = ActionDispatch::Request.new({}).session.class
+      instance_double(ActionDispatch::Request, session: instance_double(session_class, id: id))
+    end
 
-    # The bug this guards against: on a visitor's FIRST request there is no
-    # session yet, so a generator that reads request.session.id directly
-    # returns "" — Rails then emits `script-src ... 'nonce-'`, an invalid CSP
-    # source the browser ignores, blocking every inline script (the importmap
-    # bootstrap + `import "application"`). Stimulus never boots for first-time
-    # visitors. A unit test on the generator is still the most direct guard
-    # (a request spec would only catch it now that CSP is actually enforced
-    # in test — see "report-only mode" above; belt and suspenders).
-    let(:session_class) { ActionDispatch::Request.new({}).session.class }
-
+    # A first visit has no session id; a blank nonce makes an invalid CSP source,
+    # so the browser blocks every inline script and Stimulus never boots.
     it "never returns a blank nonce, even when the session has no id yet" do
-      request_without_session = instance_double(ActionDispatch::Request, session: instance_double(session_class, id: nil))
+      request_without_session = request_with_session_id(nil)
 
-      nonce = nonce_generator.call(request_without_session)
+      nonce = Rails.application.config.content_security_policy_nonce_generator.call(request_without_session)
 
       expect(nonce).to be_present
     end
 
     it "returns the session id (stable per session) when a session exists" do
-      request_with_session = instance_double(ActionDispatch::Request, session: instance_double(session_class, id: "abc123"))
+      request_with_session = request_with_session_id("abc123")
 
-      nonce = nonce_generator.call(request_with_session)
+      nonce = Rails.application.config.content_security_policy_nonce_generator.call(request_with_session)
 
       expect(nonce).to eq("abc123")
     end
@@ -98,8 +96,10 @@ RSpec.describe "Content Security Policy" do
   # production posture: a CDN script pin can't silently reopen the door.
   describe "script-src (SEC-6)" do
     it "contains no remote host outside development" do
-      script_src = policy.directives["script-src"] || []
+      script_src = directive("script-src")
+
       remote = script_src.grep(%r{\Ahttps?://})
+
       expect(remote).to be_empty,
         "script-src must stay 'self' outside development; found: #{remote.inspect}. " \
         "Vendor the package (see config/importmap.rb's cropperjs comment) instead of allowlisting a CDN."

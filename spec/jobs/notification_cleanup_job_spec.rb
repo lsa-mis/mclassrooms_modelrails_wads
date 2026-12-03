@@ -5,18 +5,13 @@ require "rails_helper"
 RSpec.describe NotificationCleanupJob, type: :job do
   include ActiveSupport::Testing::TimeHelpers
 
-  let(:user) { create(:user) }
-  let(:other_user) { create(:user) }
-
   before do
     Noticed::Notification.delete_all
     Noticed::Event.delete_all
-    user.create_preferences!
   end
 
-  # Build a notifier event + user-recipient notification with a specific
-  # read_at timestamp by traveling to the past.
-  def deliver_workspace_invitation_at(time, recipient: user)
+  # `recipient` is built by the caller, outside the warp.
+  def deliver_workspace_invitation_at(time, recipient:)
     travel_to(time) do
       invitation = create(:invitation, invitable: create(:workspace),
                           email: recipient.email_address, invited_by: create(:user))
@@ -25,16 +20,24 @@ RSpec.describe NotificationCleanupJob, type: :job do
     recipient.notifications.last
   end
 
+  def deliver_read_invitation(age, recipient:)
+    deliver_workspace_invitation_at(age.ago, recipient: recipient).tap do |notification|
+      notification.update!(read_at: age.ago)
+    end
+  end
+
+  def user_retaining(days)
+    create(:user).tap do |user|
+      user.create_preferences!
+      prefs = user.preferences.notification_preferences
+      user.preferences.update!(notification_preferences: prefs.merge("retention_days" => days))
+    end
+  end
+
   describe "#perform" do
     context "user with retention_days = 90" do
-      before do
-        prefs = user.preferences.notification_preferences
-        user.preferences.update!(notification_preferences: prefs.merge("retention_days" => 90))
-      end
-
       it "deletes read notifications older than the (days + 2) grace period" do
-        old = deliver_workspace_invitation_at(100.days.ago)
-        old.update!(read_at: 100.days.ago)
+        old = deliver_read_invitation(100.days, recipient: user_retaining(90))
 
         expect {
           described_class.perform_now
@@ -42,8 +45,7 @@ RSpec.describe NotificationCleanupJob, type: :job do
       end
 
       it "keeps read notifications inside the 2-day grace window (91 days old)" do
-        in_grace = deliver_workspace_invitation_at(91.days.ago)
-        in_grace.update!(read_at: 91.days.ago)
+        in_grace = deliver_read_invitation(91.days, recipient: user_retaining(90))
 
         described_class.perform_now
 
@@ -51,8 +53,7 @@ RSpec.describe NotificationCleanupJob, type: :job do
       end
 
       it "keeps read notifications under the retention threshold (60 days old)" do
-        recent = deliver_workspace_invitation_at(60.days.ago)
-        recent.update!(read_at: 60.days.ago)
+        recent = deliver_read_invitation(60.days, recipient: user_retaining(90))
 
         described_class.perform_now
 
@@ -60,8 +61,7 @@ RSpec.describe NotificationCleanupJob, type: :job do
       end
 
       it "never deletes unread notifications regardless of age" do
-        ancient_unread = deliver_workspace_invitation_at(2.years.ago)
-        # read_at intentionally left nil
+        ancient_unread = deliver_workspace_invitation_at(2.years.ago, recipient: user_retaining(90))
 
         described_class.perform_now
 
@@ -72,10 +72,8 @@ RSpec.describe NotificationCleanupJob, type: :job do
     context "user without preferences row" do
       it "sweeps at the default retention, matching what the index hint tells them" do
         unconfigured = create(:user)
-        old = deliver_workspace_invitation_at(100.days.ago, recipient: unconfigured)
-        old.update!(read_at: 100.days.ago)
-        recent = deliver_workspace_invitation_at(50.days.ago, recipient: unconfigured)
-        recent.update!(read_at: 50.days.ago)
+        old = deliver_read_invitation(100.days, recipient: unconfigured)
+        recent = deliver_read_invitation(50.days, recipient: unconfigured)
 
         described_class.perform_now
 
@@ -86,14 +84,11 @@ RSpec.describe NotificationCleanupJob, type: :job do
 
     context "scoping per-user" do
       it "doesn't delete other users' notifications even when their retention says delete" do
-        prefs = user.preferences.notification_preferences
-        user.preferences.update!(notification_preferences: prefs.merge("retention_days" => 30))
-        other_user.create_preferences!  # default 90-day retention
-
-        old_for_user = deliver_workspace_invitation_at(40.days.ago)
-        old_for_user.update!(read_at: 40.days.ago)
-        recent_for_other = deliver_workspace_invitation_at(40.days.ago, recipient: other_user)
-        recent_for_other.update!(read_at: 40.days.ago)
+        short_retention = user_retaining(30)
+        default_retention = create(:user)
+        default_retention.create_preferences!  # default 90-day retention
+        old_for_user = deliver_read_invitation(40.days, recipient: short_retention)
+        recent_for_other = deliver_read_invitation(40.days, recipient: default_retention)
 
         described_class.perform_now
 
@@ -103,9 +98,8 @@ RSpec.describe NotificationCleanupJob, type: :job do
     end
 
     context "fault isolation" do
-      # A malformed row: retention_days stored as a string. `"90" + 2` raises
-      # TypeError inside that user's body and nowhere else — a real data fault,
-      # no mocking, so the rescue is exercised for the reason it exists.
+      # A string retention_days raises TypeError in that user's body alone: a
+      # real data fault, so the rescue runs for the reason it exists.
       def corrupt_retention_for(someone)
         someone.create_preferences! unless someone.preferences
         prefs = someone.preferences.notification_preferences
@@ -113,36 +107,36 @@ RSpec.describe NotificationCleanupJob, type: :job do
       end
 
       it "reports one user's failure and still sweeps the next user" do
-        corrupt_retention_for(user)
-        other_user.create_preferences!
-        old_for_other = deliver_workspace_invitation_at(100.days.ago, recipient: other_user)
-        old_for_other.update!(read_at: 100.days.ago)
+        broken = create(:user)
+        corrupt_retention_for(broken)
+        healthy = create(:user)
+        healthy.create_preferences!
+        old_for_healthy = deliver_read_invitation(100.days, recipient: healthy)
+        allow(Rails.error).to receive(:report)
 
-        expect(Rails.error).to receive(:report).with(
+        described_class.perform_now
+
+        expect(Rails.error).to have_received(:report).with(
           instance_of(TypeError),
-          hash_including(handled: true, context: hash_including(user_id: user.id))
-        )
-
-        expect { described_class.perform_now }.not_to raise_error
-        expect(Noticed::Notification.where(id: old_for_other.id)).not_to exist
+          hash_including(handled: true, context: hash_including(user_id: broken.id))
+        ).once
+        expect(Noticed::Notification.where(id: old_for_healthy.id)).not_to exist
       end
 
       # A partial failure raises nothing, so the job must log it (#944).
       it "says how much of the sweep succeeded when only some users failed" do
-        corrupt_retention_for(user)
-        corrupt_retention_for(other_user)
-        third = create(:user)
-        third.create_preferences!
+        2.times { corrupt_retention_for(create(:user)) }
+        create(:user).create_preferences!
         allow(Rails.error).to receive(:report)
+        allow(Rails.logger).to receive(:warn)
 
-        expect(Rails.logger).to receive(:warn).with(/swept 1 of 3 users \(2 failed; last: TypeError\)/)
+        described_class.perform_now
 
-        expect { described_class.perform_now }.not_to raise_error
+        expect(Rails.logger).to have_received(:warn).with(/swept 1 of 3 users \(2 failed; last: TypeError\)/).once
       end
 
       it "re-raises when every attempted user failed, so the queue records a failure" do
-        corrupt_retention_for(user)
-        corrupt_retention_for(other_user)
+        2.times { corrupt_retention_for(create(:user)) }
         allow(Rails.error).to receive(:report)
 
         expect { described_class.perform_now }.to raise_error(TypeError)
@@ -151,12 +145,12 @@ RSpec.describe NotificationCleanupJob, type: :job do
 
     context "user whose stored retention is an explicit null (a pre-migration Never choice)" do
       it "sweeps at the Never cap, not never" do
+        user = create(:user)
+        user.create_preferences!
         prefs = user.preferences.notification_preferences
         user.preferences.update_column(:notification_preferences, prefs.merge("retention_days" => nil))
-        ancient = deliver_workspace_invitation_at(400.days.ago)
-        ancient.update!(read_at: 400.days.ago)
-        within_cap = deliver_workspace_invitation_at(200.days.ago)
-        within_cap.update!(read_at: 200.days.ago)
+        ancient = deliver_read_invitation(400.days, recipient: user)
+        within_cap = deliver_read_invitation(200.days, recipient: user)
 
         described_class.perform_now
 
@@ -166,15 +160,8 @@ RSpec.describe NotificationCleanupJob, type: :job do
     end
 
     describe "preferences loading" do
-      # `preferences_for` reads `user.preferences`, so without a preload the
-      # sweep issues one user_preferences SELECT per user. Compared at two
-      # population sizes rather than against a fixed budget: a "<= 2" ceiling
-      # hard-codes the find_each batch size and would still pass at
-      # batch_size: 1, and a total query count moves for reasons that have
-      # nothing to do with this relation. Preloaded, the cost is one query per
-      # find_each batch — one batch at either size, since both are far under
-      # the default 1000 — so growing the population by 10x must not move the
-      # count at all.
+      # Two population sizes, not a fixed budget: both fit one find_each batch,
+      # so a preloaded sweep costs the same at either (#1048).
       def user_preferences_queries_after_adding(users)
         create_list(:user, users).each(&:create_preferences!)
         count_queries_touching("user_preferences") { described_class.perform_now }
@@ -197,9 +184,7 @@ RSpec.describe NotificationCleanupJob, type: :job do
 
   # Childless-only, never age-based: deleting an event cascades to its rows (#811).
   describe "orphan event pruning" do
-    let(:recipient) { create(:user) }
-
-    def event_with_notification(read_at: nil, created_at: Time.current)
+    def event_with_notification(recipient, read_at: nil, created_at: Time.current)
       event = Noticed::Event.create!(type: "PasswordChangedNotifier", params: {},
                                      record: recipient, created_at: created_at)
       Noticed::Notification.create!(
@@ -210,7 +195,7 @@ RSpec.describe NotificationCleanupJob, type: :job do
     end
 
     it "keeps an event that still has a notification, however old" do
-      event = event_with_notification(created_at: 5.years.ago)
+      event = event_with_notification(create(:user), created_at: 5.years.ago)
 
       described_class.perform_now
 
@@ -219,8 +204,9 @@ RSpec.describe NotificationCleanupJob, type: :job do
     end
 
     it "prunes an event whose last notification this run deleted" do
+      recipient = create(:user)
       recipient.create_preferences!(timezone: "UTC")
-      event = event_with_notification(read_at: 1.year.ago, created_at: 1.year.ago)
+      event = event_with_notification(recipient, read_at: 1.year.ago, created_at: 1.year.ago)
 
       described_class.perform_now
 
@@ -231,7 +217,7 @@ RSpec.describe NotificationCleanupJob, type: :job do
 
     it "prunes a childless event that is one second old" do
       event = Noticed::Event.create!(type: "PasswordChangedNotifier", params: {},
-                                     record: recipient, created_at: 1.second.ago)
+                                     record: create(:user), created_at: 1.second.ago)
 
       described_class.perform_now
 

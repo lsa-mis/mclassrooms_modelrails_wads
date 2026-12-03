@@ -15,10 +15,10 @@ require "rails_helper"
 # workspace missing from a capped list is unselectable with no signal. Every
 # example here that caps something also asserts the page SAYS it capped.
 RSpec.describe "Operations activity ledger workspace picker", type: :request do
-  # Fixed, because the operator's own "<first name>'s Workspace" is searchable too (a random Ralph matched "alph").
-  let(:operator) { create(:user, first_name: "Operator").tap { |u| Operatorship.grant!(user: u) } }
-
-  before { sign_in(operator) }
+  # The operator's own personal workspace name is searchable, so a random first name could match a query.
+  def sign_in_fixed_name_operator
+    sign_in_new_operator(first_name: "Operator")
+  end
 
   # Two is enough to be "over the limit" once the limit is 1 — the boundary is
   # what matters, not the magnitude.
@@ -30,6 +30,7 @@ RSpec.describe "Operations activity ledger workspace picker", type: :request do
   # --- the small path: unchanged ------------------------------------------
 
   it "renders every workspace as an option while the instance is small" do
+    sign_in_fixed_name_operator
     create(:workspace, name: "Alpha")
     create(:workspace, name: "Beta")
     small_instance
@@ -43,6 +44,7 @@ RSpec.describe "Operations activity ledger workspace picker", type: :request do
   # --- the large path: no option list at all -------------------------------
 
   it "stops rendering the option list once the instance is over the limit" do
+    sign_in_fixed_name_operator
     create(:workspace, name: "Alpha")
     create(:workspace, name: "Beta")
     create(:workspace, name: "Gamma")
@@ -57,17 +59,19 @@ RSpec.describe "Operations activity ledger workspace picker", type: :request do
   end
 
   it "offers a search control instead" do
+    sign_in_fixed_name_operator
     create_list(:workspace, 2)
     large_instance
 
     get operations_activity_logs_path
 
-    expect(picker(response.body)).to have_css("input[name=workspace_q]", visible: :all)
+    expect(picker(response.body)).to have_field("workspace_q", visible: :all)
   end
 
   # --- searching -----------------------------------------------------------
 
   it "applies the filter when a search names exactly one workspace" do
+    sign_in_fixed_name_operator
     alpha = create(:workspace, name: "Alpha")
     create(:workspace, name: "Beta")
     create(:project, workspace: alpha).update!(name: "Alpha plan")
@@ -80,17 +84,20 @@ RSpec.describe "Operations activity ledger workspace picker", type: :request do
   end
 
   it "offers the choices instead of guessing when a search names several" do
+    sign_in_fixed_name_operator
     create(:workspace, name: "Acme North")
     create(:workspace, name: "Acme South")
     large_instance
 
     get operations_activity_logs_path(workspace_q: "acme")
+
     candidates = picker(response.body).all("[data-role=workspace-candidate]", visible: :all)
 
     expect(candidates.map(&:text)).to contain_exactly("Acme North", "Acme South")
   end
 
   it "says so when a search names nothing, rather than looking like an empty filter" do
+    sign_in_fixed_name_operator
     create(:workspace, name: "Alpha")
     large_instance
 
@@ -104,6 +111,7 @@ RSpec.describe "Operations activity ledger workspace picker", type: :request do
   # A capped candidate list is honest about being capped — the alternative is a
   # user hunting for a workspace the page decided not to mention.
   it "caps the candidate list and says that it did" do
+    sign_in_fixed_name_operator
     create_list(:workspace, 3) { |w, i| w.update!(name: "Acme #{i}") }
     large_instance
     stub_const("Operations::ActivityLogsController::WORKSPACE_CANDIDATE_LIMIT", 2)
@@ -119,6 +127,7 @@ RSpec.describe "Operations activity ledger workspace picker", type: :request do
   # --- the shareable URL keeps working -------------------------------------
 
   it "still filters by slug on the large path, so existing links keep working" do
+    sign_in_fixed_name_operator
     alpha = create(:workspace, name: "Alpha")
     beta = create(:workspace, name: "Beta")
     create(:project, workspace: alpha).update!(name: "Alpha plan")
@@ -132,6 +141,7 @@ RSpec.describe "Operations activity ledger workspace picker", type: :request do
   end
 
   it "names the applied workspace on the large path, where no option list can show it" do
+    sign_in_fixed_name_operator
     alpha = create(:workspace, name: "Alpha")
     create_list(:workspace, 2)
     large_instance
@@ -142,6 +152,7 @@ RSpec.describe "Operations activity ledger workspace picker", type: :request do
   end
 
   it "keeps the instance-level choice reachable on both paths" do
+    sign_in_fixed_name_operator
     create_list(:workspace, 2)
     Operatorship.grant!(user: create(:user, first_name: "Gale", last_name: "Grantee"))
     large_instance
@@ -157,10 +168,12 @@ RSpec.describe "Operations activity ledger workspace picker", type: :request do
   # A fork that grows past the limit gets the search shape without its author
   # doing anything, because no author is watching for the day it happens.
   it "never renders more workspace options than the limit, whatever the instance size" do
+    sign_in_fixed_name_operator
     create_list(:workspace, 5)
     stub_const("Operations::ActivityLogsController::WORKSPACE_PICKER_LIMIT", 3)
 
     get operations_activity_logs_path
+
     options = picker(response.body).all("[role=option]", visible: :all)
 
     expect(Workspace.kept.count).to be > Operations::ActivityLogsController::WORKSPACE_PICKER_LIMIT

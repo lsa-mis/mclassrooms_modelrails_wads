@@ -9,7 +9,7 @@ RSpec.describe "Command palette fuzzy ranking", type: :system do
   # The palette is a modal dialog: the input does not exist until the trigger opens it.
   def open_palette
     visit "/rails/view_components/ui/command_component/fuzzy_ranking"
-    find("button", text: "⌘K").click
+    find(:button, "⌘K").click
     expect(page).to have_css("[data-command-target=input]")
   end
 
@@ -29,9 +29,9 @@ RSpec.describe "Command palette fuzzy ranking", type: :system do
     field.send_keys(*Array.new(field.value.length) { :backspace })
   end
 
-  before { open_palette }
-
   it "matches a subsequence that is not a substring" do
+    open_palette
+
     search("nd")
 
     expect(visible_items).to eq([ "New document" ])
@@ -43,18 +43,24 @@ RSpec.describe "Command palette fuzzy ranking", type: :system do
   end
 
   it "ranks the better match first" do
+    open_palette
+
     search("gp")
 
     expect(visible_items.first).to eq("Group Policy")
   end
 
   it "finds an item by a keyword it does not display" do
+    open_palette
+
     search("configuration")
 
     expect(visible_items).to eq([ "Settings" ])
   end
 
   it "hides items that do not match at all" do
+    open_palette
+
     search("zzzz")
 
     expect(visible_items).to be_empty
@@ -62,6 +68,8 @@ RSpec.describe "Command palette fuzzy ranking", type: :system do
   end
 
   it "restores the authored order when the query is cleared" do
+    open_palette
+
     search("gp")
     clear_search
 

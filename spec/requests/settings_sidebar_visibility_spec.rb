@@ -17,14 +17,13 @@ require "rails_helper"
 RSpec.describe "Settings sidebar visibility (workspace context)", type: :request do
   include_context "settings sidebar items"
 
-  let(:workspace) { create(:workspace, name: "Acme Corp") }
-
   def org_sidebar
     Capybara.string(response.body)
             .find("nav[aria-label='#{I18n.t("settings.sidebar.strip_heading.workspace")}']")
   end
 
   def sign_in_and_load(*traits)
+    workspace = create(:workspace, name: "Acme Corp")
     user = create(:user)
     create(:membership, *traits, user: user, workspace: workspace)
     sign_in(user)
@@ -32,9 +31,9 @@ RSpec.describe "Settings sidebar visibility (workspace context)", type: :request
   end
 
   context "as an Owner" do
-    before { sign_in_and_load(:owner) }
-
     it "shows all three org items" do
+      sign_in_and_load(:owner)
+
       expect(org_sidebar).to have_link(item("profile"))
       expect(org_sidebar).to have_link(item("members"))
       expect(org_sidebar).to have_link(item("limits_and_plan"))
@@ -45,9 +44,9 @@ RSpec.describe "Settings sidebar visibility (workspace context)", type: :request
   # Workspaces::SettingsPolicy (manage_settings), not the default WorkspacePolicy
   # (manage_workspace) — so an Admin, who lacks manage_workspace, still sees them.
   context "as an Admin (manage_settings without manage_workspace)" do
-    before { sign_in_and_load(:admin) }
-
     it "shows all three org items" do
+      sign_in_and_load(:admin)
+
       expect(org_sidebar).to have_link(item("profile"))
       expect(org_sidebar).to have_link(item("members"))
       expect(org_sidebar).to have_link(item("limits_and_plan"))
@@ -55,13 +54,15 @@ RSpec.describe "Settings sidebar visibility (workspace context)", type: :request
   end
 
   context "as a Member (no manage_settings)" do
-    before { sign_in_and_load }
-
     it "shows the items gated only on membership" do
+      sign_in_and_load
+
       expect(org_sidebar).to have_link(item("members"))
     end
 
     it "hides the manage_settings-gated items" do
+      sign_in_and_load
+
       expect(org_sidebar).to have_no_link(item("profile"))
       expect(org_sidebar).to have_no_link(item("limits_and_plan"))
     end

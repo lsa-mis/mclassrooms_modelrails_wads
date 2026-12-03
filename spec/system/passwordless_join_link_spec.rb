@@ -15,10 +15,9 @@ RSpec.describe "Passwordless join-link signup", type: :system do
   end
 
   # default_self_join_role looks up the global "member" role.
-  before { Role.find_or_create_by!(slug: "member", workspace_id: nil) { |r| r.name = "Member" } }
-
-  let(:join_workspace) { create(:workspace, join_policy: :open_link) }
-  let(:join_link) { create(:workspace_join_link, workspace: join_workspace) }
+  def ensure_global_member_role
+    Role.find_or_create_by!(slug: "member", workspace_id: nil) { |r| r.name = "Member" }
+  end
 
   # Shared helper: visit the join confirmation page and POST the join form so that
   # session[:pending_join_token] is set on the server-side session (cookie store).
@@ -26,7 +25,7 @@ RSpec.describe "Passwordless join-link signup", type: :system do
   # for a native browser form POST ensures the browser follows the 302 redirect
   # and stores the session cookie for all subsequent requests in this Playwright
   # session — the same pattern used by invite_only_signup_spec.
-  def confirm_join_link
+  def confirm_join_link(join_workspace, join_link)
     visit workspace_join_path(join_workspace, token: join_link.plaintext_token)
 
     # Native form POST via execute_script bypasses Turbo's fetch-based submission.
@@ -59,8 +58,12 @@ RSpec.describe "Passwordless join-link signup", type: :system do
 
   describe "happy path: brand-new user lands on open join link then signs up via magic link" do
     it "admits the user as a member of the workspace" do
+      ensure_global_member_role
+      join_workspace = create(:workspace, join_policy: :open_link)
+      join_link = create(:workspace_join_link, workspace: join_workspace)
+
       # 1. Visit the join confirmation page and confirm — stashes token in session.
-      confirm_join_link
+      confirm_join_link(join_workspace, join_link)
 
       # 2. Navigate to the sign-in / session entry to request a magic link.
       #    session[:pending_join_token] persists across this navigation.
@@ -79,8 +82,12 @@ RSpec.describe "Passwordless join-link signup", type: :system do
 
   describe "stale/closed-link no-op: link is revoked before signup completes" do
     it "signs the user up successfully but does NOT grant workspace membership" do
+      ensure_global_member_role
+      join_workspace = create(:workspace, join_policy: :open_link)
+      join_link = create(:workspace_join_link, workspace: join_workspace)
+
       # 1. Confirm the join link — stashes token.
-      confirm_join_link
+      confirm_join_link(join_workspace, join_link)
 
       # 2. Revoke the link BEFORE the user finishes signup.
       join_link.update!(revoked_at: Time.current)
@@ -103,8 +110,12 @@ RSpec.describe "Passwordless join-link signup", type: :system do
 
   describe "stale/closed-link no-op: workspace join policy reverted before signup completes" do
     it "signs the user up successfully but does NOT grant workspace membership" do
+      ensure_global_member_role
+      join_workspace = create(:workspace, join_policy: :open_link)
+      join_link = create(:workspace_join_link, workspace: join_workspace)
+
       # 1. Confirm the join link — stashes token.
-      confirm_join_link
+      confirm_join_link(join_workspace, join_link)
 
       # 2. Revert workspace to invite-only BEFORE signup finishes (open_join? → false).
       join_workspace.update_column(:join_policy, :invite_only)

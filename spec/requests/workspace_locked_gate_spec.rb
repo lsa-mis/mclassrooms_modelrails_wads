@@ -11,14 +11,18 @@ RSpec.describe "Locked workspace gate", type: :request do
 
   it "redirects workspace pages to the index with the locked notice" do
     workspace = locked_workspace_of_signed_in_owner
+
     get workspace_path(workspace)
+
     expect(response).to redirect_to(workspaces_path)
     expect(flash[:alert]).to eq(I18n.t("workspaces.locked_notice"))
   end
 
   it "gates nested workspace-scoped controllers too" do
     workspace = locked_workspace_of_signed_in_owner
+
     get workspace_projects_path(workspace)
+
     expect(response).to redirect_to(workspaces_path)
   end
 
@@ -27,20 +31,26 @@ RSpec.describe "Locked workspace gate", type: :request do
   # because this before_action fires first; this example is what proves that.
   it "gates POST create on a locked workspace (the model raise stays HTTP-unreachable)" do
     workspace = locked_workspace_of_signed_in_owner
+
     post workspace_projects_path(workspace), params: { project: { name: "Atlas" } }
+
     expect(response).to redirect_to(workspaces_path)
     expect(flash[:alert]).to eq(I18n.t("workspaces.locked_notice"))
   end
 
   it "renders the index fine with a locked workspace present (nil-gate regression)" do
     locked_workspace_of_signed_in_owner
+
     get workspaces_path
+
     expect(response).to have_http_status(:ok)
   end
 
   it "blocks archiving (gate runs before the action)" do
     workspace = locked_workspace_of_signed_in_owner
+
     post workspace_archival_path(workspace)
+
     expect(response).to redirect_to(workspaces_path)
     expect(workspace.reload).not_to be_archived
   end
@@ -48,8 +58,6 @@ RSpec.describe "Locked workspace gate", type: :request do
   # JoinsController skips WorkspaceScoped, so the lock is enforced separately;
   # outsiders get invalid_or_revoked, not locked_notice (privacy decision).
   describe "join links on a locked workspace" do
-    before { permit_open_join_links }
-
     def locked_join_link
       locked_workspace = create(:workspace, :open_link, name: "Locked Co")
       owner = create(:user)
@@ -59,21 +67,27 @@ RSpec.describe "Locked workspace gate", type: :request do
     end
 
     it "redirects the GET join page with the invalid_or_revoked flash (no locked disclosure)" do
+      permit_open_join_links
       link = locked_join_link
       locked_workspace = link.workspace
       sign_in(create(:user))
+
       get workspace_join_path(locked_workspace, token: link.plaintext_token)
+
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(I18n.t("workspaces.joins.invalid_or_revoked"))
     end
 
     it "does not admit a new member on POST, and redirects with the invalid_or_revoked flash" do
+      permit_open_join_links
       link = locked_join_link
       locked_workspace = link.workspace
       sign_in(create(:user))
+
       expect {
         post workspace_join_path(locked_workspace, token: link.plaintext_token)
       }.not_to change(locked_workspace.memberships, :count)
+
       expect(response).to redirect_to(root_path)
       expect(flash[:alert]).to eq(I18n.t("workspaces.joins.invalid_or_revoked"))
     end

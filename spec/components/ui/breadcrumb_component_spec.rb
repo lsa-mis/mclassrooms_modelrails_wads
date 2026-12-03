@@ -6,7 +6,7 @@ require "rails_helper"
 # are omitted for EVERYONE — visual and AT alike — so the trail never claims a depth the
 # reader cannot reach.
 RSpec.describe UI::BreadcrumbComponent, type: :component do
-  let(:trail) do
+  def trail
     [
       { label: "Home", href: "/" },
       { label: "Projects", href: "/projects" },
@@ -66,6 +66,6 @@ RSpec.describe UI::BreadcrumbComponent, type: :component do
     ]))
 
     expect(page).to have_css("span.text-text-muted", text: "Restricted")
-    expect(page).to have_no_css("a", text: "Restricted")
+    expect(page).to have_no_link("Restricted")
   end
 end

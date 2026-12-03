@@ -1,10 +1,10 @@
 require "rails_helper"
 
 RSpec.describe "Invitation decline and block", type: :system do
-  let(:inviter) { create(:user) }
-  let(:invitation) { create(:invitation, invited_by: inviter) }
-
   it "points at the email link instead of offering a bearer block (#951)" do
+    inviter = create(:user)
+    invitation = create(:invitation, invited_by: inviter)
+
     visit decline_invitation_path(token: invitation.token)
 
     # The non-client half of the copy branch T28 pins; without it, swapping the
@@ -26,6 +26,8 @@ RSpec.describe "Invitation decline and block", type: :system do
   # assertion INSIDE the block covers the 320px state; the teardown audit then
   # covers the same page at the restored desktop width.
   it "reflows at 320px with no horizontal scroll (T21c)" do
+    invitation = create(:invitation, invited_by: create(:user))
+
     with_viewport(320, 800) do
       visit decline_invitation_path(token: invitation.token)
       expect(page.evaluate_script(
@@ -54,6 +56,7 @@ RSpec.describe "Invitation decline and block", type: :system do
   end
 
   it "offers no block hint on a magic-link invitation (anchored absence)" do
+    inviter = create(:user)
     bearer = create(:invitation, :magic_link, invited_by: inviter)
     visit decline_invitation_path(token: bearer.token)
     expect(page).to have_button(I18n.t("invitation_declines.show.confirm")) # positive anchor
@@ -61,13 +64,16 @@ RSpec.describe "Invitation decline and block", type: :system do
   end
 
   it "blocks from the signed link in the invitation email, keyboard only, and states the outcome" do
+    inviter = create(:user)
+    invitation = create(:invitation, invited_by: inviter)
+
     InvitationMailer.with(invitation: invitation).invite.deliver_now
     text = ActionMailer::Base.deliveries.last.text_part.body.decoded
     url = text[%r{https?://\S+/invitation_block\?token=\S+}]
     expect(url).to be_present
 
     visit URI.parse(url).request_uri
-    expect(page).to have_css("h1", text: I18n.t("invitation_blocks.show.title", inviter: inviter.email_address))
+    expect(page).to have_selector(:element, "h1", text: I18n.t("invitation_blocks.show.title", inviter: inviter.email_address))
     expect(axe_violations_in_both_themes).to be_empty
 
     button_text = I18n.t("invitation_blocks.show.button", inviter: inviter.email_address)
@@ -78,13 +84,14 @@ RSpec.describe "Invitation decline and block", type: :system do
     expect(reached).to be(true), "Tab never reached the block button"
     cdp_press("Enter")
 
-    expect(page).to have_css("h1", text: I18n.t("invitation_blocks.create.blocked_title", inviter: inviter.email_address))
+    expect(page).to have_selector(:element, "h1", text: I18n.t("invitation_blocks.create.blocked_title", inviter: inviter.email_address))
     expect(invitation.reload).to be_declined
     expect(InvitationBlock.exists?(inviter_id: inviter.id, email: invitation.email)).to be(true)
     expect(axe_violations_in_both_themes).to be_empty
   end
 
   it "renders the client branch — project and inviter, no workspace mislabel (T28)" do
+    inviter = create(:user)
     project = create(:project, clientside_enabled: true, name: "Website Relaunch")
     client_invitation = create(:invitation, :client, invitable: project,
                                invited_by: inviter, email: "dana@bigco.com")

@@ -56,7 +56,7 @@ RSpec.describe "Deleting a project resource", type: :system do
 
       visit workspace_project_resource_path(project.workspace, project, resource)
 
-      expect(page).to have_css("h1", text: "Kickoff notes")
+      expect(page).to have_selector(:element, "h1", text: "Kickoff notes")
       expect(page).to have_no_button(I18n.t("workspaces.projects.resources.show.delete"))
     end
   end
@@ -70,7 +70,7 @@ RSpec.describe "Deleting a project resource", type: :system do
 
       visit workspace_project_resource_path(project.workspace, project, resource)
 
-      expect(page).to have_css("h1", text: "Kickoff notes")
+      expect(page).to have_selector(:element, "h1", text: "Kickoff notes")
       expect(page).to have_button(I18n.t("workspaces.projects.resources.show.delete"))
       expect(page).to have_no_link(I18n.t("workspaces.projects.resources.show.edit"))
     end

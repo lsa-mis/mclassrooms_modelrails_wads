@@ -1,10 +1,10 @@
 ---
-title: Accounts and Identity
-description: The three-tier identity and tenancy model — User, your workspace, and organization workspace — and the canonical vocabulary every fork inherits
-keywords: identity user workspace tenant membership role current-workspace personal organization account tiers switcher WORKSPACE_ON_SIGNUP
+title: Users and Workspaces
+description: The three levels everything belongs to — a person (User), their own workspace, and an organization's workspace — and the words every fork uses for them
+keywords: identity user workspace tenant membership role current-workspace personal organization account tiers switcher WORKSPACE_ON_SIGNUP access requests ACCESS_REQUESTS code of conduct CODE_OF_CONDUCT agree terms
 ---
 
-# Accounts and Identity
+# Users and Workspaces
 
 This page names the three-tier identity and account model **that already exists** in this template. Its correctness was built in; this document makes it visible to forks.
 
@@ -64,6 +64,80 @@ A password is optional (`has_secure_password validations: false`); the passwordl
 **Lockout** is `MAX_FAILED_ATTEMPTS` (5) failed logins, held for `LOCK_DURATION` (1 hour); `register_failed_login!`, `register_successful_login!` and the operator control `unlock!` are the only writers of the counter.
 
 **The Have I Been Pwned check runs before `save`**, outside the write transaction — see [Architecture § Concurrency](/docs/developer/architecture) for the timing and [Security § Password Security](/docs/developer/security) for its fail-open posture.
+
+## Access requests
+
+An invite-only instance can let strangers ask to be let in. Set
+`ACCESS_REQUESTS: "on"` under `env.clear` in `config/deploy.yml` and the home
+page and the check-your-email page link to a request form; an operator admits
+or declines each request at `/operations/access_requests`. A fork with its own
+home page shows the link when `access_requests_offered?` is true. It is off by
+default because the solo and single-tenant presets choose invite-only to keep
+strangers out, and a form anyone can reach changes that promise.
+
+- **Invite-only only.** The app refuses to boot with `ACCESS_REQUESTS=on` and
+  `SIGNUP_MODE=open`: open sign-up has no waitlist to join.
+- **Admitting is permission to sign up, nothing more.** The person registers
+  with the emailed sign-in link and gets the workspace the preset gives any new
+  user; an operator never places them in a workspace. If the 15-minute link
+  expires, signing in with the admitted address sends a new one.
+- **An optional note.** The form takes up to 500 characters on what the person
+  would use the app for; operators see it in the list.
+- **Admitting an address that already has an account** removes the request,
+  sends no email, and tells the operator.
+- **One answer for every address.** The form says the same thing whether the
+  address is new, already asked, declined, or already has an account, and it
+  sends no email, so it cannot be used to learn who has an account.
+- **Google and GitHub sign-up stays closed to admitted addresses.** An admitted
+  person registers with the magic link; the registration email says so.
+- **Operators get a daily digest.** One email with a count and a link, never an
+  address, only when something new arrived. `ACCESS_REQUEST_DIGEST_SCHEDULE`
+  sets the time (default `every day at 9am`).
+- **Requests are deleted 180 days after their decision** by a daily job; an
+  undecided request is deleted 180 days after it was made.
+
+## Code of conduct
+
+An app can ask everyone who signs in to agree to its code of conduct before
+they use it. Set `CODE_OF_CONDUCT: "on"` under `env.clear` in
+`config/deploy.yml`. It is off by default, and while it is off nobody is asked
+anything and `/code-of-conduct` returns 404.
+
+With it on, a signed-in person who hasn't agreed is sent to `/code-of-conduct`
+from every page, however they signed in. The page shows the words, the date
+they were last revised, an "I agree" button and "Sign out instead", without the
+app's navigation. Agreeing records the time on the person's account and takes
+them to their usual home.
+
+The words stay readable at the same address afterwards, and the page footer
+links to it. Visitors who aren't signed in can read it too, so
+someone can see what they would be agreeing to before they sign up.
+
+- **Make the words yours before you turn it on.** They live in
+  `config/locales/en/code_of_conduct.en.yml`. The default is short and general,
+  and it tells people to report to "the people who run" the app without saying
+  how to reach them: add that. The app's name and the word for a workspace are
+  filled in for you.
+- **Change `revised_on` when you change the words.** It is the date at the top
+  of the same file. Everyone who agreed before that date is asked again the
+  next time they open a page.
+- **A revision counts by the day.** Someone who agrees earlier on the day you
+  revise the words is not asked again. Deploy a revision before people start
+  their day, or date it for tomorrow.
+- **The app refuses to boot with the setting on and a `revised_on` that is
+  missing, blank or not a date.** The message names the key.
+- **Only four things stay reachable before someone agrees:** the page itself,
+  signing out, confirming an email address, and asking for a fresh confirmation
+  email. A form submission is redirected to the page without being acted on,
+  and a request that isn't for a page gets 403.
+- **It runs ahead of onboarding.** Under the `none` preset a new person agrees
+  first and then starts the [onboarding wizard](/docs/developer/onboarding).
+- **One timestamp, no history.** The app keeps `users.code_of_conduct_accepted_at`
+  and nothing else: no record of which wording someone agreed to, and no
+  operator page listing who has agreed.
+- **People who aren't signed in are never asked.** Public pages stay open to
+  visitors, and the code of conduct is one of them: a visitor sees the words
+  without the buttons.
 
 ## For forks
 

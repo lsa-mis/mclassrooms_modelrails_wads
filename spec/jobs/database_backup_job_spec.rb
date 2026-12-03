@@ -1,16 +1,19 @@
 require "rails_helper"
 
 RSpec.describe DatabaseBackupJob, type: :job do
-  let(:destination) { instance_double(DatabaseBackup::Folder, caveat: nil) }
-  let(:backup) { instance_double(DatabaseBackup, take!: "backups/production/key.tar.gz") }
+  def folder(caveat: nil)
+    instance_double(DatabaseBackup::Folder, caveat: caveat)
+  end
 
-  before do
+  def stub_backup_to(destination)
+    backup = instance_double(DatabaseBackup, take!: "backups/production/key.tar.gz")
+    allow(DatabaseBackup).to receive(:destination).and_return(destination)
     allow(DatabaseBackup).to receive(:new).with(destination: destination).and_return(backup)
-    allow(Rails.logger).to receive(:warn)
+    backup
   end
 
   it "takes a backup to the configured destination" do
-    allow(DatabaseBackup).to receive(:destination).and_return(destination)
+    backup = stub_backup_to(folder)
 
     described_class.perform_now
 
@@ -18,8 +21,8 @@ RSpec.describe DatabaseBackupJob, type: :job do
   end
 
   it "warns when the destination can't survive losing the server's disk" do
-    allow(DatabaseBackup).to receive(:destination).and_return(destination)
-    allow(destination).to receive(:caveat).and_return("same disk as the database")
+    stub_backup_to(folder(caveat: "same disk as the database"))
+    allow(Rails.logger).to receive(:warn)
 
     described_class.perform_now
 
@@ -28,6 +31,8 @@ RSpec.describe DatabaseBackupJob, type: :job do
 
   it "warns and takes nothing when backups are off" do
     allow(DatabaseBackup).to receive(:destination).and_return(nil)
+    allow(DatabaseBackup).to receive(:new)
+    allow(Rails.logger).to receive(:warn)
 
     described_class.perform_now
 

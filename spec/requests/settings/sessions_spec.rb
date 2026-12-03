@@ -1,38 +1,50 @@
 require "rails_helper"
 
 RSpec.describe "Settings::Sessions", type: :request do
-  let(:user) { create(:user, password: "SecureP@ssw0rd123!") }
+  def signed_in_user
+    create(:user, password: "SecureP@ssw0rd123!").tap { |user| sign_in(user) }
+  end
 
-  # The session backing the request's cookie is the one sign_in created — the
-  # only session that exists at that point. Capture it before tests add more.
-  before do
-    sign_in(user)
-    @current = user.sessions.sole
+  # The request's cookie belongs to the one session sign_in created; read it before an example adds more.
+  def current_session_of(user)
+    user.sessions.sole
   end
 
   describe "GET /settings/sessions" do
     it "lists the user's active sessions and marks the current device" do
+      signed_in_user
+
       get settings_sessions_path
+
       expect(response).to have_http_status(:ok)
       expect(response.body).to include(I18n.t("settings.sessions.index.current_device"))
     end
 
     it "excludes expired sessions" do
+      user = signed_in_user
       stale = user.sessions.create!(user_agent: "Old", ip_address: "10.0.0.9")
       stale.update_columns(last_active_at: (Session.idle_timeout + 1.day).ago)
+
       get settings_sessions_path
+
       expect(response.body).not_to include("10.0.0.9")
     end
 
     it "does not show another user's sessions" do
+      signed_in_user
       other = create(:user)
       other.sessions.create!(user_agent: "Intruder", ip_address: "10.9.9.9")
+
       get settings_sessions_path
+
       expect(response.body).not_to include("10.9.9.9")
     end
 
     it "renders inside the settings shell with the identity sidebar" do
+      signed_in_user
+
       get settings_sessions_path
+
       aside = Nokogiri::HTML(response.body).at_css(
         %(aside[aria-label="#{I18n.t("settings.sidebar.aria_label")}"])
       )
@@ -41,6 +53,8 @@ RSpec.describe "Settings::Sessions", type: :request do
     end
 
     it "renders the current-device pill through UI::Badge, preserving the aria-hidden/sr-only pairing" do
+      signed_in_user
+
       get settings_sessions_path
 
       html = Capybara.string(response.body)
@@ -55,6 +69,7 @@ RSpec.describe "Settings::Sessions", type: :request do
 
   describe "modal id uniqueness (#685)" do
     it "renders per-row confirm dialogs without duplicate element ids" do
+      user = signed_in_user
       3.times { |n| user.sessions.create!(user_agent: "Agent #{n}", ip_address: "10.0.0.#{n}") }
 
       get settings_sessions_path
@@ -68,8 +83,11 @@ RSpec.describe "Settings::Sessions", type: :request do
 
   describe "DELETE /settings/sessions/:id" do
     it "revokes a chosen other session" do
+      user = signed_in_user
       other = user.sessions.create!(user_agent: "Other", ip_address: "10.0.0.2")
+
       delete settings_session_path(other)
+
       expect(Session.exists?(other.id)).to be(false)
       expect(response).to redirect_to(settings_sessions_path)
       follow_redirect!
@@ -77,15 +95,22 @@ RSpec.describe "Settings::Sessions", type: :request do
     end
 
     it "cannot revoke another user's session" do
+      signed_in_user
       other_user = create(:user)
       victim = other_user.sessions.create!(user_agent: "Victim", ip_address: "10.0.0.3")
+
       delete settings_session_path(victim)
+
       expect(response).to have_http_status(:redirect)
       expect(Session.exists?(victim.id)).to be(true)
     end
 
     it "signs the user out when revoking the current session" do
-      delete settings_session_path(@current)
+      user = signed_in_user
+      current = current_session_of(user)
+
+      delete settings_session_path(current)
+
       expect(response).to redirect_to(new_session_path)
       follow_redirect!
       expect(flash[:notice]).to eq(I18n.t("settings.sessions.destroy.signed_out_current"))
@@ -94,11 +119,14 @@ RSpec.describe "Settings::Sessions", type: :request do
 
   describe "DELETE /settings/other_sessions" do
     it "revokes all sessions except the current one" do
+      user = signed_in_user
+      current = current_session_of(user)
       user.sessions.create!(user_agent: "A", ip_address: "10.0.0.4")
       user.sessions.create!(user_agent: "B", ip_address: "10.0.0.5")
 
       delete settings_other_sessions_path
-      expect(user.sessions.pluck(:id)).to eq([ @current.id ])
+
+      expect(user.sessions.pluck(:id)).to eq([ current.id ])
       expect(response).to redirect_to(settings_sessions_path)
       follow_redirect!
       expect(flash[:notice]).to eq(I18n.t("settings.other_sessions.destroy.signed_out", count: 2))
@@ -107,21 +135,22 @@ RSpec.describe "Settings::Sessions", type: :request do
 
   describe "credential change invalidates other sessions" do
     it "password update revokes other sessions but keeps the current one" do
+      user = signed_in_user
+      current = current_session_of(user)
       other = user.sessions.create!(user_agent: "Other", ip_address: "10.0.0.6")
 
       patch settings_password_path, params: { user: { password: "N3wP@ssw0rd!x", password_confirmation: "N3wP@ssw0rd!x" } }
 
       expect(Session.exists?(other.id)).to be(false)
-      expect(Session.exists?(@current.id)).to be(true)
+      expect(Session.exists?(current.id)).to be(true)
     end
   end
 
   describe "recent account activity card" do
-    # sign_in above goes through the real controller (`user` has a password),
-    # which itself writes a "user.signed_in_new_device" personal row (every
-    # request-spec sign-in looks like a new device with no prior cookie).
-    # Clear it so each example's fixtures are the only personal rows in play.
-    before { ActivityLog.delete_all }
+    # A password sign-in writes its own "user.signed_in_new_device" row; clear it so each example's rows are the only ones.
+    def signed_in_user_without_activity
+      signed_in_user.tap { ActivityLog.delete_all }
+    end
 
     def activity_items(body)
       Nokogiri::HTML(body).css("[data-testid='account-activity-item']")
@@ -136,6 +165,7 @@ RSpec.describe "Settings::Sessions", type: :request do
     end
 
     it "lists the user's personal rows newest first, capped at 10" do
+      user = signed_in_user_without_activity
       # 12 rows an hour apart: the oldest 2 must be excluded, and the
       # remaining 10 must render in descending time order — not merely
       # "10 rows", which a bug like `.limit(10)` without `.order` would
@@ -160,6 +190,7 @@ RSpec.describe "Settings::Sessions", type: :request do
     end
 
     it "excludes another user's personal rows" do
+      user = signed_in_user_without_activity
       other_user = create(:user)
       create(:activity_log, :security, action: "user.password_changed", actor: other_user)
 
@@ -175,6 +206,7 @@ RSpec.describe "Settings::Sessions", type: :request do
     # rows under a heading whose empty state reads "No security events
     # recorded yet".
     it "excludes personal-visibility rows whose action is not a security action" do
+      user = signed_in_user_without_activity
       create(:activity_log, :security, action: "workspace.updated", actor: user)
 
       get settings_sessions_path
@@ -183,6 +215,7 @@ RSpec.describe "Settings::Sessions", type: :request do
     end
 
     it "excludes workspace-visibility rows, even ones tracking the signed-in user" do
+      user = signed_in_user_without_activity
       create(:activity_log, action: "workspace.updated", trackable: user.personal_workspace,
                              workspace: user.personal_workspace, visibility: "workspace")
       create(:activity_log, :security, action: "user.password_changed", actor: user, visibility: "workspace")
@@ -193,6 +226,8 @@ RSpec.describe "Settings::Sessions", type: :request do
     end
 
     it "shows the empty state when the user has no personal rows" do
+      signed_in_user_without_activity
+
       get settings_sessions_path
 
       expect(activity_items(response.body)).to be_empty
@@ -204,6 +239,7 @@ RSpec.describe "Settings::Sessions", type: :request do
     # before it reaches this card. What the card promises is that every
     # current member renders its own label.
     it "renders its label for every security action" do
+      user = signed_in_user_without_activity
       ActivityLog::SECURITY_ACTIONS.each do |action|
         create(:activity_log, :security, action: action, actor: user)
       end
@@ -226,6 +262,7 @@ RSpec.describe "Settings::Sessions", type: :request do
     # the user's timezone fails on the date and the hour, not merely on the
     # zone suffix.
     it "carries the exact moment, in the user's timezone, as the time's title" do
+      user = signed_in_user_without_activity
       user.create_preferences!(timezone: "Asia/Tokyo")
 
       travel_to(Time.utc(2026, 8, 26, 21, 30)) do
@@ -244,6 +281,7 @@ RSpec.describe "Settings::Sessions", type: :request do
     # actionable. The value is one of six literals the user-agent parser
     # emits, never free text and never attacker-chosen.
     it "names the OS on a new-device sign-in" do
+      user = signed_in_user_without_activity
       create(:activity_log, :security, action: "user.signed_in_new_device", actor: user,
                              metadata: { os: "Windows" })
 
@@ -256,6 +294,7 @@ RSpec.describe "Settings::Sessions", type: :request do
     # Rows written before the OS was captured, and any fork whose parser
     # returns nothing, still have to read as a sentence.
     it "falls back to the bare label for a device row with no OS recorded" do
+      user = signed_in_user_without_activity
       create(:activity_log, :security, action: "user.signed_in_new_device", actor: user, metadata: {})
 
       get settings_sessions_path
@@ -268,6 +307,7 @@ RSpec.describe "Settings::Sessions", type: :request do
     # by the metadata: an `os` key on any other action renders nothing extra. That is what keeps the nickname — user-supplied free
     # text — off the page without a second guard to remember.
     it "renders no metadata on actions whose label does not name any" do
+      user = signed_in_user_without_activity
       create(:activity_log, :security, action: "user.passkey_added", actor: user, metadata: { os: "macOS", nickname: "Nell's laptop" })
 
       get settings_sessions_path

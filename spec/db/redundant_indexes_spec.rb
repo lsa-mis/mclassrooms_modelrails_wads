@@ -38,16 +38,16 @@ RSpec.describe "Redundant single-column indexes" do
     ]
   }.freeze
 
-  let(:connection) { ActiveRecord::Base.connection }
+  def indexes_on(table) = ActiveRecord::Base.connection.indexes(table)
 
   dropped_with_cover.each do |table, entries|
     entries.each do |dropped, covering, covering_columns|
       it "#{table} no longer carries #{dropped}" do
-        expect(connection.indexes(table).map(&:name)).not_to include(dropped)
+        expect(indexes_on(table).map(&:name)).not_to include(dropped)
       end
 
       it "#{table} still carries #{covering}, which covers the dropped prefix" do
-        index = connection.indexes(table).find { |i| i.name == covering }
+        index = indexes_on(table).find { |i| i.name == covering }
 
         expect(index).to be_present
         expect(index.columns).to eq(covering_columns)
@@ -55,11 +55,10 @@ RSpec.describe "Redundant single-column indexes" do
     end
   end
 
-  # Not a duplicate: `WHERE revoked_at IS NULL` makes this one a constraint —
-  # at most one live join link per workspace — and dropping it would drop the
-  # rule, not just an index.
+  # Not a duplicate: `WHERE revoked_at IS NULL` makes it the one-live-join-link
+  # rule, so dropping it would drop the constraint.
   it "keeps the partial unique index that enforces one active join link per workspace" do
-    index = connection.indexes("workspace_join_links")
+    index = indexes_on("workspace_join_links")
       .find { |i| i.name == "index_workspace_join_links_unique_active_per_workspace" }
 
     expect(index).to be_present

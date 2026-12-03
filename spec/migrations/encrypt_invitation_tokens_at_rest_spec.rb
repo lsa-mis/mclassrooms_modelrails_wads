@@ -4,19 +4,17 @@ require "rails_helper"
 require_relative "../../db/migrate/20260903115906_encrypt_invitation_tokens_at_rest"
 
 RSpec.describe EncryptInvitationTokensAtRest do
-  let(:raw_invitations) { Class.new(ActiveRecord::Base) { self.table_name = "invitations" } }
-  let(:raw_authentications) { Class.new(ActiveRecord::Base) { self.table_name = "authentications" } }
-  let(:migration) { described_class.new }
-
   it "encrypts plaintext tokens in place, finds them by plaintext, reverses, and is idempotent" do
+    migration = described_class.new
+    raw_invitations = Class.new(ActiveRecord::Base) { self.table_name = "invitations" }
+    raw_authentications = Class.new(ActiveRecord::Base) { self.table_name = "authentications" }
     invitation = create(:invitation)
     plaintext = invitation.token
     raw_invitations.where(id: invitation.id).update_all(token: plaintext)     # force plaintext at rest
     authentication = create(:authentication)
     raw_authentications.where(id: authentication.id).update_all(pending_invitation_token: plaintext)
 
-    # Fix round 1, item 1: prove the setup really bypassed encryption, so this
-    # example cannot pass on a row `up` merely (correctly) skips as already-encrypted.
+    # Proves the setup bypassed encryption, or `up` could skip the row and still pass.
     expect(raw_invitations.find(invitation.id).token).to eq(plaintext)
     expect(raw_authentications.find(authentication.id).pending_invitation_token).to eq(plaintext)
 
@@ -35,12 +33,11 @@ RSpec.describe EncryptInvitationTokensAtRest do
     expect(raw_authentications.find(authentication.id).pending_invitation_token).to eq(plaintext)
   end
 
-  # Fix round 1, item 6: with support_unencrypted_data on, a plaintext row
-  # "decrypts" without raising (Rails hands the plaintext back), so `decrypts?`
-  # would misread every never-migrated row as already-encrypted and `up` would
-  # silently skip it — reporting success while leaving bearer tokens in the
-  # clear. `up` must refuse to run in that configuration instead.
+  # Under support_unencrypted_data a plaintext row "decrypts", so `up` would skip
+  # every unmigrated row and report success with bearer tokens in the clear.
   it "refuses to run under support_unencrypted_data, before touching any row" do
+    migration = described_class.new
+    raw_invitations = Class.new(ActiveRecord::Base) { self.table_name = "invitations" }
     invitation = create(:invitation)
     plaintext = invitation.token
     raw_invitations.where(id: invitation.id).update_all(token: plaintext)

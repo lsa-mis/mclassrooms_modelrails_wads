@@ -11,12 +11,7 @@ require_relative "../../db/migrate/20260903143316_add_expires_at_to_workspace_jo
 # rollback along with everything else — the real, migrated schema is exactly
 # what every other spec in the suite still sees.
 RSpec.describe AddExpiresAtToWorkspaceJoinLinks do
-  let(:raw_join_links) { Class.new(ActiveRecord::Base) { self.table_name = "workspace_join_links" } }
-  let(:migration) { described_class.new }
-  let(:workspace) { create(:workspace) }
-  let(:user) { create(:user) }
-
-  before { ActiveRecord::Migration.suppress_messages { migration.down } }
+  before { ActiveRecord::Migration.suppress_messages { described_class.new.down } }
 
   # The per-example rollback restores the table, but not what the classes
   # remember about it: WorkspaceJoinLink and the connection's schema cache
@@ -29,11 +24,12 @@ RSpec.describe AddExpiresAtToWorkspaceJoinLinks do
   end
 
   it "backfills a grace week for existing rows, then tightens the column to NOT NULL, and reverses" do
-    link = raw_join_links.new(
-      workspace_id: workspace.id, created_by_id: user.id,
+    migration = described_class.new
+    raw_join_links = Class.new(ActiveRecord::Base) { self.table_name = "workspace_join_links" }
+    link = raw_join_links.create!(
+      workspace_id: create(:workspace).id, created_by_id: create(:user).id,
       token_digest: "existing-digest", created_at: Time.current, updated_at: Time.current
     )
-    link.save!
 
     travel_to Time.zone.parse("2026-09-03 12:00") do
       ActiveRecord::Migration.suppress_messages { migration.up }

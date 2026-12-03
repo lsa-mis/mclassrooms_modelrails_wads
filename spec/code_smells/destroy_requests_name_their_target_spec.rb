@@ -192,18 +192,15 @@ RSpec.describe "Code smell: destroy requests name their target" do
 
   site = ->(entry) { "#{entry[:chain].join(' > ')} #{entry[:helper]} #{entry[:url]}" }
 
-  let(:sources) { tree.call }
-  let(:found) { deletes.call(census.call(sources)) }
-  let(:discarding) { soft_deleting.call }
-
   it "sends every DELETE to a named route that has a DELETE action" do
+    found = deletes.call(census.call(tree.call))
     unresolved = found.reject { |entry| route_name.call(entry[:url]) && delete_action.call(route_name.call(entry[:url])) && !entry[:stuck] }
 
     expect(unresolved.map { |entry| site.call(entry) }).to be_empty,
       "These DELETE requests have a target the census cannot read as a route with a DELETE action:\n  " \
       "#{unresolved.map { |entry| site.call(entry) }.join("\n  ")}\n" \
       "fix: pass a route helper (`workspace_logo_path(workspace)`), not a variable, method call or bare path, " \
-      "and check the route defines destroy.\nrule: /docs/developer/identity-system (Removing an Image), #1402\n" \
+      "and check the route defines destroy.\nrule: /docs/developer/avatars-and-logos (Removing an Image), #1402\n" \
       "blind spots:\n  - #{unwalked.join("\n  - ")}"
   end
 
@@ -216,21 +213,26 @@ RSpec.describe "Code smell: destroy requests name their target" do
   end
 
   it "sends a DELETE that discards a record only after a confirmation" do
-    unconfirmed = unconfirmed_discards.call(found, discarding)
+    found = deletes.call(census.call(tree.call))
+    unconfirmed = unconfirmed_discards.call(found, soft_deleting.call)
 
     expect(unconfirmed.map { |entry| "#{site.call(entry)} -> #{delete_action.call(route_name.call(entry[:url]))}" }).to be_empty,
       "These DELETE requests discard a record without a confirm dialog — the shape of #1402, where Remove photo " \
       "discarded the workspace:\n  #{unconfirmed.map { |entry| site.call(entry) }.join("\n  ")}\n" \
       "fix: point the control at the child resource it names, or confirm the destroy with shared/confirm_dialog " \
       "(or turbo_confirm).\n" \
-      "rule: /docs/developer/identity-system (Removing an Image)\nblind spots:\n  - #{unwalked.join("\n  - ")}"
+      "rule: /docs/developer/avatars-and-logos (Removing an Image)\nblind spots:\n  - #{unwalked.join("\n  - ")}"
   end
 
   it "finds at least as many DELETE requests as it was written against" do
+    found = deletes.call(census.call(tree.call))
+
     expect(found.size).to be >= 34
   end
 
   it "follows the identity picker's Remove through both partials to the resource it names" do
+    found = deletes.call(census.call(tree.call))
+
     resolved = found.to_h { |entry| [ entry[:chain], delete_action.call(route_name.call(entry[:url]).to_s) ] }
 
     expect(resolved[%w[app/views/workspaces/_profile_section.html.erb app/views/shared/_identity_picker.html.erb
@@ -240,6 +242,8 @@ RSpec.describe "Code smell: destroy requests name their target" do
   end
 
   it "reaches the workspace's destroy only through the danger zone's confirm dialog" do
+    found = deletes.call(census.call(tree.call))
+
     to_workspace = found.select { |entry| route_name.call(entry[:url]) && delete_action.call(route_name.call(entry[:url])) == "workspaces#destroy" }
 
     expect(to_workspace.map { |entry| entry[:chain] })
@@ -247,6 +251,8 @@ RSpec.describe "Code smell: destroy requests name their target" do
   end
 
   it "derives the discarding destroys from the controllers and the models they load" do
+    discarding = soft_deleting.call
+
     expect(discarding).to include("workspaces#destroy", "workspaces/projects#destroy",
                                   "workspaces/members#destroy", "operations/operatorships#destroy")
     expect(discarding).not_to include("workspaces/invitations#destroy", "workspaces/join_links#destroy"),
@@ -256,6 +262,8 @@ RSpec.describe "Code smell: destroy requests name their target" do
 
   it "catches a Leave button that loses its turbo_confirm" do
     leave = "app/views/workspaces/_leave_button.html.erb"
+    sources = tree.call
+    discarding = soft_deleting.call
     planted = sources.merge(leave => sources.fetch(leave).sub(/^\s*data: \{ turbo_confirm: .*\n/, ""))
     expect(planted.fetch(leave)).not_to eq(sources.fetch(leave)), "the injection point moved; the simulation proves nothing"
 
@@ -265,6 +273,7 @@ RSpec.describe "Code smell: destroy requests name their target" do
 
   it "catches #1402: Remove photo on the Profile page pointed at the workspace" do
     profile = "app/views/workspaces/_profile_section.html.erb"
+    sources = tree.call
     planted = sources.merge(profile => sources.fetch(profile).sub("remove_url: workspace_logo_path(workspace)", "remove_url: workspace_path(workspace)"))
     expect(planted.fetch(profile)).not_to eq(sources.fetch(profile)), "the injection point moved; the simulation proves nothing"
 

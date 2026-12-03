@@ -7,8 +7,9 @@ require "rails_helper"
 RSpec.describe "Code smell: signal borders clear the non-text contrast floor" do
   include ContrastMath
 
-  let(:signals) { File.read(Rails.root.join("app/assets/tailwind/tokens/_signals.css")) }
-  let(:tones)   { %w[danger warning success info] }
+  def signals_css = File.read(Rails.root.join("app/assets/tailwind/tokens/_signals.css"))
+
+  def tones = %w[danger warning success info]
 
   # The worst ground per theme, from the neutral scale.
   def worst_ground(theme)
@@ -22,6 +23,8 @@ RSpec.describe "Code smell: signal borders clear the non-text contrast floor" do
 
   # POSITIVE CONTROL: a regex that finds nothing asserts nothing.
   it "finds a border token for every tone in both themes" do
+    signals = signals_css
+
     tones.each do |tone|
       expect(token_values(signals, "#{tone}-border").size).to eq(2),
         "expected a light and a dark --color-#{tone}-border"
@@ -30,6 +33,8 @@ RSpec.describe "Code smell: signal borders clear the non-text contrast floor" do
 
   %i[light dark].each do |theme|
     it "keeps every #{theme}-theme signal border visible on the worst ground in that theme" do
+      signals = signals_css
+
       tones.each do |tone|
         ratio = contrast_ratio(token_rgb(signals, "#{tone}-border", theme), worst_ground(theme))
 
@@ -45,6 +50,8 @@ RSpec.describe "Code smell: signal borders clear the non-text contrast floor" do
   # A lightness move only. Hue is checked against the tone's surface (within 10
   # degrees), not its text token, whose ramp rotates.
   it "keeps each border in its own tone's family" do
+    signals = signals_css
+
     tones.each do |tone|
       %i[light dark].each do |theme|
         _, border_chroma, border_hue = token(signals, "#{tone}-border", theme)

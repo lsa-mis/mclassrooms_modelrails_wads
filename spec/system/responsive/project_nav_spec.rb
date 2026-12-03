@@ -9,15 +9,12 @@ require "rails_helper"
 # The axe assertion runs INSIDE each viewport block (the teardown audit fires
 # after the restore, at the desktop width; see spec/support/responsive_viewport.rb).
 RSpec.describe "Project nav at narrow viewports", type: :system do
-  let(:user) { create(:user) }
-  let(:workspace) { user.workspaces.sole }
-  let(:project) { create(:project, workspace: workspace, created_by: user) }
-
-  before do
-    sign_in_via_form(user)
-  end
-
   it "keeps all project nav links on-screen at 375px" do
+    user = create(:user)
+    workspace = user.workspaces.sole
+    project = create(:project, workspace: workspace, created_by: user)
+    sign_in_via_form(user)
+
     with_viewport(ResponsiveViewport::PHONE) do
       visit workspace_project_path(workspace, project)
 

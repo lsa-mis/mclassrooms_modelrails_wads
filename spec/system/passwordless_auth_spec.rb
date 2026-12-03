@@ -50,9 +50,9 @@ RSpec.describe "Passwordless-first auth", type: :system do
   # they can sign in with their stored credential.
   # ---------------------------------------------------------------------------
   describe "existing password-holder signs in via the password fallback" do
-    let(:user) { create(:user) } # factory sets password: "SecureP@ssw0rd123!"
-
     it "follows the secondary link to the password form and signs in" do
+      user = create(:user) # factory sets password: "SecureP@ssw0rd123!"
+
       visit new_session_path
       fill_in I18n.t("sessions.new.email_label"), with: user.email_address
       click_button I18n.t("sessions.new.continue")
@@ -68,6 +68,8 @@ RSpec.describe "Passwordless-first auth", type: :system do
     end
 
     it "keeps the address after a wrong password and puts focus on the error summary" do
+      user = create(:user)
+
       visit new_session_path
       fill_in I18n.t("sessions.new.email_label"), with: user.email_address
       click_button I18n.t("sessions.new.continue")
@@ -85,9 +87,9 @@ RSpec.describe "Passwordless-first auth", type: :system do
   # "Forgot your password?" is a button_to that Turbo submits by fetch; a native submit follows the
   # redirect in this session (the same workaround as invite_only_signup_spec, passwordless_join_link_spec).
   describe "forgot-password flow lands on the change-password form" do
-    let(:user) { create(:user) }
-
     it "issues a set_password magic link that redirects to edit_settings_password_path" do
+      user = create(:user)
+
       visit new_session_path
       fill_in I18n.t("sessions.new.email_label"), with: user.email_address
       click_button I18n.t("sessions.new.continue")

@@ -15,10 +15,10 @@ require "rails_helper"
 # `text-text-body` / `text-text-heading` / `text-text-muted` tokens on
 # `bg-surface-raised` in BOTH themes.
 RSpec.describe "Card component accessibility", type: :system do
-  # `let`, NOT a top-level constant: a constant assigned inside an RSpec.describe
-  # block leaks to ::SCOPE, so multiple scoped 0b specs would clobber each other and
-  # axe would scope to the wrong selector ("No elements found for include").
-  let(:scope) { [ "#card-scope" ] }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def scope
+    [ "#card-scope" ]
+  end
 
   it "default: renders the titled card body and passes AAA in both themes" do
     visit "/rails/view_components/ui/card_component/default"

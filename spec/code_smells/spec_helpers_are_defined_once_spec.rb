@@ -2,9 +2,8 @@ require "rails_helper"
 require "set"
 
 RSpec.describe "Spec helpers are defined once" do
-  let(:helper_definition) { Struct.new(:name, :path, :line, :body) }
-
   def definitions_in(path, source = File.read(path))
+    helper_definition = Struct.new(:name, :path, :line, :body)
     lines = source.lines
     lines.each_with_index.filter_map do |line, index|
       match = line.chomp.match(/\A(\s*)def (?:self\.)?([a-z_]\w*[?!]?)(.*)\z/) or next
@@ -28,10 +27,10 @@ RSpec.describe "Spec helpers are defined once" do
       .select { |group| group.map(&:path).uniq.size > 1 }
   end
 
-  let(:spec_definitions) { Dir[Rails.root.join("spec/**/*_spec.rb")].sort.flat_map { |path| definitions_in(path) } }
+  def spec_definitions = Dir[Rails.root.join("spec/**/*_spec.rb")].sort.flat_map { |path| definitions_in(path) }
 
   # spec/support/harness holds a controller under test, whose actions are not helpers.
-  let(:support_names) do
+  def support_names
     Dir[Rails.root.join("spec/support/**/*.rb")].reject { |path| path.include?("/spec/support/harness/") }
       .flat_map { |path| definitions_in(path) }.to_set(&:name)
   end

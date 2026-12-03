@@ -13,41 +13,26 @@ RSpec.describe ApplicationController, type: :controller do
 
   describe "#signups_open?" do
     context "in :invite_only mode with no token (returns false)" do
-      before { allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only) }
-
       it "memoizes the result and calls SignupPolicy at most once per request" do
-        call_count = 0
-        allow(SignupPolicy).to receive(:allows_signup?).and_wrap_original do |original, **kwargs|
-          call_count += 1
-          original.call(**kwargs)
-        end
+        stub_signup_mode(:invite_only)
+        allow(SignupPolicy).to receive(:allows_signup?).and_call_original
 
         get :index
 
-        expect(call_count).to eq(1)
+        expect(SignupPolicy).to have_received(:allows_signup?).once
       end
     end
 
     context "in :invite_only mode with valid token (returns true)" do
-      let(:invitation) { create(:invitation) }
-
-      before do
-        allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
-      end
-
       it "memoizes the result and calls SignupPolicy at most once per request" do
-        # Set session manually since this is a controller spec
+        invitation = create(:invitation)
+        stub_signup_mode(:invite_only)
         request.session[:pending_invitation_token] = invitation.token
-
-        call_count = 0
-        allow(SignupPolicy).to receive(:allows_signup?).and_wrap_original do |original, **kwargs|
-          call_count += 1
-          original.call(**kwargs)
-        end
+        allow(SignupPolicy).to receive(:allows_signup?).and_call_original
 
         get :index
 
-        expect(call_count).to eq(1)
+        expect(SignupPolicy).to have_received(:allows_signup?).once
       end
     end
   end

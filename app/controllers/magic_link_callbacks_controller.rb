@@ -51,7 +51,7 @@ class MagicLinkCallbacksController < ApplicationController
       return
     end
 
-    unless signups_open?
+    unless signups_open_for?(token_record.email)
       redirect_to new_session_path,
                   alert: t("registrations.closed.oauth_blocked"),
                   status: :see_other
@@ -76,6 +76,7 @@ class MagicLinkCallbacksController < ApplicationController
         provider: "email",
         verified_at: Time.current
       )
+      AccessRequest.where(email_address: user.email_address).delete_all
     end
 
     if success && token_consumed

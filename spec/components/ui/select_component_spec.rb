@@ -6,9 +6,9 @@ RSpec.describe UI::SelectComponent, type: :component do
   it "renders a native select with options" do
     render_inline(described_class.new(options: %w[Draft Published]))
 
-    expect(page).to have_css("select")
-    expect(page).to have_css("select option", text: "Draft")
-    expect(page).to have_css("select option", text: "Published")
+    expect(page).to have_select
+    expect(page).to have_selector(:option, "Draft")
+    expect(page).to have_selector(:option, "Published")
   end
 
   it "renders with AAA semantic tokens" do
@@ -45,8 +45,8 @@ RSpec.describe UI::SelectComponent, type: :component do
   it "marks the right option as selected" do
     render_inline(described_class.new(options: %w[Draft Published], selected: "Published"))
 
-    expect(page).to have_css("select option[value='Published'][selected]", text: "Published")
-    expect(page).not_to have_css("select option[value='Draft'][selected]")
+    expect(page).to have_select(selected: "Published")
+    expect(page).not_to have_select(selected: "Draft")
   end
 
   it "adds a leading blank option when include_blank is set" do

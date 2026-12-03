@@ -7,7 +7,7 @@ require_relative "../../../../lib/rubocop/modelrails"
 RSpec.describe RuboCop::Cop::ModelRails::NoDefaultScope, :config do
   include RuboCop::RSpec::ExpectOffense
 
-  let(:config) { RuboCop::Config.new("ModelRails/NoDefaultScope" => { "Enabled" => true }) }
+  def config = RuboCop::Config.new("ModelRails/NoDefaultScope" => { "Enabled" => true })
 
   it "flags a default_scope block" do
     expect_offense(<<~RUBY, "app/models/milestone.rb")

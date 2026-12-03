@@ -3,42 +3,44 @@ require "open3"
 require "tmpdir"
 
 RSpec.describe "bin/yaml-check" do
-  let(:dir) { Pathname.new(Dir.mktmpdir) }
-  let(:script) { Rails.root.join("bin/yaml-check").to_s }
-
-  after { FileUtils.rm_rf(dir) }
-
-  def check(*paths, chdir: dir.to_s)
+  def check(*paths, chdir:)
+    script = Rails.root.join("bin/yaml-check").to_s
     Open3.capture2e(script, *paths, chdir:)
   end
 
-  def write(name, body)
-    dir.join(name).write(body).then { name }
+  def write(dir, name, body)
+    Pathname.new(dir).join(name).write(body).then { name }
   end
 
   it "passes a file with aliases, symbols and dates" do
-    file = write("good.yml", "base: &base\n  kind: :admin\n  on: 2026-11-13\ncopy:\n  <<: *base\n")
+    Dir.mktmpdir do |dir|
+      file = write(dir, "good.yml", "base: &base\n  kind: :admin\n  on: 2026-11-13\ncopy:\n  <<: *base\n")
 
-    _out, status = check(file)
+      _out, status = check(file, chdir: dir)
 
-    expect(status.exitstatus).to eq(0)
+      expect(status.exitstatus).to eq(0)
+    end
   end
 
   it "fails a malformed file and names it with its line" do
-    file = write("bad.yml", "a: 1\n  b: [unclosed\n")
+    Dir.mktmpdir do |dir|
+      file = write(dir, "bad.yml", "a: 1\n  b: [unclosed\n")
 
-    out, status = check(file)
+      out, status = check(file, chdir: dir)
 
-    expect(status.exitstatus).to eq(1)
-    expect(out).to include("bad.yml:2")
+      expect(status.exitstatus).to eq(1)
+      expect(out).to include("bad.yml:2")
+    end
   end
 
   it "skips an ERB-templated file it cannot parse raw" do
-    file = write("templated.yml", "a: <%= ENV['X'] %>\n<% if true %>\nb: 1\n<% end %>\n")
+    Dir.mktmpdir do |dir|
+      file = write(dir, "templated.yml", "a: <%= ENV['X'] %>\n<% if true %>\nb: 1\n<% end %>\n")
 
-    _out, status = check(file)
+      _out, status = check(file, chdir: dir)
 
-    expect(status.exitstatus).to eq(0)
+      expect(status.exitstatus).to eq(0)
+    end
   end
 
   it "passes every tracked YAML file in this repository" do

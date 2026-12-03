@@ -3,7 +3,7 @@ source "https://rubygems.org"
 ruby file: ".tool-versions"
 
 # Rails main at a full commit, moved by hand; Dependabot ignores it.
-# See /docs/developer/getting-started (Rails comes from a pinned commit).
+# See /docs/developer/architecture (Rails comes from a pinned commit).
 gem "rails", github: "rails/rails", ref: "7a78da5a5576d7ab7549b10fb13156788478ba35"
 # Security floor: resolv < 0.7.2 carries CVE-2026-80212. Ruby 4.0.9 ships 0.7.2
 # as the default gem; the pin keeps a fork's fresh resolve from landing below it.
@@ -45,7 +45,7 @@ gem "noticed", "~> 3.1"
 # IDN punycode conversion for email domain canonicalization (EmailNormalizer).
 # Already pulled in transitively by capybara/webmock in test, but those are
 # dev/test-only — so we declare it explicitly for production.
-gem "addressable", "~> 2.8"
+gem "addressable", "~> 2.10"
 
 # Windows does not include zoneinfo files, so bundle the tzinfo-data gem
 gem "tzinfo-data", platforms: %i[ windows jruby ]
@@ -93,7 +93,7 @@ group :development, :test do
   gem "i18n-tasks", "~> 1.0", require: false
 
   # bin/release: the next → release/<name> → main flow [https://github.com/dschmura/release_flow]
-  gem "release_flow", "~> 0.2.0", require: false
+  gem "release_flow", "~> 0.3.0", require: false
 
   # Omakase Ruby styling [https://github.com/rails/rubocop-rails-omakase/]
   gem "rubocop-rails-omakase", require: false

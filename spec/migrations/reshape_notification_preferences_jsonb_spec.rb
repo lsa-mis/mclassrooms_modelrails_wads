@@ -9,10 +9,8 @@ require_relative "../../db/migrate/20260510212832_reshape_notification_preferenc
 # where TDD discipline matters most.
 RSpec.describe ReshapeNotificationPreferencesJsonb do
   describe ".reshape_legacy_jsonb" do
-    subject(:reshape) { described_class.reshape_legacy_jsonb(legacy) }
-
     context "everything-on legacy shape (user enabled every channel for every category)" do
-      let(:legacy) do
+      def everything_on_legacy
         {
           "do_not_disturb" => false,
           "categories" => {
@@ -28,7 +26,9 @@ RSpec.describe ReshapeNotificationPreferencesJsonb do
       end
 
       it "enables every notification_type" do
-        expect(reshape["notification_types"]).to eq(
+        reshaped = described_class.reshape_legacy_jsonb(everything_on_legacy)
+
+        expect(reshaped["notification_types"]).to eq(
           "security" => true,
           "account_access" => true,
           "workspace_activity" => true,
@@ -38,14 +38,18 @@ RSpec.describe ReshapeNotificationPreferencesJsonb do
       end
 
       it "enables both delivery methods with email frequency = daily (digest was on for some categories)" do
-        expect(reshape["delivery_methods"]).to eq(
+        reshaped = described_class.reshape_legacy_jsonb(everything_on_legacy)
+
+        expect(reshaped["delivery_methods"]).to eq(
           "in_app" => { "enabled" => true },
           "email"  => { "enabled" => true, "frequency" => "daily" }
         )
       end
 
       it "starts quiet hours disabled with default times + allow_urgent=true" do
-        expect(reshape["quiet_hours"]).to eq(
+        reshaped = described_class.reshape_legacy_jsonb(everything_on_legacy)
+
+        expect(reshaped["quiet_hours"]).to eq(
           "enabled" => false,
           "start" => "22:00",
           "end" => "07:00",
@@ -54,12 +58,14 @@ RSpec.describe ReshapeNotificationPreferencesJsonb do
       end
 
       it "preserves retention_days" do
-        expect(reshape["retention_days"]).to eq(90)
+        reshaped = described_class.reshape_legacy_jsonb(everything_on_legacy)
+
+        expect(reshaped["retention_days"]).to eq(90)
       end
     end
 
     context "everything-off legacy shape (user disabled all non-security categories)" do
-      let(:legacy) do
+      def everything_off_legacy
         {
           "do_not_disturb" => false,
           "categories" => {
@@ -75,28 +81,36 @@ RSpec.describe ReshapeNotificationPreferencesJsonb do
       end
 
       it "forces security on regardless (security floor)" do
-        expect(reshape["notification_types"]["security"]).to be true
+        reshaped = described_class.reshape_legacy_jsonb(everything_off_legacy)
+
+        expect(reshaped["notification_types"]["security"]).to be true
       end
 
       it "disables all other notification_types" do
-        expect(reshape["notification_types"]["account_access"]).to be false
-        expect(reshape["notification_types"]["workspace_activity"]).to be false
-        expect(reshape["notification_types"]["project_activity"]).to be false
-        expect(reshape["notification_types"]["billing"]).to be false
+        reshaped = described_class.reshape_legacy_jsonb(everything_off_legacy)
+
+        expect(reshaped["notification_types"]["account_access"]).to be false
+        expect(reshaped["notification_types"]["workspace_activity"]).to be false
+        expect(reshaped["notification_types"]["project_activity"]).to be false
+        expect(reshaped["notification_types"]["billing"]).to be false
       end
 
       it "keeps in_app + email enabled because security row had them" do
-        expect(reshape["delivery_methods"]["in_app"]["enabled"]).to be true
-        expect(reshape["delivery_methods"]["email"]["enabled"]).to be true
+        reshaped = described_class.reshape_legacy_jsonb(everything_off_legacy)
+
+        expect(reshaped["delivery_methods"]["in_app"]["enabled"]).to be true
+        expect(reshaped["delivery_methods"]["email"]["enabled"]).to be true
       end
 
       it "sets email frequency = instant (no category had digest)" do
-        expect(reshape["delivery_methods"]["email"]["frequency"]).to eq("instant")
+        reshaped = described_class.reshape_legacy_jsonb(everything_off_legacy)
+
+        expect(reshaped["delivery_methods"]["email"]["frequency"]).to eq("instant")
       end
     end
 
     context "DND-on legacy shape" do
-      let(:legacy) do
+      def dnd_on_legacy
         {
           "do_not_disturb" => true,
           "categories" => {
@@ -112,21 +126,35 @@ RSpec.describe ReshapeNotificationPreferencesJsonb do
       end
 
       it "translates legacy do_not_disturb=true to quiet_hours.enabled=true" do
-        expect(reshape["quiet_hours"]["enabled"]).to be true
+        reshaped = described_class.reshape_legacy_jsonb(dnd_on_legacy)
+
+        expect(reshaped["quiet_hours"]["enabled"]).to be true
       end
 
       it "preserves the retention_days from legacy (60)" do
-        expect(reshape["retention_days"]).to eq(60)
+        reshaped = described_class.reshape_legacy_jsonb(dnd_on_legacy)
+
+        expect(reshaped["retention_days"]).to eq(60)
       end
 
-      it "disables email channel because no category had email=true (security row excepted)" do
-        # security row HAD email=true so the OR rule produces email.enabled=true.
-        expect(reshape["delivery_methods"]["email"]["enabled"]).to be true
+      it "keeps the email channel on when only the security category had email on" do
+        reshaped = described_class.reshape_legacy_jsonb(dnd_on_legacy)
+
+        expect(reshaped["delivery_methods"]["email"]["enabled"]).to be true
+      end
+
+      it "disables the email channel when no category had email on" do
+        legacy = dnd_on_legacy
+        legacy["categories"]["security"]["email"] = false
+
+        reshaped = described_class.reshape_legacy_jsonb(legacy)
+
+        expect(reshaped["delivery_methods"]["email"]["enabled"]).to be false
       end
     end
 
     context "mixed-digest legacy shape (some categories had digest, others didn't)" do
-      let(:legacy) do
+      def mixed_digest_legacy
         {
           "do_not_disturb" => false,
           "categories" => {
@@ -142,43 +170,57 @@ RSpec.describe ReshapeNotificationPreferencesJsonb do
       end
 
       it "enables workspace_activity (had digest=true → counts as ON)" do
-        expect(reshape["notification_types"]["workspace_activity"]).to be true
+        reshaped = described_class.reshape_legacy_jsonb(mixed_digest_legacy)
+
+        expect(reshaped["notification_types"]["workspace_activity"]).to be true
       end
 
       it "disables project_activity (all channels off)" do
-        expect(reshape["notification_types"]["project_activity"]).to be false
+        reshaped = described_class.reshape_legacy_jsonb(mixed_digest_legacy)
+
+        expect(reshaped["notification_types"]["project_activity"]).to be false
       end
 
       it "sets email frequency = daily because at least one category had digest=true" do
-        expect(reshape["delivery_methods"]["email"]["frequency"]).to eq("daily")
+        reshaped = described_class.reshape_legacy_jsonb(mixed_digest_legacy)
+
+        expect(reshaped["delivery_methods"]["email"]["frequency"]).to eq("daily")
       end
 
       it "preserves retention_days (30)" do
-        expect(reshape["retention_days"]).to eq(30)
+        reshaped = described_class.reshape_legacy_jsonb(mixed_digest_legacy)
+
+        expect(reshaped["retention_days"]).to eq(30)
       end
     end
 
     context "nil-or-missing-keys legacy shape (defensive)" do
-      let(:legacy) { nil }
-
       it "returns a valid new-shape JSONB with security-on default" do
-        expect(reshape["notification_types"]["security"]).to be true
+        reshaped = described_class.reshape_legacy_jsonb(nil)
+
+        expect(reshaped["notification_types"]["security"]).to be true
       end
 
       it "starts all other types off when legacy has no categories" do
+        reshaped = described_class.reshape_legacy_jsonb(nil)
+
         %w[account_access workspace_activity project_activity billing].each do |c|
-          expect(reshape["notification_types"][c]).to be false
+          expect(reshaped["notification_types"][c]).to be false
         end
       end
 
       it "defaults delivery methods to enabled=true, email frequency=instant" do
-        expect(reshape["delivery_methods"]["in_app"]["enabled"]).to be true
-        expect(reshape["delivery_methods"]["email"]["enabled"]).to be true
-        expect(reshape["delivery_methods"]["email"]["frequency"]).to eq("instant")
+        reshaped = described_class.reshape_legacy_jsonb(nil)
+
+        expect(reshaped["delivery_methods"]["in_app"]["enabled"]).to be true
+        expect(reshaped["delivery_methods"]["email"]["enabled"]).to be true
+        expect(reshaped["delivery_methods"]["email"]["frequency"]).to eq("instant")
       end
 
       it "defaults retention_days to 90" do
-        expect(reshape["retention_days"]).to eq(90)
+        reshaped = described_class.reshape_legacy_jsonb(nil)
+
+        expect(reshaped["retention_days"]).to eq(90)
       end
     end
   end

@@ -4,6 +4,150 @@ All notable changes to ModelRails are documented here, organized by phase.
 
 ## [Unreleased]
 
+## v2026.12.02
+
+### Added
+
+- An invite-only instance can turn on `ACCESS_REQUESTS` so visitors ask to be let in; operators admit or decline, get a daily digest email (`ACCESS_REQUEST_DIGEST_SCHEDULE`), and requests are swept 180 days after their decision.
+- An app can turn on `CODE_OF_CONDUCT` so everyone who signs in agrees to its code of conduct at `/code-of-conduct` before using the app, and again after the words are revised; the default words are in `config/locales/en/code_of_conduct.en.yml`.
+
+## v2026.11.27-3
+
+### Added
+
+- CI's `fork_shaped_specs` job runs the specs that read `config/deploy.yml` in a fresh fork made with `bin/fork` and `bin/deploy-setup`, so a spec that only passes on the template's own file fails in the template's pull request instead of a fork's CI.
+
+## v2026.11.27-2
+
+### Fixed
+
+- A fork made with `bin/fork --domain` no longer fails the template's spec for the commented `RAILS_HOST` line, which that run replaces.
+
+## v2026.11.27
+
+### Fixed
+
+- A fork that has run `bin/fork` and `bin/deploy-setup` no longer fails the template's deploy-setup, deploy-card and ENV-documentation specs.
+
+## v2026.11.26-3
+
+### Changed
+
+- CI's changelog-only skip waits up to 8 minutes for the parent commit's own CI run to finish instead of running the full suite while it is still going.
+- release_flow moves to 0.3.0: `bin/release status` shows where a release stands and what to run next, `--wait` follows a release step to the next decision, and the release workflow no longer goes red when a cut runs before CI finishes.
+
+## v2026.11.26-2
+
+### Changed
+
+- CI skips the specs on a commit that changes only the changelog from a commit CI already passed.
+
+## v2026.11.26
+
+### Changed
+
+- `config/deploy.yml` ships with backups on: `BACKUP_PATH` is set and `/srv/backups/<your_app>` is mounted, so a fork's first deploy backs up once that folder exists on the server.
+- `bin/fork` asks for your domain (or takes `--domain`) and sets `RAILS_HOST` in `config/deploy.yml`, so the first deploy no longer stops on "RAILS_HOST is unset".
+
+### Added
+
+- `bin/deploy-setup` asks for the server, SSH user, domain and HTTPS front, writes `config/deploy.yml`, and runs `bin/rails deploy:check`.
+
+## v2026.11.25-4
+
+### Changed
+
+- bin/production-setup sends you on to the quickstart's step 5 and warns that bin/rails deploy:check refuses until step 6, and the RAILS_HOST and mail refusals say "then deploy", which fits a first deploy.
+
+## v2026.11.25-3
+
+### Removed
+
+- The unused `company_name` columns on `invitations` and `client_accesses` are dropped (migration included); existing values are deleted. A fork deploys v2026.11.25-2 before this release, since that release stops writing the columns; deploying both at once can fail a client invite accepted mid-deploy.
+
+## v2026.11.25-2
+
+### Changed
+
+- Share with a Client (`/docs/user/clientside`) walks through turning on client access, sharing a document and inviting the client by the names on the screen, and says how to stop sharing; Project Collaboration points to it instead of listing routes.
+- Inviting a client asks only for their email; the required "Their company" field is gone, since nothing ever showed it and many clients (a student, an outside examiner) have no company.
+- A client invitation is marked by a new `invitations.client` column (migration included, existing client invitations backfilled) instead of by having a company name.
+
+### Added
+
+- A Clientside page in the Developer Guide (`/docs/developer/clientside`) holds how the client area works; the User Guide's page is now Share with a Client, and Extending points to the new page instead of repeating it.
+
+### Fixed
+
+- A project's creator can invite clients to it, and owners and admins in the project now see its Client access link; before, a Member who turned Clientside on was told to ask an owner or admin, who had no way to reach the page.
+
+## v2026.11.25
+
+### Changed
+
+- Identity System is now Avatars and Logos (`/docs/developer/avatars-and-logos`); the page names the `Identity` class in its first line.
+- Backups get their own page, Backups and Restore (`/docs/developer/backups`), split out of Deployment; the boot log, `deploy_check` and `backup:status` messages point to it.
+- Email setup (mailers, from address, SMTP, URL host, translation) moves from Email Flows to a new Developer Guide page, Email Delivery; Email Flows keeps the list of emails and how long their links work.
+- Getting Started is now Local Development (`/docs/developer/local-development`), the reference for working on the code on your own machine; the Quickstart is where a new product starts. What it repeated now lives in one place: running tests on Testing, the pre-push checks on Before You Push, the stack and the pinned Rails commit on Architecture, the favicon on Extending, and turning a house cop off on Forking.
+- The Onboarding Journey page moves from the User Guide to the Developer Guide, under Build features (`/docs/developer/onboarding`).
+- The Project Tools page moves from the User Guide to the Developer Guide, under Build features (`/docs/developer/project-tools`).
+- Local Development, Accessibility and Testing say in plain words what was idiom.
+- How your code reaches users and Releasing say in plain words what was idiom, and step 5 says how to tell a release has been named.
+- Extending, Architecture and Background Jobs say in plain words what was idiom; Background Jobs' "Graduation" section is now "Move jobs to a dedicated host".
+- Preset cards and headings carry their code names: Solo-default (personal), Single-tenant (shared), Open SaaS (personal + join links).
+- UI Patterns and Forking say that `_brand.css` does not recolor pages inside a workspace, which keep the workspace's own hue.
+- The Developer Guide index groups its pages by task: Getting Started, Ship a change, Run it in production, Build features, Reference. No page moves.
+- Releasing and the Quickstart send newcomers to How your code reaches users first, and that page tells a solo developer where their setup differs.
+- Accounts and Identity is now Users and Workspaces (`/docs/developer/users-and-workspaces`), the words the page itself asks forks to use.
+
+### Added
+
+- A Before You Push docs page says what to run before a push, how to check accessibility on the page you changed, and how to rerun the check that refused a push.
+- A Checks on GitHub page lists what CI runs on every push and pull request and on a schedule.
+- A Common Tasks docs page answers "I want to…" and "Something went wrong" questions in a line each, linking to the section that covers them.
+- A spec fails any link to a docs page that doesn't exist, in the docs or in app code, so a moved page's links are fixed in the same change.
+- The sign-in help answers "Link expired?": a sign-in link works once, for 15 minutes, and only the newest one works.
+- The user guide answers how to invite a colleague, remove someone who left or take someone off one project, and says that only Owners see every project.
+- A spec fails any "/docs/developer/<page> (Section)" pointer in code whose page has no heading or bold label by that name.
+- The Background Jobs docs show how a job emails a workspace's members through a notifier, so preferences, the digest and suspended users are handled.
+
+### Fixed
+
+- The Deployment docs card mentions backups and restore, and the docs say where on GitHub to set the repository variables that switch on CI deploys and automatic releases.
+- The forking guide proves a rename or an upstream sync with `bin/parallel-rspec`, the full-suite command the Quickstart and CI use.
+- The docs link and section guards now check every tracked file, and the `Gemfile`, `lefthook.yml` and `.rubocop/` comments point at the pages that replaced Getting Started.
+- `public/icon.png` shows the brand mark instead of Rails' red-circle placeholder, like the rest of the icon set.
+- Common Tasks no longer says the pre-push hook audits accessibility on a view you changed; it links to Before You Push, as Local Development does.
+- The docs index shows a titled, described card for the APIs, Webhooks and MCP page, and a spec fails on any docs page without one.
+- The mail setup docs name `bin/production-setup` for a first production setup, and the Quickstart warns that a new Postmark account mails only your own domain until it's approved.
+
+## v2026.11.24
+
+### Added
+
+- A docs page, How your code reaches users, follows one pull request from your branch to production, with each step's commands and when to move on.
+
+## v2026.11.23-2
+
+### Changed
+
+- When a fork's `next` already has the template's latest release, `bin/sync` also counts the template changes not released yet, so "nothing to sync" no longer looks like "nothing new upstream".
+
+## v2026.11.23
+
+### Fixed
+
+- A fork that edits `config/deploy.yml` as the quickstart says no longer fails four deploy-file specs: they bring their own `deploy.yml` or check what the guide's command is for, and only the two checks of the template's untouched files are `:template_only`.
+- `tenancy:owner_setup_link` and the production seed's log print links on the app's own host (the mailer's, `RAILS_HOST` in production) instead of `localhost` when `APP_HOST` isn't set.
+- `bin/release prepare` names a fork's first release instead of crashing when its `CHANGELOG.md` holds only an empty `## [Unreleased]`, and writes the changelog with a single trailing newline (release_flow 0.2.1).
+- RuboCop skips the gitignored `docs/` folder, so a local scratch file there can no longer fail the pre-push run.
+
+## v2026.11.21
+
+### Changed
+
+- The quickstart now lists the two files to commit and the two key files to back up separately, and says which key unlocks which file.
+
 ## v2026.11.20
 
 ### Fixed

@@ -33,15 +33,10 @@ RSpec.describe "Settings::Notifications record-preload guard", type: :request do
     ]
   end
 
-  let(:user) { create(:user) }
-
-  before { sign_in(user) }
-
-  # Same-bucket collisions dedup-drop a repeat dispatch (see the idempotency
-  # machinery in ApplicationNotifier) — space delivery rounds apart in time.
-  def in_distinct_idempotency_bucket(&block)
-    @notification_offset = (@notification_offset || 0) + 5
-    travel_to(Time.current + @notification_offset.minutes, &block)
+  # Same-bucket collisions dedup-drop a repeat dispatch (see ApplicationNotifier),
+  # so each round is delivered five minutes after the one before.
+  def in_distinct_idempotency_bucket(round:, &block)
+    travel_to(Time.current + (5 * (round + 1)).minutes, &block)
   end
 
   def project_invitation(overrides = {})
@@ -67,7 +62,7 @@ RSpec.describe "Settings::Notifications record-preload guard", type: :request do
   # deterministic: every type must land one row for this user regardless of
   # preferences, or the page under test loses the type it is meant to render.
   def deliver_roster_to(user, round:)
-    in_distinct_idempotency_bucket do
+    in_distinct_idempotency_bucket(round: round) do
       PasskeyAddedNotifier.with(record: user).deliver(user)
       PasswordChangedNotifier.with(record: user).deliver(user)
       PasswordLockedNotifier.with(record: user).deliver(user)
@@ -110,6 +105,8 @@ RSpec.describe "Settings::Notifications record-preload guard", type: :request do
   end
 
   it "renders two of every notifier type without an N+1" do
+    user = create(:user)
+    sign_in(user)
     2.times { |round| deliver_roster_to(user, round: round) }
 
     # One request per category rather than one for the whole roster: page 1

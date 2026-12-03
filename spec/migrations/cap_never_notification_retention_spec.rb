@@ -22,11 +22,11 @@ RSpec.describe CapNeverNotificationRetention do
     prefs.update_column(:notification_preferences, hash)
   end
 
-  let(:base) { UserPreferences.new.notification_preferences }
+  def default_notification_preferences = UserPreferences.new.notification_preferences
 
   it "caps an explicit null (the retired Never choice) at 365" do
     prefs = create(:user).create_preferences!
-    write_raw(prefs, base.merge("retention_days" => nil))
+    write_raw(prefs, default_notification_preferences.merge("retention_days" => nil))
 
     run_up
 
@@ -36,7 +36,7 @@ RSpec.describe CapNeverNotificationRetention do
   it "leaves every allowed choice alone" do
     rows = NotificationPreferences::ALLOWED_RETENTION_DAYS.map do |days|
       prefs = create(:user).create_preferences!
-      write_raw(prefs, base.merge("retention_days" => days))
+      write_raw(prefs, default_notification_preferences.merge("retention_days" => days))
       [ prefs, days ]
     end
 
@@ -47,7 +47,7 @@ RSpec.describe CapNeverNotificationRetention do
 
   it "leaves an absent key alone (the reader defaults it)" do
     prefs = create(:user).create_preferences!
-    write_raw(prefs, base.except("retention_days"))
+    write_raw(prefs, default_notification_preferences.except("retention_days"))
 
     run_up
 
@@ -65,7 +65,7 @@ RSpec.describe CapNeverNotificationRetention do
 
   it "is idempotent" do
     prefs = create(:user).create_preferences!
-    write_raw(prefs, base.merge("retention_days" => nil))
+    write_raw(prefs, default_notification_preferences.merge("retention_days" => nil))
 
     run_up
     run_up

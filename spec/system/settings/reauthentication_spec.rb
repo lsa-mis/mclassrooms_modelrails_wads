@@ -1,15 +1,16 @@
 require "rails_helper"
 
 RSpec.describe "Re-authentication interstitial", type: :system do
-  let(:user) { create(:user, :passwordless, first_name: "Rae", last_name: "Auth") }
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
-  before do
+  def sign_in_passwordless_user
+    user = create(:user, :passwordless, first_name: "Rae", last_name: "Auth")
     sign_in_via_form(user)
     expect(page).to have_css("#user-menu-button")
+    user
   end
 
   it "renders the interstitial accessibly in both themes (passwordless: email factor)" do
+    sign_in_passwordless_user
+
     visit new_settings_reauthentication_path
     expect(page).to have_text(I18n.t("settings.reauthentications.new.title"))
     expect(page).to have_button(I18n.t("settings.reauthentications.new.email_button"))
@@ -20,6 +21,8 @@ RSpec.describe "Re-authentication interstitial", type: :system do
   end
 
   it "emails a code and shows the code-entry field accessibly in both themes" do
+    user = sign_in_passwordless_user
+
     visit new_settings_reauthentication_path
     click_button I18n.t("settings.reauthentications.new.email_button")
     expect(page).to have_field(I18n.t("settings.reauthentications.new.code_label"))
@@ -34,6 +37,8 @@ RSpec.describe "Re-authentication interstitial", type: :system do
   end
 
   it "sends a new code from the code-entry state, keeping the field in place" do
+    sign_in_passwordless_user
+
     visit new_settings_reauthentication_path
     click_button I18n.t("settings.reauthentications.new.email_button")
     expect(page).to have_field(I18n.t("settings.reauthentications.new.code_label"))

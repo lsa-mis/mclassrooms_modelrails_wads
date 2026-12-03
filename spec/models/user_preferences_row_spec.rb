@@ -9,24 +9,33 @@ require "rails_helper"
 # writing right after sign_in_via_form) each inserted, and has_one then returned
 # whichever row it met first — the #949 flake.
 RSpec.describe User, "#preferences!" do
-  let(:user) { create(:user) }
-
   it "creates the row once and hands back the same row afterwards" do
+    user = create(:user)
+
     first = user.preferences!
+    again = user.preferences!
+    reloaded = User.find(user.id).preferences!
+
     expect(first).to be_persisted
-    expect(user.preferences!).to eq(first)
-    expect(User.find(user.id).preferences!).to eq(first)
+    expect(again).to eq(first)
+    expect(reloaded).to eq(first)
     expect(UserPreferences.where(user_id: user.id).count).to eq(1)
   end
 
   it "finds the row a racing writer inserted instead of inserting a second one" do
+    user = create(:user)
     raced = UserPreferences.create!(user: user)
-    expect(user.reload.preferences!).to eq(raced)
+
+    found = user.reload.preferences!
+
+    expect(found).to eq(raced)
     expect(UserPreferences.where(user_id: user.id).count).to eq(1)
   end
 
   it "is backed by a unique index, so a second row cannot exist" do
+    user = create(:user)
     user.preferences!
+
     expect { UserPreferences.insert!({ user_id: user.id, created_at: Time.current, updated_at: Time.current }) }
       .to raise_error(ActiveRecord::RecordNotUnique)
   end

@@ -158,18 +158,18 @@ RSpec.describe "Workspaces", type: :request do
     end
 
     describe "workspace creation disabled (TENANCY_WORKSPACE_CREATION=disabled)" do
-      before do
-        allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
-      end
-
       it "redirects GET /workspaces/new to root with an alert" do
+        allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
         signed_in_user
+
         get new_workspace_path
+
         expect(response).to redirect_to(root_path)
         expect(flash[:alert]).to eq(I18n.t("workspaces.creation_disabled"))
       end
 
       it "refuses POST /workspaces" do
+        allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
         signed_in_user
         expect {
           post workspaces_path, params: { workspace: { name: "Blocked Workspace" } }

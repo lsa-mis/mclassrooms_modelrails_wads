@@ -1,6 +1,8 @@
 class ApplicationController < ActionController::Base
   include Authenticatable
   include Reauthenticatable
+  # Declared here so it runs ahead of the onboarding gate.
+  before_action :require_code_of_conduct
   include RequiresOnboarding
   include Pundit::Authorization
   include Toastable
@@ -45,6 +47,19 @@ class ApplicationController < ActionController::Base
   end
 
   private
+
+  def require_code_of_conduct
+    return unless Rails.configuration.x.code_of_conduct.required
+    # Pages open to visitors skip authentication, so the session is loaded here or they'd pass unseen.
+    return unless resume_session && !Current.user.accepted_code_of_conduct?
+    return head(:forbidden) unless request.format.html?
+
+    redirect_to code_of_conduct_path, status: :see_other
+  end
+
+  def signups_open_for?(email)
+    signups_open? || SignupPolicy.allows_signup?(email: email)
+  end
 
   def resolve_pending_join_link
     return nil unless Current.user

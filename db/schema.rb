@@ -10,7 +10,21 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_09_25_134500) do
+ActiveRecord::Schema[8.2].define(version: 2026_11_30_230000) do
+  create_table "access_requests", force: :cascade do |t|
+    t.string "email_address", null: false
+    t.string "note"
+    t.datetime "admitted_at"
+    t.integer "admitted_by_id"
+    t.datetime "declined_at"
+    t.datetime "digested_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["admitted_by_id"], name: "index_access_requests_on_admitted_by_id"
+    t.index ["digested_at"], name: "index_access_requests_on_digested_at"
+    t.index ["email_address"], name: "index_access_requests_on_email_address", unique: true
+  end
+
   create_table "action_text_rich_texts", force: :cascade do |t|
     t.string "name", null: false
     t.text "body"
@@ -90,7 +104,6 @@ ActiveRecord::Schema[8.2].define(version: 2026_09_25_134500) do
   create_table "client_accesses", force: :cascade do |t|
     t.integer "project_id", null: false
     t.integer "user_id", null: false
-    t.string "company_name", null: false
     t.datetime "discarded_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
@@ -129,8 +142,8 @@ ActiveRecord::Schema[8.2].define(version: 2026_09_25_134500) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.string "project_role"
-    t.string "company_name"
     t.datetime "suppressed_at"
+    t.boolean "client", default: false, null: false
     t.index ["accepted_by_id"], name: "index_invitations_on_accepted_by_id"
     t.index ["email", "invitable_type", "invitable_id", "invited_by_id"], name: "index_invitations_pending_ghosts", unique: true, where: "status = 'pending' AND suppressed_at IS NOT NULL"
     t.index ["email", "invitable_type", "invitable_id"], name: "index_invitations_pending_live", unique: true, where: "status = 'pending' AND suppressed_at IS NULL"
@@ -326,6 +339,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_09_25_134500) do
     t.string "webauthn_handle"
     t.datetime "passkey_prompt_seen_at"
     t.datetime "suspended_at"
+    t.datetime "code_of_conduct_accepted_at"
     t.index ["email_address"], name: "index_users_on_email_address", unique: true
     t.index ["pending_email_token"], name: "index_users_on_pending_email_token", unique: true
     t.index ["personal_workspace_id"], name: "index_users_on_personal_workspace_id"
@@ -396,6 +410,7 @@ ActiveRecord::Schema[8.2].define(version: 2026_09_25_134500) do
     t.index ["suspended_at"], name: "index_workspaces_on_suspended_at"
   end
 
+  add_foreign_key "access_requests", "users", column: "admitted_by_id", on_delete: :nullify
   add_foreign_key "active_storage_attachments", "active_storage_blobs", column: "blob_id"
   add_foreign_key "active_storage_variant_records", "active_storage_blobs", column: "blob_id"
   add_foreign_key "activity_logs", "workspaces"

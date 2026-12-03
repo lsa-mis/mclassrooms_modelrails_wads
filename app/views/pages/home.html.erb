@@ -49,6 +49,11 @@
         <%= link_to t("pages.home.cta.button"), new_session_path,
               class: "btn-primary px-6 py-3 text-lg" %>
       </div>
+    <% elsif access_requests_offered? %>
+      <p class="mt-8">
+        <%= link_to t("access_requests.link"), new_access_request_path,
+              class: "inline-flex min-h-input items-center text-interactive underline hover:no-underline focus-ring rounded" %>
+      </p>
     <% end %>
   </div>
 <% end %>

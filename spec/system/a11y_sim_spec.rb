@@ -13,6 +13,10 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
     cdp_press(key)
   end
 
+  def simulate_development
+    allow(Rails.env).to receive(:development?).and_return(true)
+  end
+
   describe "outside development" do
     it "does not render the trigger" do
       visit new_session_path
@@ -22,9 +26,9 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
   end
 
   describe "in development" do
-    before { allow(Rails.env).to receive(:development?).and_return(true) }
-
     it "renders the trigger in the footer with the Normal mode label" do
+      simulate_development
+
       visit new_session_path
       within("footer") do
         expect(page).to have_content(I18n.t("a11y_sim.dev_badge"))
@@ -34,12 +38,16 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
     end
 
     it "is named by the words it shows, so the name follows the mode (WCAG 2.5.3 Label in Name)" do
+      simulate_development
+
       visit new_session_path
       expect(trigger_button[:"aria-label"]).to be_nil
       expect(trigger_button).to have_no_css("[aria-hidden='true']", text: I18n.t("a11y_sim.dev_badge"))
     end
 
     it "opens the menu when the trigger is clicked" do
+      simulate_development
+
       visit new_session_path
       dismiss_cookie_banner
       trigger_button.click
@@ -50,6 +58,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
     end
 
     it "applies the matching body class when a mode is selected" do
+      simulate_development
+
       visit new_session_path
       dismiss_cookie_banner
       trigger_button.click
@@ -63,6 +73,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
     # the DOM (so the CSS `filter: url(#...)` resolves) AND applies its body class.
     %i[protanopia tritanopia achromatopsia].each do |cvd|
       it "provides the #{cvd} color-vision filter (SVG matrix def + body class)" do
+        simulate_development
+
         visit new_session_path
         dismiss_cookie_banner
         expect(page).to have_css("filter#a11y-sim-#{cvd}", visible: :all)
@@ -73,6 +85,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
     end
 
     it "reveals a description tooltip on hover, wired via aria-describedby" do
+      simulate_development
+
       visit new_session_path
       dismiss_cookie_banner
       trigger_button.click
@@ -83,6 +97,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
     end
 
     it "closes the menu and clears the body class when returning to Normal" do
+      simulate_development
+
       visit new_session_path
       dismiss_cookie_banner
       trigger_button.click
@@ -96,6 +112,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
     end
 
     it "announces the selected mode to screen readers via an aria-live region" do
+      simulate_development
+
       visit new_session_path
       dismiss_cookie_banner
       trigger_button.click
@@ -106,6 +124,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
     end
 
     it "toggles the menu via the Ctrl/Cmd+Shift+A keyboard shortcut" do
+      simulate_development
+
       visit new_session_path
       dismiss_cookie_banner
       expect(page).to have_css("[role='menu'].hidden", visible: :all)
@@ -117,6 +137,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
     end
 
     it "falls back to Normal when asked to apply an invalid mode" do
+      simulate_development
+
       visit new_session_path
       dismiss_cookie_banner
       # Simulate a corrupted localStorage value, then ask the controller to re-apply.
@@ -129,6 +151,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
     end
 
     it "still applies filters when localStorage.setItem throws" do
+      simulate_development
+
       visit new_session_path
       dismiss_cookie_banner
       # Override setItem to throw, simulating Safari private-browsing quota error.
@@ -146,6 +170,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
 
     describe "keyboard navigation" do
       it "moves focus to the next item on ArrowDown" do
+        simulate_development
+
         visit new_session_path
         dismiss_cookie_banner
         trigger_button.click
@@ -154,6 +180,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
       end
 
       it "wraps focus to the last item when ArrowUp is pressed from the first item" do
+        simulate_development
+
         visit new_session_path
         dismiss_cookie_banner
         trigger_button.click
@@ -162,6 +190,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
       end
 
       it "jumps focus to the last item on End and first item on Home" do
+        simulate_development
+
         visit new_session_path
         dismiss_cookie_banner
         trigger_button.click
@@ -172,6 +202,8 @@ RSpec.describe "Accessibility simulation drop-up", type: :system do
       end
 
       it "closes the menu when Tab is pressed" do
+        simulate_development
+
         visit new_session_path
         dismiss_cookie_banner
         trigger_button.click

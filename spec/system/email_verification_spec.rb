@@ -1,9 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Email verification", type: :system do
-  let(:authentication) { create(:authentication) } # pending (verified_at nil)
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
   def tab_to_verify_button
     cdp_execute("document.activeElement && document.activeElement.blur()")
     reached = (1..10).any? do
@@ -14,6 +11,7 @@ RSpec.describe "Email verification", type: :system do
   end
 
   it "renders the confirmation accessibly in both themes and verifies nothing on GET" do
+    authentication = create(:authentication) # pending (verified_at nil)
     token = authentication.generate_token_for(:email_verification)
     visit email_verification_path(token: token)
 
@@ -26,6 +24,7 @@ RSpec.describe "Email verification", type: :system do
   end
 
   it "verifies and lands the user on the after-authentication page when the button is activated by keyboard" do
+    authentication = create(:authentication) # pending (verified_at nil)
     token = authentication.generate_token_for(:email_verification)
     visit email_verification_path(token: token)
 

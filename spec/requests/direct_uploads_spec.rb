@@ -9,8 +9,7 @@ require "rails_helper"
 # as the SQLite databases. DirectUploadsController shadows the engine route
 # with authentication + an allowlist + a byte-size cap + a rate limit.
 RSpec.describe "Direct uploads gate (SEC-7)", type: :request do
-  let(:user) { create(:user) }
-  let(:png_args) do
+  def png_args
     { filename: "a.png", byte_size: 1.megabyte, checksum: "abc123==", content_type: "image/png" }
   end
 
@@ -23,9 +22,9 @@ RSpec.describe "Direct uploads gate (SEC-7)", type: :request do
   end
 
   context "authenticated" do
-    before { sign_in(user) }
-
     it "mints a blob and a signed direct-upload URL for an allowed image type" do
+      sign_in(create(:user))
+
       expect {
         post rails_direct_uploads_path, params: { blob: png_args }
       }.to change { ActiveStorage::Blob.count }.by(1)
@@ -36,6 +35,8 @@ RSpec.describe "Direct uploads gate (SEC-7)", type: :request do
     end
 
     it "accepts application/pdf (documents are the editor's point)" do
+      sign_in(create(:user))
+
       expect {
         post rails_direct_uploads_path,
              params: { blob: png_args.merge(filename: "a.pdf", content_type: "application/pdf") }
@@ -43,6 +44,8 @@ RSpec.describe "Direct uploads gate (SEC-7)", type: :request do
     end
 
     it "rejects a disallowed content type with 422 and no blob row" do
+      sign_in(create(:user))
+
       expect {
         post rails_direct_uploads_path,
              params: { blob: png_args.merge(filename: "a.zip", content_type: "application/zip") }
@@ -53,6 +56,8 @@ RSpec.describe "Direct uploads gate (SEC-7)", type: :request do
     end
 
     it "rejects an over-cap declared byte_size with 422 and no blob row" do
+      sign_in(create(:user))
+
       expect {
         post rails_direct_uploads_path,
              params: { blob: png_args.merge(byte_size: 11.megabytes) }
@@ -63,6 +68,7 @@ RSpec.describe "Direct uploads gate (SEC-7)", type: :request do
     end
 
     it "rate limits uploads per user" do
+      sign_in(create(:user))
       allow(Rails.cache).to receive(:increment).and_return(21)
 
       post rails_direct_uploads_path, params: { blob: png_args }

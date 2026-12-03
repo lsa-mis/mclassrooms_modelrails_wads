@@ -51,6 +51,9 @@ end
 Capybara.default_driver = :rack_test
 Capybara.javascript_driver = :cuprite
 
+# Semantic selectors match a control named only by aria-label.
+Capybara.enable_aria_label = true
+
 # Capybara ships a 2-second default. Four RSpec workers per CI shard — eighteen
 # in the Lefthook pre-push run — each drive their own headless Chrome, and 2s
 # loses against that contention: the suite had accumulated 46 hand-tuned

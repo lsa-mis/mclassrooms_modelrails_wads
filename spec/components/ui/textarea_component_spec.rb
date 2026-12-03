@@ -8,7 +8,7 @@ RSpec.describe UI::TextareaComponent, type: :component do
       name: "post[body]", value: "Hello", required: true, invalid: true, describedby: "post_body-error"
     ))
 
-    ta = page.find("textarea")
+    ta = page.find(:field, type: "textarea")
     expect(ta.text.strip).to eq("Hello")
     expect(ta[:name]).to eq("post[body]")
     expect(ta["aria-required"]).to eq("true")
@@ -21,7 +21,7 @@ RSpec.describe UI::TextareaComponent, type: :component do
   it "uses the gem's base chrome and block content by default (standalone)" do
     render_inline(described_class.new(name: "q")) { "typed" }
 
-    ta = page.find("textarea")
+    ta = page.find(:field, type: "textarea")
     expect(ta.text.strip).to eq("typed")
     expect(ta[:class]).to include("rounded-md", "border")
     expect(ta[:class]).not_to include("form-field")

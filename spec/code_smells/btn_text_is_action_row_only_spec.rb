@@ -12,7 +12,7 @@ require "rails_helper"
 # "Skip", "Dismiss"). That argument holds in an action row and nowhere else,
 # which is what the second example fences.
 RSpec.describe "btn-text is action-row-only" do
-  let(:application_css) { File.read(Rails.root.join("app/assets/tailwind/application.css")) }
+  def application_css = File.read(Rails.root.join("app/assets/tailwind/application.css"))
 
   # Walk from `.btn-text {` to its matching close brace. Matching on the exact
   # declaration string keeps `.btn-text-icon {` out of the result. Comments are
@@ -37,15 +37,16 @@ RSpec.describe "btn-text is action-row-only" do
   end
 
   describe "the .btn-text rule" do
-    subject(:block) { rule_block(application_css, ".btn-text") }
-
     it "is found, so the absence assertions below scan something real" do
-      # Positive control. Without it a renamed class turns every "does not
-      # contain" below into a vacuous pass on nil.
+      # Positive control: a renamed class would turn each "does not contain" below into a pass on nil.
+      block = rule_block(application_css, ".btn-text")
+
       expect(block).to include("focus-ring")
     end
 
     it "does not underline" do
+      block = rule_block(application_css, ".btn-text")
+
       expect(block).not_to include("underline"),
         "`.btn-text` declares an underline again. Underline is reserved for " \
         "in-prose links (#772) — it is the one affordance that distinguishes a " \
@@ -53,9 +54,9 @@ RSpec.describe "btn-text is action-row-only" do
     end
 
     it "carries a hover cue that is not the removal of an underline" do
-      # hover:no-underline was the old cue, and it is a latent 1.4.1: in prose
-      # it strips the only non-color affordance exactly when the pointer is on
-      # the control.
+      # hover:no-underline was a latent 1.4.1: in prose it strips the only non-color affordance on hover.
+      block = rule_block(application_css, ".btn-text")
+
       expect(block).not_to include("hover:no-underline")
       expect(block).to include("hover:bg-"),
         "`.btn-text` needs a visible hover cue. With the underline gone, a " \

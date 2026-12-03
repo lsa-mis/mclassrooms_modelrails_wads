@@ -16,7 +16,7 @@ require "rails_helper"
 RSpec.describe "Kamal secrets files hold references, never literals" do
   # Every secrets file Kamal would read: Kamal::Secrets#secrets_filenames is
   # ["<path>-common", "<path>[.<destination>]"], default path ".kamal/secrets".
-  let(:secrets_files) { Dir[Rails.root.join(".kamal/secrets*")].sort }
+  def secrets_files = Dir[Rails.root.join(".kamal/secrets*")].sort
 
   # CleanGitEnv::HASH: a spawn that inherits GIT_DIR answers for whatever
   # repository that points at — from a git hook, not this one (#789, #1056).
@@ -31,8 +31,9 @@ RSpec.describe "Kamal secrets files hold references, never literals" do
   end
 
   it "assigns every key a $-reference, never an inline value" do
+    secrets = secrets_files
     scanned = 0
-    violations = secrets_files.flat_map do |file|
+    violations = secrets.flat_map do |file|
       next [] unless tracked?(file)
 
       scanned += 1
@@ -52,7 +53,7 @@ RSpec.describe "Kamal secrets files hold references, never literals" do
 
     # POSITIVE CONTROL: a failing `git ls-files` would empty the scan (#1056).
     expect(scanned).to be_positive,
-      "no Kamal secrets file was actually scanned: #{secrets_files.size} file(s) found, all skipped " \
+      "no Kamal secrets file was actually scanned: #{secrets.size} file(s) found, all skipped " \
       "as untracked. If `git ls-files` is failing, this guard is not checking anything."
 
     expect(violations).to be_empty, <<~MESSAGE

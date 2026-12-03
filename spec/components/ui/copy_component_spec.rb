@@ -3,19 +3,19 @@
 require "rails_helper"
 
 RSpec.describe UI::CopyComponent, type: :component do
-  let(:url) { "https://example.test/invitations/abc123/accept" }
+  def invitation_url = "https://example.test/invitations/abc123/accept"
 
   def render_copy(**opts)
-    render_inline(described_class.new(value: url, label: "Invitation link", **opts))
+    render_inline(described_class.new(value: invitation_url, label: "Invitation link", **opts))
   end
 
   it "renders the readonly value with a real label and the outline/neutral trigger" do
     render_copy
 
-    expect(page).to have_css("input[readonly][data-copy-target='source'][value='#{url}']")
+    expect(page).to have_css("input[readonly][data-copy-target='source'][value='#{invitation_url}']")
     expect(page).not_to have_css("input[name]")
     id = page.find("input[data-copy-target='source']")[:id]
-    expect(page).to have_css("label[for='#{id}']", text: "Invitation link")
+    expect(page).to have_selector(:label, text: "Invitation link", for: id)
     expect(page).to have_css("button.btn-secondary[aria-label='Copy Invitation link'][data-action='copy#copy']", text: "Copy")
   end
 

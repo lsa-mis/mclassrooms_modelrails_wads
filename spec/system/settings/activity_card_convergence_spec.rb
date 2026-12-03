@@ -8,10 +8,8 @@ require "rails_helper"
 # 20px row inset, a shared text left edge), never a Tailwind class name: the
 # classes are the implementation, and a fork restyles them first.
 RSpec.describe "Settings sessions — card convergence", type: :system do
-  let(:user) { create(:user, first_name: "Sam", last_name: "Session") }
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
-  before do
+  def sign_in_user_with_device_and_activity
+    user = create(:user, first_name: "Sam", last_name: "Session")
     sign_in_via_form(user)
     expect(page).to have_css("#user-menu-button")
     user.sessions.create!(user_agent: "Mozilla/5.0 (Windows NT 10.0) Firefox/130.0", ip_address: "10.0.0.8")
@@ -19,6 +17,8 @@ RSpec.describe "Settings sessions — card convergence", type: :system do
   end
 
   it "stacks an activity row's label above its timestamp at phone width" do
+    sign_in_user_with_device_and_activity
+
     with_viewport(320, 800) do
       visit settings_sessions_path
       expect(page).to have_css("[data-testid='account-activity-item']")
@@ -46,6 +46,8 @@ RSpec.describe "Settings sessions — card convergence", type: :system do
   end
 
   it "gives an activity row the canonical card rhythm and hierarchy at desktop" do
+    sign_in_user_with_device_and_activity
+
     visit settings_sessions_path
     expect(page).to have_css("[data-testid='account-activity-item']")
 
@@ -93,6 +95,8 @@ RSpec.describe "Settings sessions — card convergence", type: :system do
   end
 
   it "shares one text left edge between the device list and the activity card" do
+    sign_in_user_with_device_and_activity
+
     visit settings_sessions_path
     expect(page).to have_css("[data-testid='account-activity-item']")
 
@@ -111,13 +115,14 @@ RSpec.describe "Settings sessions — card convergence", type: :system do
   end
 
   it "gives the device list its own heading, in a card, accessibly in both themes" do
+    sign_in_user_with_device_and_activity
+
     visit settings_sessions_path
 
     device_section = page.find("[data-testid='device-list']").find(:xpath, "ancestor::section[1]")
-    expect(device_section).to have_css("h2", text: I18n.t("settings.sessions.index.devices_heading"))
+    expect(device_section).to have_selector(:element, "h2", text: I18n.t("settings.sessions.index.devices_heading"))
 
     page.execute_script("document.querySelectorAll('[data-controller=\"toast-pill\"], [data-controller=\"toast-card\"]').forEach(el => el.remove())")
-    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
     expect(axe_clean_in_both_themes?(axe_options)).to be(true),
       "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
   end

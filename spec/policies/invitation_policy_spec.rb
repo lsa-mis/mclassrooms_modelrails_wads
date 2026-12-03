@@ -1,68 +1,83 @@
 require "rails_helper"
 
 RSpec.describe InvitationPolicy do
-  let(:workspace) { create(:workspace) }
-  let(:invitation) { create(:invitation, invitable: workspace) }
-
-  before { Current.workspace = workspace }
+  def policy_for_member(*traits)
+    workspace = create(:workspace)
+    Current.workspace = workspace
+    user = create(:user)
+    create(:membership, *traits, user: user, workspace: workspace)
+    described_class.new(user, create(:invitation, invitable: workspace))
+  end
 
   describe "for owner" do
-    let(:user) { create(:user) }
-    before { create(:membership, :owner, user: user, workspace: workspace) }
-
     it "allows index" do
-      expect(described_class.new(user, invitation).index?).to be true
+      policy = policy_for_member(:owner)
+
+      expect(policy.index?).to be true
     end
 
     it "allows create" do
-      expect(described_class.new(user, invitation).create?).to be true
+      policy = policy_for_member(:owner)
+
+      expect(policy.create?).to be true
     end
 
     it "allows destroy" do
-      expect(described_class.new(user, invitation).destroy?).to be true
+      policy = policy_for_member(:owner)
+
+      expect(policy.destroy?).to be true
     end
 
     it "allows resend" do
-      expect(described_class.new(user, invitation).resend?).to be true
+      policy = policy_for_member(:owner)
+
+      expect(policy.resend?).to be true
     end
   end
 
   describe "for member" do
-    let(:user) { create(:user) }
-    before { create(:membership, user: user, workspace: workspace) }
-
     it "allows index" do
-      expect(described_class.new(user, invitation).index?).to be true
+      policy = policy_for_member
+
+      expect(policy.index?).to be true
     end
 
     it "denies create" do
-      expect(described_class.new(user, invitation).create?).to be false
+      policy = policy_for_member
+
+      expect(policy.create?).to be false
     end
 
     it "denies destroy" do
-      expect(described_class.new(user, invitation).destroy?).to be false
+      policy = policy_for_member
+
+      expect(policy.destroy?).to be false
     end
   end
 
   describe "for viewer" do
-    let(:user) { create(:user) }
-    let(:viewer_role) { Role.find_or_create_by!(slug: "viewer", workspace_id: nil) { |r| r.name = "Viewer" } }
-    before { create(:membership, user: user, workspace: workspace, role: viewer_role) }
-
     it "allows index" do
-      expect(described_class.new(user, invitation).index?).to be true
+      policy = policy_for_member(:viewer)
+
+      expect(policy.index?).to be true
     end
 
     it "denies create" do
-      expect(described_class.new(user, invitation).create?).to be false
+      policy = policy_for_member(:viewer)
+
+      expect(policy.create?).to be false
     end
 
     it "denies destroy" do
-      expect(described_class.new(user, invitation).destroy?).to be false
+      policy = policy_for_member(:viewer)
+
+      expect(policy.destroy?).to be false
     end
 
     it "denies resend" do
-      expect(described_class.new(user, invitation).resend?).to be false
+      policy = policy_for_member(:viewer)
+
+      expect(policy.resend?).to be false
     end
   end
 end

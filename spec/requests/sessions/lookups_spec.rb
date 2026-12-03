@@ -7,6 +7,7 @@ RSpec.describe "Session Lookups", type: :request do
   describe "POST /session/lookup (passwordless-first)" do
     it "sends a magic link to a password user instead of going straight to the password form" do
       user = create(:user) # has a password
+
       expect {
         post session_lookup_path, params: { email_address: user.email_address }
       }.to change { MagicLinkToken.where(email: user.email_address).count }.by(1)
@@ -15,7 +16,8 @@ RSpec.describe "Session Lookups", type: :request do
     end
 
     it "sends nothing to a new email when signups are closed, and says what it says to a known one" do
-      allow_any_instance_of(Sessions::LookupsController).to receive(:signups_open?).and_return(false)
+      stub_signup_mode(:invite_only)
+
       expect {
         post session_lookup_path, params: { email_address: "newcomer@example.com" }
       }.not_to change(MagicLinkToken, :count)
@@ -26,9 +28,9 @@ RSpec.describe "Session Lookups", type: :request do
 
   describe "POST /session/lookup (smart routing)" do
     context "user with password" do
-      let(:user) { create(:user) }
-
       it "returns check_email with secondary password link (passwordless-first)" do
+        user = create(:user)
+
         post session_lookup_path, params: { email_address: user.email_address }
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(I18n.t("sessions.check_email.title"))
@@ -36,6 +38,8 @@ RSpec.describe "Session Lookups", type: :request do
       end
 
       it "offers the password form inline, so the address never travels in a URL" do
+        user = create(:user)
+
         post session_lookup_path, params: { email_address: user.email_address }
         page = Capybara.string(response.body)
         expect(page).to have_css("details form[action='#{session_path}']", visible: :all)
@@ -44,16 +48,20 @@ RSpec.describe "Session Lookups", type: :request do
     end
 
     context "user without password" do
-      let(:user) { create(:user) }
-
-      before { user.update_column(:password_digest, nil) }
+      def passwordless_user
+        create(:user).tap { |user| user.update_column(:password_digest, nil) }
+      end
 
       it "offers the password form all the same, so the page says nothing about who holds one" do
+        user = passwordless_user
+
         post session_lookup_path, params: { email_address: user.email_address }
         expect(response.body).to include(I18n.t("sessions.check_email.use_password"))
       end
 
       it "shows check email confirmation inline" do
+        user = passwordless_user
+
         post session_lookup_path, params: { email_address: user.email_address }
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(I18n.t("sessions.check_email.title"))
@@ -65,7 +73,8 @@ RSpec.describe "Session Lookups", type: :request do
 
     context "non-existent email" do
       it "shows check email when signups are open (no information leakage)" do
-        allow_any_instance_of(Sessions::LookupsController).to receive(:signups_open?).and_return(true)
+        stub_signup_mode(:open)
+
         post session_lookup_path, params: { email_address: "ghost@example.com" }
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(I18n.t("sessions.check_email.title"))
@@ -74,11 +83,54 @@ RSpec.describe "Session Lookups", type: :request do
       end
 
       it "shows the same check email page inside the frame when signups are closed" do
-        allow_any_instance_of(Sessions::LookupsController).to receive(:signups_open?).and_return(false)
+        stub_signup_mode(:invite_only)
+
         post session_lookup_path, params: { email_address: "ghost@example.com" }
         expect(response).to have_http_status(:ok)
         frame = Capybara.string(response.body).find("turbo-frame#sign_in_form", visible: :all)
         expect(frame).to have_text(I18n.t("sessions.check_email.title"))
+      end
+    end
+
+    context "an address with an access request, under invite-only sign-up" do
+      def invite_only_with_access_requests
+        stub_signup_mode(:invite_only)
+        stub_access_requests
+      end
+
+      around do |example|
+        original = Rails.cache
+        Rails.cache = ActiveSupport::Cache::MemoryStore.new
+        example.run
+      ensure
+        Rails.cache = original
+      end
+
+      it "sends a registration link each time an admitted address asks, 20 minutes apart" do
+        email = "admitted@example.com"
+        invite_only_with_access_requests
+        create(:access_request, email_address: email, admitted_at: Time.current)
+
+        expect {
+          post session_lookup_path, params: { email_address: email }
+        }.to have_enqueued_mail(MagicLinkMailer, :registration_link)
+
+        travel 20.minutes
+        expect {
+          post session_lookup_path, params: { email_address: email }
+        }.to have_enqueued_mail(MagicLinkMailer, :registration_link)
+        expect(response.body).to include(I18n.t("sessions.check_email.title"))
+      end
+
+      it "sends nothing while the request is pending" do
+        email = "admitted@example.com"
+        invite_only_with_access_requests
+        create(:access_request, email_address: email)
+
+        expect {
+          post session_lookup_path, params: { email_address: email }
+        }.not_to have_enqueued_mail(MagicLinkMailer)
+        expect(response.body).to include(I18n.t("sessions.check_email.title"))
       end
     end
 

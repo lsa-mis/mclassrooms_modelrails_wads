@@ -6,11 +6,12 @@ require "rails_helper"
 # semantics, pinned on notification preferences — the settings page that
 # renders every variant (plain, help-text, disabled always-on).
 RSpec.describe "Toggle semantics (notification preferences)", type: :system do
-  let(:user) { create(:user) }
-  let(:security_name) { "notification_preferences[notification_types][security]" }
+  def security_name
+    "notification_preferences[notification_types][security]"
+  end
 
-  before do
-    sign_in_via_form(user)
+  def sign_in_and_open_notification_preferences
+    sign_in_via_form(create(:user))
     visit edit_settings_notification_preferences_path
   end
 
@@ -19,6 +20,8 @@ RSpec.describe "Toggle semantics (notification preferences)", type: :system do
   end
 
   it "gives the security toggle an accessible name equal to the row title — help text described, never doubled in" do
+    sign_in_and_open_notification_preferences
+
     title = I18n.t("notifications.preferences.notification_types.items.security.title")
     expect(security_input["aria-label"]).to eq(title)
 
@@ -30,6 +33,8 @@ RSpec.describe "Toggle semantics (notification preferences)", type: :system do
   end
 
   it "keeps the always-on row discoverable: aria-disabled and focusable, not natively disabled" do
+    sign_in_and_open_notification_preferences
+
     expect(security_input["aria-disabled"]).to eq("true")
     expect(security_input.disabled?).to be(false)
 
@@ -38,12 +43,16 @@ RSpec.describe "Toggle semantics (notification preferences)", type: :system do
   end
 
   it "blocks interaction on the aria-disabled toggle — checked state survives a click" do
+    sign_in_and_open_notification_preferences
+
     expect(security_input).to be_checked
     page.execute_script("document.querySelector(\"input[name='#{security_name}']\").click()")
     expect(security_input).to be_checked
   end
 
   it "still allows toggling an enabled row" do
+    sign_in_and_open_notification_preferences
+
     mentions_name = "notification_preferences[notification_types][account_access]"
     input = find("input[name='#{mentions_name}'][type='checkbox']", visible: :all)
     initial = input.checked?
@@ -52,6 +61,8 @@ RSpec.describe "Toggle semantics (notification preferences)", type: :system do
   end
 
   it "passes axe in both themes with the new toggle markup" do
+    sign_in_and_open_notification_preferences
+
     scope = [ "#main-content" ]
     expect(axe_clean_in_both_themes?(include: scope)).to(
       be(true),

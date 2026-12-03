@@ -6,7 +6,7 @@ RSpec.describe UI::SearchInputComponent, type: :component do
   it "renders a search input" do
     render_inline(described_class.new(name: "q"))
 
-    expect(page).to have_css("input[type='search']")
+    expect(page).to have_field(type: "search")
   end
 
   # A search input needs an accessible name. We supply one via aria-label with an
@@ -14,7 +14,7 @@ RSpec.describe UI::SearchInputComponent, type: :component do
   it "has an accessible name via aria-label" do
     render_inline(described_class.new(name: "q"))
 
-    label = page.find("input[type='search']")["aria-label"]
+    label = page.find(:field, type: "search")["aria-label"]
 
     expect(label).not_to be_nil
     expect(label.to_s).not_to be_empty
@@ -93,7 +93,7 @@ RSpec.describe UI::SearchInputComponent, type: :component do
   it "resolves the default placeholder via i18n" do
     render_inline(described_class.new(name: "q"))
 
-    placeholder = page.find("input[type='search']")["placeholder"]
+    placeholder = page.find(:field, type: "search")["placeholder"]
 
     expect(placeholder).not_to be_nil
     expect(placeholder.to_s).not_to be_empty

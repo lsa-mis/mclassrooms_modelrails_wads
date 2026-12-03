@@ -8,7 +8,7 @@ RSpec.describe UI::FileInputComponent, type: :component do
       name: "user[avatar]", accept: "image/*", invalid: true, describedby: "user_avatar-error"
     ))
 
-    inp = page.find("input[type=file]")
+    inp = page.find_field(type: "file")
     expect(inp[:name]).to eq("user[avatar]")
     expect(inp[:accept]).to eq("image/*")
     expect(inp["aria-invalid"]).to eq("true")

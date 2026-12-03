@@ -193,9 +193,9 @@ RSpec.describe "Code smell: forms inside Turbo frames" do
     bare.reject { |entry| frame_targeting_is_deliberate.key?(entry[:site]) }
   end
 
-  let(:found) { census.call }
-
   it "every form inside a Turbo frame either escapes to _top, names its frame, or is a reviewed exception" do
+    found = census.call
+
     offenders = unabsolved.call(found[:bare]).map { |e| e[:site] }
 
     expect(offenders).to match_array(unfixed_offenders.keys),
@@ -215,6 +215,8 @@ RSpec.describe "Code smell: forms inside Turbo frames" do
   # walker silently sees nothing — the failure mode that makes a green code
   # smell spec worthless.
   it "sees the two invitation-row buttons that #1038 fixed" do
+    found = census.call
+
     expect(found[:top].map { |e| e[:site] }).to include(
       "app/views/workspaces/members/_invitation_row.html.erb button_to workspace_invitation_resend_path",
       "app/views/workspaces/members/_invitation_row.html.erb button_to workspace_invitation_path"
@@ -235,6 +237,8 @@ RSpec.describe "Code smell: forms inside Turbo frames" do
   end
 
   it "sees the members search form deliberately targeting its own frame" do
+    found = census.call
+
     search = found[:named].find { |e| e[:site].start_with?("app/views/workspaces/members/index.html.erb") }
 
     expect(search).to be_present,
@@ -246,6 +250,8 @@ RSpec.describe "Code smell: forms inside Turbo frames" do
   # Census for #1051's trigger: the guard trusts a quoted frame target, which holds
   # only while one site names a frame. A second site fails here.
   it "has exactly one form naming its frame, and that name is its own frame" do
+    found = census.call
+
     named = found[:named].map { |entry| [ entry[:site], entry[:frame] ] }
 
     expect(named.size).to eq(1),
@@ -259,6 +265,8 @@ RSpec.describe "Code smell: forms inside Turbo frames" do
   end
 
   it "reaches forms in partials rendered inside a frame, not just the frame's own template" do
+    found = census.call
+
     reached = (found[:top] + found[:named] + found[:bare]).map { |e| e[:site] }
 
     expect(reached).to include(a_string_starting_with("app/views/workspaces/members/_invitation_row.html.erb"))
@@ -266,6 +274,8 @@ RSpec.describe "Code smell: forms inside Turbo frames" do
   end
 
   it "keeps every exception and ledger entry pointed at the exact form it names" do
+    found = census.call
+
     all_sites = (found[:top] + found[:named] + found[:bare]).map { |e| e[:site] }
 
     (frame_targeting_is_deliberate.keys + unfixed_offenders.keys).each do |site|

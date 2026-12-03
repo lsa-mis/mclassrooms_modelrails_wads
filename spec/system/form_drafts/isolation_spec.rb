@@ -1,10 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "Form draft isolation", type: :system do
-  let(:user)  { create(:user) }
-  let(:other) { create(:user) }
-
   it "keeps two forms on one page isolated" do
+    user = create(:user)
     sign_in_via_form(user)
     visit "/draft_harness"
     fill_in "Title", with: "Main only"
@@ -21,6 +19,8 @@ RSpec.describe "Form draft isolation", type: :system do
   # SINGLE Capybara session on purpose (panel finding): using_session opens a
   # separate browser context with separate localStorage and passes vacuously.
   it "hides and sweeps user A's draft when user B signs in on the same browser" do
+    user = create(:user)
+    other = create(:user)
     sign_in_via_form(user)
     visit "/draft_harness"
     fill_in "Title", with: "User A private"
@@ -49,6 +49,7 @@ RSpec.describe "Form draft isolation", type: :system do
   end
 
   it "expires drafts after the window (Date.now override, not timing races)" do
+    user = create(:user)
     sign_in_via_form(user)
     visit "/draft_harness"
     fill_in "Title", with: "Old draft"
@@ -69,6 +70,7 @@ RSpec.describe "Form draft isolation", type: :system do
   end
 
   it "disarms a stale tab when the draft is cleared in another tab" do
+    user = create(:user)
     sign_in_via_form(user)
     visit "/draft_harness"
     fill_in "Title", with: "Two tabs"
@@ -91,6 +93,7 @@ RSpec.describe "Form draft isolation", type: :system do
   end
 
   it "keeps new-vs-edit drafts separate on the project forms" do
+    user = create(:user)
     # Pure fallback-chain contract via the harness ids (kept alongside the
     # concrete real-form proof below).
     sign_in_via_form(user)
@@ -106,6 +109,7 @@ RSpec.describe "Form draft isolation", type: :system do
   # round_trip_spec's adoption note), so a draft typed on /new must never
   # surface — or leave an entry under — the /edit key for an existing project.
   it "keeps a projects/new draft from surfacing on projects/edit for an existing project" do
+    user = create(:user)
     workspace = user.personal_workspace
     existing_project = create(:project, workspace: workspace, created_by: user, name: "Existing Project")
 

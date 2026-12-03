@@ -136,6 +136,20 @@ class User < ApplicationRecord
     passkey_prompt_seen_at.nil? && webauthn_credentials.kept.none?
   end
 
+  # to_date takes the date quoted or not, since YAML reads an unquoted one as a Date.
+  def self.code_of_conduct_revised_on
+    I18n.t("code_of_conduct.revised_on").to_date
+  end
+
+  # Asked again once the words are revised; see config/locales/en/code_of_conduct.en.yml.
+  def accepted_code_of_conduct?
+    code_of_conduct_accepted_at.present? && code_of_conduct_accepted_at.to_date >= self.class.code_of_conduct_revised_on
+  end
+
+  def accept_code_of_conduct!
+    update!(code_of_conduct_accepted_at: Time.current)
+  end
+
   # Opaque, stable WebAuthn user handle — never the integer PK (FIDO guidance).
   # Lazily generated on first enrollment; race-safe via the unique index + retry.
   def webauthn_handle!

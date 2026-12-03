@@ -14,7 +14,7 @@ require "rails_helper"
 # zero sources (page floats flush under the header) and two sources
 # (compounding) — caught by CI going forward.
 RSpec.describe "Settings page top-level padding" do
-  let(:settings_view_files) do
+  def settings_view_files
     Dir[Rails.root.join("app/views/settings/**/*.html.erb")].reject { |f| File.basename(f).start_with?("_") }
   end
 

@@ -10,13 +10,13 @@ RSpec.describe "action_text rake tasks" do
   end
 
   describe "action_text:clear_filename_alts" do
-    let(:blob) do
+    def image_blob
       ActiveStorage::Blob.create_and_upload!(io: Rails.root.join("spec/fixtures/files/avatar.png").open,
         filename: "IMG_2034.JPG", content_type: "image/png")
     end
 
     def document_with(alt:)
-      attachment = ActionText::Attachment.from_attachable(blob, **{ alt: alt }.compact).to_html
+      attachment = ActionText::Attachment.from_attachable(image_blob, **{ alt: alt }.compact).to_html
       create(:document, body: "<p>Trip</p>#{attachment}<p>end</p>")
     end
 
@@ -66,6 +66,7 @@ RSpec.describe "action_text rake tasks" do
 
       expect { run_task("action_text:clear_filename_alts") }
         .not_to(change { [ rich_text.reload.updated_at, document.reload.updated_at ] })
+
       expect(attachment_node(document)["alt"]).to be_nil
     end
 

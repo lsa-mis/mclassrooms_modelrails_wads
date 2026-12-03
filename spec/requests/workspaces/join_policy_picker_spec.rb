@@ -91,7 +91,7 @@ RSpec.describe "Workspace settings — join-policy picker", type: :request do
   context "when the open-link strategy is not permitted (the default)" do
     it "disables that option and explains why in its description, not its name" do
       workspace = signed_in_owner_workspace
-    page = doc(workspace)
+      page = doc(workspace)
       open_link = radio(page, "open_link")
 
       expect(open_link).to be_disabled
@@ -106,18 +106,17 @@ RSpec.describe "Workspace settings — join-policy picker", type: :request do
 
     it "still offers invite, enabled" do
       workspace = signed_in_owner_workspace
-    page = doc(workspace)
+      page = doc(workspace)
 
       expect(radio(page, "invite")).not_to be_disabled
     end
   end
 
   context "when the operator has opted the instance into open link" do
-    before { permit_open_link }
-
     it "leaves the option enabled and says nothing about it being unavailable" do
+      permit_open_link
       workspace = signed_in_owner_workspace
-    page = doc(workspace)
+      page = doc(workspace)
 
       expect(radio(page, "open_link")).not_to be_disabled
       expect(page).to have_no_text(t("open_link_disabled_explanation"))

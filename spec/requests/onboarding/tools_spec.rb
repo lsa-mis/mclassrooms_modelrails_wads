@@ -1,8 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Onboarding · tools step", type: :request do
-  before { allow(TenancyConfig).to receive(:onboarding).and_return(:none) }
-
   def tools_step_project
     workspace = create(:workspace)
     project = create(:project, workspace: workspace)
@@ -25,9 +23,12 @@ RSpec.describe "Onboarding · tools step", type: :request do
   end
 
   it "renders the tools step when the registry offers more than one tool" do
+    configure_onboarding
     tools_step_project
+
     with_two_tools do
       get new_onboarding_tools_path
+
       expect(response).to have_http_status(:ok)
     end
   end
@@ -35,9 +36,12 @@ RSpec.describe "Onboarding · tools step", type: :request do
   # #692: the stepper must name the screen you're on — this page rendered
   # current: :team (the NEXT screen) in a 3-step stepper with no Tools entry.
   it "marks Tools as the current step, between Project and Team" do
+    configure_onboarding
     tools_step_project
+
     with_two_tools do
       get new_onboarding_tools_path
+
       doc = Nokogiri::HTML(response.body)
       current = doc.at_css("[aria-current='step']")
       current_step = current.ancestors("li").first || current.parent
@@ -48,27 +52,33 @@ RSpec.describe "Onboarding · tools step", type: :request do
   end
 
   it "saves the selected tools and advances to the team step" do
+    configure_onboarding
     project = tools_step_project
+
     with_two_tools do
       post onboarding_tools_path, params: { project: { enabled_tools: [ "docs" ] } }
+
       expect(project.reload.enabled_tools).to eq([ "docs" ])
       expect(response).to redirect_to(new_onboarding_team_path)
     end
   end
 
   it "project create skips the tools step when only one tool is toggleable" do
+    configure_onboarding
     tools_step_project
-    # Default registry (docs only) → project#create goes straight to team.
-    get new_onboarding_project_path
+
     post onboarding_project_path, params: { project: { name: "Acme Website" } }
+
     expect(response).to redirect_to(new_onboarding_team_path)
   end
 
   it "project create routes through the tools step when >1 tool is toggleable" do
+    configure_onboarding
     tools_step_project
+
     with_two_tools do
-      get new_onboarding_project_path
       post onboarding_project_path, params: { project: { name: "Acme Two" } }
+
       expect(response).to redirect_to(new_onboarding_tools_path)
     end
   end

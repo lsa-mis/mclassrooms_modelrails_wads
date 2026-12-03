@@ -6,18 +6,26 @@ require "rails_helper"
 # users at a fork-specific home (a dashboard, a profile). (organizer-onboarding
 # design, Template BLOCKERS.)
 RSpec.describe "Authenticated landing seam", type: :request do
-  let(:user) { create(:user) }
+  def sign_in_with_password(user)
+    post session_path, params: { email_address: user.email_address, password: "SecureP@ssw0rd123!" }
+  end
 
   describe "default destination after sign-in" do
     it "lands on root when there is no saved return_to" do
-      post session_path, params: { email_address: user.email_address, password: "SecureP@ssw0rd123!" }
+      user = create(:user)
+
+      sign_in_with_password(user)
+
       expect(response).to redirect_to(root_url)
     end
 
     it "still honors a saved return_to over the home default" do
+      user = create(:user)
       get edit_settings_profile_path
       expect(response).to redirect_to(new_session_path)
-      post session_path, params: { email_address: user.email_address, password: "SecureP@ssw0rd123!" }
+
+      sign_in_with_password(user)
+
       expect(response).to redirect_to(edit_settings_profile_url)
     end
   end
@@ -43,10 +51,11 @@ RSpec.describe "Authenticated landing seam", type: :request do
     # landing is dispatched BY METHOD NAME — a fork's override is honoured only
     # while the call stays dynamic.
     it "sends a real sign-in wherever a fork points authenticated_home_path" do
+      user = create(:user)
       allow_any_instance_of(SessionsController)
         .to receive(:authenticated_home_path).and_return(page_path(:about))
 
-      post session_path, params: { email_address: user.email_address, password: "SecureP@ssw0rd123!" }
+      sign_in_with_password(user)
 
       expect(response).to redirect_to(page_url(:about))
     end

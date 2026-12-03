@@ -4,24 +4,42 @@ require "rails_helper"
 # must not disclose the workspace's name. The name appears once the recipient
 # opens the accept/decline page — a deliberate, single exposure point.
 RSpec.describe "neutral invitation copy", type: :mailer do
-  let(:inviter) { create(:user) }
-  let(:workspace) { create(:workspace, name: "Distinctive Secret Cabal") }
-  let(:invitation) do
+  def secret_workspace
+    create(:workspace, name: "Distinctive Secret Cabal")
+  end
+
+  def workspace_invitation(workspace)
     create(:invitation, invitable: workspace, email: "invitee@example.test",
-                        invited_by: inviter)
+                        invited_by: create(:user))
+  end
+
+  def client_invitation(project)
+    create(:invitation, :client, invitable: project, email: "client@example.test",
+                                 invited_by: create(:user))
+  end
+
+  def secret_project(workspace = secret_workspace)
+    create(:project, workspace: workspace, name: "Codename Bluebird")
   end
 
   describe "InvitationMailer#invite" do
-    subject(:mail) { InvitationMailer.with(invitation: invitation).invite }
-
     it "never names the workspace, in subject or body" do
+      workspace = secret_workspace
+      invitation = workspace_invitation(workspace)
+
+      mail = InvitationMailer.with(invitation: invitation).invite
+
       expect(mail.subject).not_to include(workspace.name)
       expect(mail.body.encoded).not_to include(workspace.name)
     end
 
     it "identifies the inviter by their address and names the app instead" do
+      invitation = workspace_invitation(secret_workspace)
+
+      mail = InvitationMailer.with(invitation: invitation).invite
+
       expect(mail.subject).to include(I18n.t("application.name"))
-      expect(mail.body.encoded).to include(inviter.email_address)
+      expect(mail.body.encoded).to include(invitation.invited_by.email_address)
     end
   end
 
@@ -29,33 +47,44 @@ RSpec.describe "neutral invitation copy", type: :mailer do
   # much: it goes to an external party who may have no relationship with the
   # organisation at all, and it was disclosing the project's name.
   describe "InvitationMailer#invite_client" do
-    let(:project) { create(:project, workspace: workspace, name: "Codename Bluebird") }
-    let(:client_invitation) do
-      create(:invitation, :client, invitable: project, email: "client@example.test",
-                                   invited_by: inviter)
-    end
-    subject(:mail) { InvitationMailer.with(invitation: client_invitation).invite_client }
-
     it "never names the project, in subject or body" do
+      project = secret_project
+      invitation = client_invitation(project)
+
+      mail = InvitationMailer.with(invitation: invitation).invite_client
+
       expect(mail.subject).not_to include(project.name)
       expect(mail.body.encoded).not_to include(project.name)
     end
 
     it "never names the workspace either" do
+      workspace = secret_workspace
+      invitation = client_invitation(secret_project(workspace))
+
+      mail = InvitationMailer.with(invitation: invitation).invite_client
+
       expect(mail.body.encoded).not_to include(workspace.name)
     end
 
     it "identifies the inviter by their address and names the app instead" do
+      invitation = client_invitation(secret_project)
+
+      mail = InvitationMailer.with(invitation: invitation).invite_client
+
       expect(mail.subject).to include(I18n.t("application.name"))
-      expect(mail.body.encoded).to include(inviter.email_address)
+      expect(mail.body.encoded).to include(invitation.invited_by.email_address)
     end
   end
 
   describe "WorkspaceInvitationExpiringSoonNotifier" do
     it "never names the workspace in the in-app message" do
-      WorkspaceInvitationExpiringSoonNotifier.with(record: invitation).deliver(inviter)
-      notification = inviter.notifications.order(:created_at).last
+      workspace = secret_workspace
+      invitation = workspace_invitation(workspace)
+      inviter = invitation.invited_by
 
+      WorkspaceInvitationExpiringSoonNotifier.with(record: invitation).deliver(inviter)
+
+      notification = inviter.notifications.order(:created_at).last
       expect(notification.message).not_to include(workspace.name)
     end
   end

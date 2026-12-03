@@ -20,6 +20,7 @@ en:
       resource: "Resources"
       user: "Users (suspensions, lockouts)"
       operatorship: "Operators"
+      access_request: "Access requests"
     # Nested, never flat and dotted: I18n splits a requested key on "." and
     # walks the hash segment by segment, so a literal "membership.created" key
     # is unreachable and the renderer's `default:` silently humanizes instead
@@ -69,3 +70,6 @@ en:
       operatorship:
         granted: "granted %{member} operator access"
         revoked: "revoked %{member}'s operator access"
+      access_request:
+        created: "received an access request"
+        updated: "answered an access request"

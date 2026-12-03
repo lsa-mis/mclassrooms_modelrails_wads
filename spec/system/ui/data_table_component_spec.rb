@@ -23,14 +23,26 @@ require "rails_helper"
 #   search      : input[type='search']
 #   pager       : .data-table footer button[aria-label]  (prev/next)
 RSpec.describe "DataTable component runtime behavior", type: :system do
-  # `let`, not constants: the selectors are read inside helper defs, and bare
-  # constants in a describe block land on Object, colliding across parallel
-  # workers (#607/#608).
-  let(:data_table_preview)  { "/rails/view_components/ui/data_table_component" }
-  let(:data_table_wrapper)  { "[data-controller='data-table']" }
-  let(:data_table_row_sel)  { "tbody[data-data-table-target='body'] tr[data-data-table-row]" }
-  let(:data_table_name_th)  { "thead th[aria-sort]:nth-of-type(1)" }  # first sortable th = name
-  let(:data_table_email_th) { "thead th[aria-sort]:nth-of-type(2)" }  # second sortable th = email
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def data_table_preview
+    "/rails/view_components/ui/data_table_component"
+  end
+
+  def data_table_wrapper
+    "[data-controller='data-table']"
+  end
+
+  def data_table_row_sel
+    "tbody[data-data-table-target='body'] tr[data-data-table-row]"
+  end
+
+  def data_table_name_th
+    "thead th[aria-sort]:nth-of-type(1)" # first sortable th = name
+  end
+
+  def data_table_email_th
+    "thead th[aria-sort]:nth-of-type(2)" # second sortable th = email
+  end
 
   # Read the VISIBLE row order by on-screen vertical position. The controller drives
   # ordering via the sorted #filtered array; we read what the user actually sees
@@ -87,10 +99,10 @@ RSpec.describe "DataTable component runtime behavior", type: :system do
     JS
   end
 
-  before { visit "#{data_table_preview}/default" }
-
   describe "AAA accessibility" do
     it "passes AAA in both themes (scoped to the table, no contrast exclude)" do
+      visit "#{data_table_preview}/default"
+
       expect(page).to have_css("#{data_table_wrapper} table")
 
       scope = [ data_table_wrapper ]
@@ -103,6 +115,8 @@ RSpec.describe "DataTable component runtime behavior", type: :system do
 
   describe "keyboard sort activation" do
     it "reorders the visible rows when a sortable header button is keyboard-activated" do
+      visit "#{data_table_preview}/default"
+
       expect(page).to have_css(data_table_row_sel, minimum: 4)
 
       before_order = visible_cell_column(0)
@@ -138,6 +152,8 @@ RSpec.describe "DataTable component runtime behavior", type: :system do
 
   describe "aria-sort flip cycle" do
     it "cycles the activated th ascending -> descending -> none while the other reads none throughout" do
+      visit "#{data_table_preview}/default"
+
       expect(aria_sort_of(data_table_name_th)).to eq("none")
       expect(aria_sort_of(data_table_email_th)).to eq("none")
 
@@ -160,6 +176,8 @@ RSpec.describe "DataTable component runtime behavior", type: :system do
     # `role` column (index 2) is interleaved. Sorting email must order rows by EMAIL
     # values, proving #columnIndex maps the right cell (the latent-bug fix).
     it "orders rows by email values when the second sortable column is sorted" do
+      visit "#{data_table_preview}/default"
+
       keyboard_activate(data_table_email_th, "Enter")
       expect(aria_sort_of(data_table_email_th)).to eq("ascending")
 
@@ -182,6 +200,8 @@ RSpec.describe "DataTable component runtime behavior", type: :system do
 
   describe "live region on filter" do
     it "writes the localized result count and resets all aria-sort to none" do
+      visit "#{data_table_preview}/default"
+
       # Establish a non-none aria-sort first, so we can prove filter RESETS it.
       keyboard_activate(data_table_name_th, "Enter")
       expect(aria_sort_of(data_table_name_th)).to eq("ascending")
@@ -203,6 +223,8 @@ RSpec.describe "DataTable component runtime behavior", type: :system do
 
   describe "44px target geometry (WCAG 2.5.5 AAA)" do
     it "renders the search control, a sortable header button, and a pager button >= 44px" do
+      visit "#{data_table_preview}/default"
+
       search_h = measure_min_dimension("#{data_table_wrapper} label", "height")
       sort_btn_h = measure_min_dimension("#{data_table_name_th} button", "height")
       # The default preview renders the footer (per_page default 10 > 0) with prev/next.

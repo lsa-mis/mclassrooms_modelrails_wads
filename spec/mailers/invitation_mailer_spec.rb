@@ -2,15 +2,19 @@ require "rails_helper"
 
 RSpec.describe InvitationMailer, type: :mailer do
   describe "#invite" do
-    let(:invitation) { create(:invitation) }
-
     it "sends to the invitee's email" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.to).to eq([ invitation.email ])
     end
 
     it "includes the accept link" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.body.encoded).to include(invitation.token)
     end
 
@@ -34,45 +38,52 @@ RSpec.describe InvitationMailer, type: :mailer do
     # D4: the invitee has consented to nothing yet, so the invitation does not
     # disclose the workspace's name. It appears once, on the accept/decline page.
     it "does not disclose the workspace name in the body" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.body.encoded).not_to include(invitation.invitable.name)
     end
   end
 
   describe "#invite for project invitation" do
-    let(:workspace) { create(:workspace) }
-    let(:user) { create(:user) }
-    let(:project) { create(:project, workspace: workspace, created_by: user) }
-    let(:viewer_role) { Role.find_or_create_by!(slug: "viewer", workspace_id: nil) { |r| r.name = "Viewer" } }
-    let(:invitation) do
-      project.invitations.create!(
+    def project_invitation_in(workspace)
+      user = create(:user)
+      create(:membership, user: user, workspace: workspace)
+      create(:project, workspace: workspace, created_by: user).invitations.create!(
         email: "project-invite@example.com",
-        role: viewer_role,
+        role: Role.find_or_create_by!(slug: "viewer", workspace_id: nil) { |r| r.name = "Viewer" },
         project_role: "editor",
         invited_by: user,
         expires_at: 7.days.from_now
       )
     end
 
-    before { create(:membership, user: user, workspace: workspace) }
-
     it "does not disclose the workspace name in the subject" do
+      workspace = create(:workspace)
+      invitation = project_invitation_in(workspace)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.subject).not_to include(workspace.name)
       expect(mail.subject).to include(I18n.t("application.name"))
     end
 
     it "sends to the invitee email" do
+      invitation = project_invitation_in(create(:workspace))
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.to).to eq([ "project-invite@example.com" ])
     end
   end
 
   describe "#invite details" do
-    let(:invitation) { create(:invitation) }
-
     it "names the app rather than the workspace in the subject" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.subject).not_to include(invitation.invitable.name)
       expect(mail.subject).to include(I18n.t("application.name"))
     end
@@ -80,12 +91,18 @@ RSpec.describe InvitationMailer, type: :mailer do
     # The inviter is identified by their verified address, not a display name
     # they chose — the address is the part the invitee can actually judge.
     it "identifies the inviter by their address in the body" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.body.encoded).to include(invitation.invited_by.email_address)
     end
 
     it "includes the decline link" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
+
       expect(mail.body.encoded).to include("decline")
     end
   end
@@ -94,7 +111,9 @@ RSpec.describe InvitationMailer, type: :mailer do
     it "renders to the client with the accept URL" do
       project = create(:project, clientside_enabled: true)
       inv = create(:invitation, :client, invitable: project, email: "dana@bigco.com")
+
       mail = InvitationMailer.with(invitation: inv).invite_client
+
       expect(mail.to).to eq([ "dana@bigco.com" ])
       expect(mail.body.encoded).to include(accept_invitation_url(token: inv.token))
     end
@@ -102,11 +121,12 @@ RSpec.describe InvitationMailer, type: :mailer do
     it "includes the decline link (fourth ruling)" do
       project = create(:project, clientside_enabled: true)
       inv = create(:invitation, :client, invitable: project, email: "dana@bigco.com")
+
       mail = InvitationMailer.with(invitation: inv).invite_client
+
       url = decline_invitation_url(token: inv.token)
-      # body.encoded concatenates both parts of a multipart message, so it
-      # can't catch a link missing from just one of them — assert each part
-      # on its own (review finding, Task 10 fix round 1).
+      # body.encoded concatenates both parts, so a link missing from just one
+      # would pass; assert each part on its own.
       expect(mail.text_part.body.to_s).to include(url)
       expect(mail.html_part.body.to_s).to include(url)
     end
@@ -131,9 +151,11 @@ RSpec.describe InvitationMailer, type: :mailer do
 
     it "still sends to an unblocked address" do
       invitation = create(:invitation)
+
       perform_enqueued_jobs do
         described_class.with(invitation: invitation).invite.deliver_later
       end
+
       expect(ActionMailer::Base.deliveries.size).to eq(1)
     end
 
@@ -152,9 +174,11 @@ RSpec.describe InvitationMailer, type: :mailer do
 
     it "does not deliver, stamp, or record for magic links (T12)" do
       invitation = create(:invitation, :magic_link)
+
       perform_enqueued_jobs do
         described_class.with(invitation: invitation).invite.deliver_later
       end
+
       expect(ActionMailer::Base.deliveries).to be_empty
       expect(Invitation.find(invitation.id)).not_to be_suppressed
       expect(ActivityLog.where(action: "invitation.delivery_suppressed").count).to eq(0)
@@ -162,9 +186,9 @@ RSpec.describe InvitationMailer, type: :mailer do
   end
 
   describe "the \"Don't invite me again\" link (#951)" do
-    let(:invitation) { create(:invitation) }
-
     it "puts a signed block-confirmation link in both parts of the invitation mail" do
+      invitation = create(:invitation)
+
       mail = described_class.with(invitation: invitation).invite
       html = mail.html_part.body.decoded
       text = mail.text_part.body.decoded
@@ -181,6 +205,7 @@ RSpec.describe InvitationMailer, type: :mailer do
     it "puts the same link in the client invitation mail" do
       project = create(:project, clientside_enabled: true)
       client = create(:invitation, :client, invitable: project, email: "dana@bigco.com")
+
       mail = described_class.with(invitation: client).invite_client
 
       expect(CGI.unescapeHTML(mail.html_part.body.decoded)).to include(I18n.t("invitation_mailer.invite_client.block_action"))

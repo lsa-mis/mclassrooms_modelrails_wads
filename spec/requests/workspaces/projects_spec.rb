@@ -82,7 +82,7 @@ RSpec.describe "Workspace Projects", type: :request do
         # Scoped to the project card: the layout's workspace switcher renders the
         # same avatar markup (same size, substring-matchable initials), so an
         # unscoped, non-exact assertion can pass with the card's avatar deleted.
-        card = html.find("a[href='#{workspace_project_path(workspace, project)}']")
+        card = html.find(:link, href: workspace_project_path(workspace, project))
         expect(card).to have_css("span.w-10.h-10[aria-hidden='true']", exact_text: project.initials)
         # The initials are aria-hidden, so the adjacent name is the card's whole
         # accessible name — assert it directly.
@@ -102,7 +102,7 @@ RSpec.describe "Workspace Projects", type: :request do
         get workspace_projects_path(workspace)
 
         html = Capybara.string(response.body)
-        card = html.find("a[href='#{workspace_project_path(workspace, project)}']")
+        card = html.find(:link, href: workspace_project_path(workspace, project))
         expect(card).to have_css(
           "[data-controller='avatar'] img[aria-hidden='true'][src*='/rails/active_storage/']"
         )
@@ -190,7 +190,7 @@ RSpec.describe "Workspace Projects", type: :request do
         html = Capybara.string(response.body)
         expect(html).to have_css("span.w-16.h-16[aria-hidden='true']", exact_text: project.initials)
         # The initials are aria-hidden; the h1 carries the accessible name.
-        expect(html).to have_css("h1", text: project.name)
+        expect(html).to have_selector(:element, "h1", text: project.name)
       end
 
       it "denies non-project-members" do

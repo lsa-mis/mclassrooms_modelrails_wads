@@ -90,7 +90,7 @@ RSpec.describe UI::ButtonComponent, "app .btn-* parity", type: :component do
 
   it "renders as a link when href is given" do
     render_inline(described_class.new("Home", href: "/", variant: :primary))
-    expect(page).to have_css('a[href="/"]', text: "Home")
+    expect(page).to have_link("Home", href: "/")
   end
 
   it "falls back to [:solid, :primary] in production instead of raising" do

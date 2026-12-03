@@ -11,21 +11,17 @@ require "rails_helper"
 #   - new sessions / new devices (different browser, same user → same
 #     preference because it's on the user record, not the cookie)
 RSpec.describe "Docs mode persistence (markdowndocs gem)", type: :system do
-  let(:password) { "SecureP@ssw0rd123!" }
-  let(:user) { create(:user, password: password) }
-
-  before do
-    user.create_preferences!
-    sign_in_via_form(user)
-  end
-
   # The mode switcher renders inside the sidebar navigation on doc SHOW
   # pages (the gem's _navigation partial is only embedded in show.html.erb,
   # not index.html.erb). show.html.erb renders the navigation twice (mobile
   # + desktop sidebar) so the switcher appears in the DOM twice; we use
   # `match: :first` since both instances are functionally equivalent.
   it "persists the chosen mode to user_preferences.docs_mode" do
-    visit "/docs/developer/getting-started"
+    user = create(:user)
+    user.create_preferences!
+    sign_in_via_form(user)
+
+    visit "/docs/developer/local-development"
     expect(user.preferences.reload.docs_mode).to be_nil
 
     within first("[data-controller='docs-mode']") do
@@ -40,13 +36,16 @@ RSpec.describe "Docs mode persistence (markdowndocs gem)", type: :system do
   end
 
   it "survives cookie clears (the cookie path is now backup, not source of truth)" do
+    user = create(:user)
+    user.create_preferences!
+    sign_in_via_form(user)
     user.preferences.update!(docs_mode: "developer")
 
     # Drop all cookies (simulates fresh-browser scenario).
     cdp_clear_cookies
     # Re-establish the session via sign-in.
     sign_in_via_form(user)
-    visit "/docs/developer/getting-started"
+    visit "/docs/developer/local-development"
 
     # The switcher reflects the DB-stored mode, not the gem default.
     within first("[data-controller='docs-mode']") do

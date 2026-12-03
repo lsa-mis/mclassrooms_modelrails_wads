@@ -8,8 +8,9 @@ RSpec.describe ApplicationMailer do
 
   # MAIL_FROM is the deployment's sender; without it the address derives from the host (#1318).
   describe "the default sender" do
-    let(:user) { create(:user) }
-    let(:sender) { MagicLinkMailer.sign_in_link(user.email_address, "token").from }
+    def sign_in_link_sender
+      MagicLinkMailer.sign_in_link(create(:user).email_address, "token").from
+    end
 
     around do |example|
       original = ENV["MAIL_FROM"]
@@ -21,11 +22,15 @@ RSpec.describe ApplicationMailer do
     it "is MAIL_FROM when the deployment sets it" do
       ENV["MAIL_FROM"] = "hello@example.org"
 
+      sender = sign_in_link_sender
+
       expect(sender).to eq([ "hello@example.org" ])
     end
 
     it "derives noreply at the mailer host otherwise" do
       ENV.delete("MAIL_FROM")
+
+      sender = sign_in_link_sender
 
       expect(sender.first).to start_with("noreply@")
     end

@@ -3,11 +3,12 @@
 require "rails_helper"
 
 RSpec.describe "Lexxy editor chrome", type: :system do
-  let(:user) { create(:user) }
-  let(:workspace) { user.workspaces.sole }
-  let(:project) { create(:project, workspace: workspace, created_by: user) }
-
-  before { sign_in_via_form(user) }
+  def sign_in_with_project
+    user = create(:user)
+    sign_in_via_form(user)
+    workspace = user.workspaces.sole
+    [ user, workspace, create(:project, workspace: workspace, created_by: user) ]
+  end
 
   def box_height(selector)
     page.evaluate_script("document.querySelector(#{selector.to_json}).getBoundingClientRect().height")
@@ -20,6 +21,8 @@ RSpec.describe "Lexxy editor chrome", type: :system do
   end
 
   it "shows a toolbar whose buttons meet the 44px target floor" do
+    _user, workspace, project = sign_in_with_project
+
     visit new_workspace_project_resource_path(workspace, project)
 
     expect(page).to have_css("lexxy-toolbar button[name='bold']")
@@ -28,6 +31,8 @@ RSpec.describe "Lexxy editor chrome", type: :system do
   end
 
   it "rings the whole editor, not the text inside it, when the text has focus" do
+    _user, workspace, project = sign_in_with_project
+
     visit new_workspace_project_resource_path(workspace, project)
     find("lexxy-editor [contenteditable='true']").click
 
@@ -36,12 +41,15 @@ RSpec.describe "Lexxy editor chrome", type: :system do
   end
 
   it "gives the editor Lexxy's content styles" do
+    _user, workspace, project = sign_in_with_project
+
     visit new_workspace_project_resource_path(workspace, project)
 
     expect(page).to have_css("lexxy-editor.lexxy-content")
   end
 
   it "shows a list's markers while editing it" do
+    user, workspace, project = sign_in_with_project
     document = create(:document, body: "<ul><li>First point</li></ul>")
     resource = create(:resource, project: project, resourceable: document, created_by: user)
 

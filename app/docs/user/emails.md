@@ -1,7 +1,7 @@
 ---
 title: Email Flows
-description: All transactional emails, their triggers, token expiry windows, and customization
-keywords: email mailer authentication invitation magic link verification token expiry smtp
+description: Every email the app sends, what triggers it, and how long its link works
+keywords: email authentication invitation magic link verification token expiry link expired
 code:
   signup:
     - app/controllers/sessions/lookups_controller.rb
@@ -14,30 +14,22 @@ code:
 
 # Email Flows
 
-ModelRails sends transactional emails for authentication, invitations, and account management. All emails are delivered asynchronously via `deliver_later` (Solid Queue) and are fully internationalized.
+ModelRails sends transactional emails for authentication, invitations, notifications, and account management. This page lists each one, what sends it and how long its link works.
 
-## Mailers
-
-| Mailer | Purpose |
-|--------|---------|
-| `AuthenticationMailer` | Email verification, email change, connected-account verification, sign-in collision alerts |
-| `InvitationMailer` | Workspace and project invitations |
-| `MagicLinkMailer` | Passwordless sign-in and registration links |
-| `ReauthenticationMailer` | Confirmation codes for re-authenticating before a sensitive change |
-| `NotificationMailer` | Notification emails and digests — see [Notifications](/docs/user/notifications) |
+Setting up mail for your own deployment, or changing what the emails say? See [Email Delivery](/docs/developer/email-delivery).
 
 ## Email Reference
 
 ### Authentication Emails
 
-| Email | Trigger | Recipient | Expiry |
-|-------|---------|-----------|--------|
-| Verification | Requested from the verify-your-email page (an email sign-in starts unverified when a Google or GitHub account sets a password) | User's email | 24 hours |
-| Email change verification | Email change initiated | New email address | 24 hours |
-| Email change notification | Email change initiated | Current email address | N/A (informational) |
-| Connected-account verification | Google or GitHub is connected, or used to sign up, with an address the provider hasn't proved for this account | The provider account's email | 24 hours |
-| Sign-in collision alert | Someone signed in to another account tries to connect a Google or GitHub identity already linked to yours | Your email | N/A (informational) |
-| Re-authentication code | You ask for an emailed code to confirm a sensitive change | User's email | 10 minutes |
+| Email | Trigger | Mailer action | Recipient | Expiry |
+| ----- | ------- | ------------- | --------- | ------ |
+| Verification | Requested from the verify-your-email page (an email sign-in starts unverified when a Google or GitHub account sets a password) | `AuthenticationMailer.verification_email` | User's email | 24 hours |
+| Email change verification | Email change initiated | `AuthenticationMailer.email_change_verification` | New email address | 24 hours |
+| Email change notification | Email change initiated | `AuthenticationMailer.email_change_notification` | Current email address | N/A (informational) |
+| Connected-account verification | Google or GitHub is connected, or used to sign up, with an address the provider hasn't proved for this account | `AuthenticationMailer.link_verification_email` | The provider account's email | 24 hours |
+| Sign-in collision alert | Someone signed in to another account tries to connect a Google or GitHub identity already linked to yours | `AuthenticationMailer.collision_alert` | Your email | N/A (informational) |
+| Re-authentication code | You ask for an emailed code to confirm a sensitive change | `ReauthenticationMailer.code` | User's email | 10 minutes |
 
 ### Invitation Emails
 
@@ -45,16 +37,37 @@ ModelRails sends transactional emails for authentication, invitations, and accou
 | ----- | ------- | ------------- | --------- | ------ |
 | Workspace invitation | Admin invites a member by email | `InvitationMailer.with(invitation:).invite` | Invitee's email | 7 days |
 | Project invitation | Project creator invites a collaborator | `InvitationMailer.with(invitation:).invite` | Invitee's email | 7 days |
-| Client invitation | Workspace Owner or Admin invites an external client to a project | `InvitationMailer.with(invitation:).invite_client` | Client's email | 7 days |
+| Client invitation | The project's creator, or a workspace Owner or Admin, invites an external client to a project | `InvitationMailer.with(invitation:).invite_client` | Client's email | 7 days |
 
-`invite_client` is a client-flavoured variant: it invites the client to *collaborate* rather than to join, and leaves the project's name to the page the link opens. It carries the same decline link as the other two, so a client invitee can decline — and block that sender — from the email. See [Clientside](/docs/user/clientside) for the client area this invitation leads to.
+`invite_client` is a client-flavoured variant: it invites the client to *collaborate* rather than to join, and leaves the project's name to the page the link opens. It carries the same decline link as the other two, so a client invitee can decline — and block that sender — from the email. See [Share with a Client](/docs/user/clientside) for the client area this invitation leads to.
 
 ### Magic Link Emails
 
-| Email | Trigger | Recipient | Expiry |
-|-------|---------|-----------|--------|
-| Sign-in link | Existing user requests passwordless sign-in | User's email | 15 minutes |
-| Registration link | New email requests account creation | Entered email | 15 minutes |
+| Email | Trigger | Mailer action | Recipient | Expiry |
+| ----- | ------- | ------------- | --------- | ------ |
+| Sign-in link | Existing user requests passwordless sign-in | `MagicLinkMailer.sign_in_link` | User's email | 15 minutes |
+| Registration link | New email requests account creation, or an operator admits an access request | `MagicLinkMailer.registration_link` | Entered email | 15 minutes |
+
+### Notification Emails
+
+Each of these is the email side of an in-app notification, so your [notification preferences](/docs/user/notifications) decide whether it arrives right away, in a digest, or not at all. Security emails can't be turned off. No one gets these while their account is suspended.
+
+| Email | Trigger | Mailer action | Recipient |
+| ----- | ------- | ------------- | --------- |
+| Role changed | An owner changes your role in a workspace | `NotificationMailer.workspace_role_changed` | The member whose role changed |
+| Invitation expiring soon | A pending invitation to an existing account has less than 24 hours left | `NotificationMailer.workspace_invitation_expiring_soon` | The invitee |
+| Added to a workspace | Someone adds you to a workspace or re-admits you | `NotificationMailer.workspace_member_added` | The added member |
+| Removed from a workspace | Someone else removes you from a workspace | `NotificationMailer.workspace_member_removed` | The removed member |
+| Workspace near capacity | A workspace reaches 80% of a limit | `NotificationMailer.workspace_capacity_approaching` | Workspace owners |
+| Sign-in from a new device | Your account signs in from a browser and system it hasn't seen | `NotificationMailer.sign_in_from_new_device` | You |
+| Account locked | Too many wrong passwords lock your account | `NotificationMailer.password_locked` | You |
+| Notification digest | Your daily or weekly digest has unread notifications | `NotificationMailer.digest` | You |
+
+### Operator Emails
+
+| Email | Trigger | Mailer action | Recipient | Expiry |
+| ----- | ------- | ------------- | --------- | ------ |
+| Access request digest | New access requests arrived since the last digest (daily, only when `ACCESS_REQUESTS` is on) | `AccessRequestMailer.digest` | Every operator who isn't suspended | N/A (a count and a link, no addresses) |
 
 ## Token Security
 
@@ -81,7 +94,7 @@ If the link doesn't arrive, **Didn't receive it? Try again** on the "check your 
 
 1. User enters their email on the sign-in page.
 2. If the email exists: `MagicLinkMailer.sign_in_link` sent (15-minute expiry).
-3. If the email is new and sign-up is open: `MagicLinkMailer.registration_link` sent instead. When sign-up is closed, nothing is sent, and the screen looks the same.
+3. If the email is new and sign-up is open: `MagicLinkMailer.registration_link` sent instead. When sign-up is closed, nothing is sent, and the screen looks the same, unless an operator has admitted the address's access request, in which case it gets the registration link.
 4. User clicks link (GET) → confirmation page ("Sign in as x@y?") whose button POSTs to sign in (existing), or the registration form (new). The GET never signs anyone in.
 5. The `MagicLinkCallbacksController` handles token validation and routing; the token is consumed only on the POST.
 
@@ -108,39 +121,3 @@ sign-in options and [Application Flows](/docs/developer/application-flows) for t
 3. If authenticated: accepted immediately, provided the account's email matches the invited address.
 4. If not authenticated: the token is stashed, the invitee registers, and the invitation is claimed when they verify the invited email — not at signup.
 5. All paths go through `Invitation.consume!`, which enforces the email match (emailless magic-link invitations excepted) before `Invitation#accept!` creates the workspace membership (and project membership if applicable).
-
-## Configuration
-
-### From Address
-
-`ApplicationMailer` resolves the from address in this order:
-
-1. `MAIL_FROM` in the environment
-2. `Rails.application.credentials.dig(:mailer, :from)`
-3. `noreply@` the mailer's default host (`RAILS_HOST`)
-
-### SMTP Setup
-
-For production, run `bin/mail-setup`, or set this by hand.
-
-Where mail goes comes from the environment (`SMTP_ADDRESS`, `SMTP_PORT`,
-`SMTP_DOMAIN`); the login lives in the per-environment credentials:
-
-```yaml
-# bin/rails credentials:edit --environment production
-smtp:
-  user_name: your-user
-  password: your-password
-```
-
-`lib/mail_delivery.rb` builds `config.action_mailer.smtp_settings` from both,
-and production refuses to boot when either is missing. Provider recipes:
-[Deployment](/docs/developer/deployment#4-configure-outbound-mail).
-
-### Default URL Host
-
-Production reads `config.action_mailer.default_url_options` from `RAILS_HOST` (`config/environments/production.rb`); development and test use `localhost` (a Codespace, its forwarded host). Email links use this to generate absolute URLs.
-
-## Localization
-
-Email subjects, greetings, body text, and button labels live under each mailer's key in `config/locales/en/`: `mailers.en.yml` (authentication and re-authentication), `invitations.en.yml` and `clientside.en.yml` (invitations), `magic_links.en.yml`, and `notifications.en.yml`. To translate emails, create locale files for your target language following the same key structure.

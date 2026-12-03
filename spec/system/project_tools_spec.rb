@@ -3,16 +3,13 @@
 require "rails_helper"
 
 RSpec.describe "Project tools", type: :system do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-  let(:user) { create(:user) }
-  let(:workspace) { user.workspaces.sole }
-  let(:project) { create(:project, workspace: workspace, created_by: user) }
-
-  before do
-    sign_in_via_form(user)
-  end
-
   it "shows the Docs & Files tab and toggling it in settings hides it (AAA)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    user = create(:user)
+    workspace = user.workspaces.sole
+    project = create(:project, workspace: workspace, created_by: user)
+    sign_in_via_form(user)
+
     # Project home — Docs tab should be present by default
     visit workspace_project_path(workspace, project)
     expect(page).to have_link("Docs & Files")
@@ -28,7 +25,7 @@ RSpec.describe "Project tools", type: :system do
 
     # Project home — Docs tab should no longer appear
     visit workspace_project_path(workspace, project)
-    expect(page).to have_css("h1", text: project.name)
+    expect(page).to have_selector(:element, "h1", text: project.name)
     expect(page).to have_no_link("Docs & Files")
   end
 end

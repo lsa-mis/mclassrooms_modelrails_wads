@@ -32,10 +32,12 @@ RSpec.describe ProjectMembershipChangedNotifier, type: :notifier do
       project = create(:project, workspace: workspace)
       pm = ProjectMembership.new(project: project, user: user, role: "editor")
       pm.save(validate: true)
+
       # Re-using the same record + same minute would dedup; bypass that for the
       # explicit-deliver assertion by advancing the idempotency-bucket clock.
       travel_to(2.minutes.from_now) do
         result = described_class.with(record: pm).deliver(user)
+
         expect(result).to eq :delivered
       end
       # The after_create_commit on PM also fires the notifier once, so the user
@@ -45,23 +47,29 @@ RSpec.describe ProjectMembershipChangedNotifier, type: :notifier do
 
     it "auto-populates idempotency_key on the event column" do
       user, _project, project_membership = member_with_project_membership
+
       described_class.with(record: project_membership).deliver(user)
       event = Noticed::Event.last
+
       expect(event.idempotency_key).to be_present
       expect(event.params["idempotency_key"]).to be_nil
     end
 
     it "deduplicates concurrent dispatches within the same minute" do
       user, _project, project_membership = member_with_project_membership
+
       freeze_time do
         described_class.with(record: project_membership).deliver(user)
+
         result = described_class.with(record: project_membership).deliver(user)
+
         expect(result).to eq :deduplicated
       end
     end
 
     it "does not enqueue any NotificationMailer email job (in-app + digest only)" do
       user, _project, project_membership = member_with_project_membership
+
       expect {
         described_class.with(record: project_membership).deliver(user)
         drain_noticed_jobs
@@ -85,6 +93,7 @@ RSpec.describe ProjectMembershipChangedNotifier, type: :notifier do
         ))
       described_class.with(record: project_membership).deliver(user)
       notification = user.notifications.last
+
       expect(notification.recipient_pref(:in_app)).to be false
       expect(notification.recipient_pref(:email)).to be false
     end
@@ -100,6 +109,7 @@ RSpec.describe ProjectMembershipChangedNotifier, type: :notifier do
       # immediately rather than queuing for digest.
       described_class.with(record: project_membership).deliver(user)
       notification = user.notifications.last
+
       expect(notification.recipient_pref(:in_app)).to be true
       expect(notification.recipient_pref(:email)).to be true
     end
@@ -110,6 +120,7 @@ RSpec.describe ProjectMembershipChangedNotifier, type: :notifier do
       user, project, project_membership = member_with_project_membership
       described_class.with(record: project_membership).deliver(user)
       notification = user.notifications.last
+
       expect(notification.message).to eq(
         I18n.t("notifications.project_membership_changed.message",
                project_name: project.name,
@@ -126,11 +137,14 @@ RSpec.describe ProjectMembershipChangedNotifier, type: :notifier do
         prefs.update!(locale: "fr")
         described_class.with(record: project_membership).deliver(user)
         notification = user.notifications.last
-        expect(I18n).to receive(:t).with(
+        allow(I18n).to receive(:t).and_call_original
+
+        notification.message
+
+        expect(I18n).to have_received(:t).with(
           "notifications.project_membership_changed.message",
           hash_including(locale: :fr)
-        ).and_call_original
-        notification.message
+        ).once
       end
     end
   end
@@ -143,6 +157,7 @@ RSpec.describe ProjectMembershipChangedNotifier, type: :notifier do
       another_user = create(:user)
       add_member(workspace, user: another_user)
       project = create(:project, workspace: workspace)
+
       expect {
         ProjectMembership.create!(project: project, user: another_user, role: "viewer")
       }.to change { Noticed::Event.where(type: described_class.name).count }.by(1)
@@ -159,6 +174,7 @@ RSpec.describe ProjectMembershipChangedNotifier, type: :notifier do
       travel_to(2.minutes.ago) do
         pm = editor_on(create(:project, workspace: workspace), user)
       end
+
       expect {
         pm.update!(role: "viewer")
       }.to change { Noticed::Event.where(type: described_class.name).count }.by(1)
@@ -166,6 +182,7 @@ RSpec.describe ProjectMembershipChangedNotifier, type: :notifier do
 
     it "does not fire on unrelated updates" do
       _user, _project, project_membership = member_with_project_membership
+
       expect {
         project_membership.update!(pinned: true)
       }.not_to change { Noticed::Event.where(type: described_class.name).count }
@@ -185,6 +202,7 @@ RSpec.describe ProjectMembershipChangedNotifier, type: :notifier do
       )
     end
   end
+
   # #920. The row outlives the workspace it points at, and #url may not raise
   # out of the notifications index or the digest render — the digest wraps
   # RENDERING, not URL generation, so one stale row takes down a whole

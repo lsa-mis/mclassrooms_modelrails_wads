@@ -35,7 +35,7 @@ class Milestone < ApplicationRecord
 end
 ```
 
-> **Scoping is explicit, not automatic.** `Tenanted` deliberately installs **no** `default_scope`. You scope every query yourself (step 3). That avoids `default_scope`'s action-at-a-distance, but it means *you* are responsible for never loading a tenant model unscoped.
+> **Scoping is explicit, not automatic.** `Tenanted` deliberately installs **no** `default_scope`. You scope every query yourself (step 3). That avoids `default_scope`'s hidden filter, which changes queries far from the line that declared it, but it means *you* are responsible for never loading a tenant model unscoped.
 
 ### 3. Controller — scope through the workspace, and authorize
 
@@ -60,7 +60,7 @@ class Workspaces::MilestonesController < ApplicationController
 end
 ```
 
-`@workspace.milestones` is the load-bearing isolation boundary; `Current.workspace` (set by `WorkspaceScoped`) is the defense-in-depth backstop that policies and `for_current_workspace` rely on.
+`@workspace.milestones` is what keeps one workspace from loading another's records. `Current.workspace` (set by `WorkspaceScoped`) is a second check behind it, which policies and `for_current_workspace` rely on.
 
 > **The moment a create involves a second row** — a membership, a join record, anything that must exist for the first row to be usable — move the assembly onto the tenant root as a verb: `Workspace#create_milestone(attrs, creator:)` in the `Workspace#create_project` shape (one transaction, `lock!` + guard, both writes, returns the possibly-invalid record for form re-render). Committing the first row and then writing the second outside the transaction is the orphaned-record bug class #660 and #676 closed — a raise between the writes strands a committed record its own creator can't see. See the creation-verb shape under Concurrency in [Architecture](architecture).
 
@@ -136,6 +136,9 @@ class DigestJob < ApplicationJob
   end
 end
 ```
+
+A job that emails a workspace's members goes through a notifier: see
+[A job that emails a workspace's members](/docs/developer/background-jobs#a-job-that-emails-a-workspaces-members).
 
 ## Cross-workspace queries
 
@@ -254,14 +257,14 @@ end
 ```
 
 `Workspace` isn't `Tenanted`, so `no_unscoped_tenant_loads_spec.rb` wouldn't
-flag a bare `Workspace.find_by!` here — but the relation form is the point,
-not a guard dodge. `operated_workspaces` is every kept workspace today (the activity ledger
+flag a bare `Workspace.find_by!` here — but the relation form is not there to get past that spec;
+it is the point. `operated_workspaces` is every kept workspace today (the activity ledger
 alone passes `include_discarded: true`); it's
 also the one seam a future scoped-operator model changes, and every
 operations controller reading through it (rather than each reinventing "all
 workspaces") is what makes that a one-method change instead of an audit.
-Anything *inside* the resolved workspace still hops its own
-association (`@workspace.memberships`, `@workspace.activity_logs`), exactly
+Anything *inside* the resolved workspace still loads through that workspace's
+associations (`@workspace.memberships`, `@workspace.activity_logs`), exactly
 like Patterns 1 and 2. See [Instance operations](operations) for what the
 area does with this.
 
@@ -349,7 +352,24 @@ The lockup around it, `app/views/shared/_site_logo.html.erb`, is template-owned:
 <% end %>
 ```
 
-Use `h-*` on the child, not `size-*`: a wordmark is wider than tall, and a square box letterboxes it. The favicon and PWA icons in `public/` are the same artwork again, in the sizes [Getting started](getting-started#favicon-and-pwa-icons) lists; `public/icon.svg` colors itself with `prefers-color-scheme` rather than the app's `.dark` class because a favicon renders outside the document.
+Use `h-*` on the child, not `size-*`: a wordmark is wider than tall, and a square box letterboxes it. The favicon and PWA icons in `public/` are the same artwork again, in the sizes [listed below](#favicon-and-pwa-icons); `public/icon.svg` colors itself with `prefers-color-scheme` rather than the app's `.dark` class because a favicon renders outside the document.
+
+## Favicon and PWA Icons
+
+The app ships with a multi-format favicon setup in `public/`:
+
+| File | Purpose |
+|------|---------|
+| `favicon.ico` | Legacy browsers (any size) |
+| `icon.svg` | Modern browsers (scalable, crisp at all sizes) |
+| `apple-touch-icon.png` | iOS home screen bookmark |
+| `icon-192.png` | PWA icon (192x192) |
+| `icon-512.png` | PWA icon and splash screen (512x512) |
+| `manifest.webmanifest` | PWA manifest (app name, icons, theme) |
+
+The `<link>` tags that load them are in `app/views/shared/_layout_head.html.erb` and the docs layout, `app/views/layouts/markdowndocs/application.html.erb`.
+
+To replace with your own branding, swap the files in `public/` keeping the same filenames and sizes. Update `name` and `short_name` in `manifest.webmanifest` to match your app name.
 
 ## Branding the Header Bar
 
@@ -521,21 +541,11 @@ class Workspaces::Projects::MessagesController < ApplicationController
 end
 ```
 
-The `EnforcesProjectTool` concern reads `@project.tool_enabled?(key)`, and `enforces_tool` registers its guard where it is declared, so `ProjectScoped` must be included first; a guard that finds no `@project` lets the request through. See [Project Tools](/docs/user/project-tools) for the full how-to.
+The `EnforcesProjectTool` concern reads `@project.tool_enabled?(key)`, and `enforces_tool` registers its guard where it is declared, so `ProjectScoped` must be included first; a guard that finds no `@project` lets the request through. See [Project Tools](/docs/developer/project-tools) for the full how-to.
 
 ## Clientside (external-client area)
 
-The Clientside subsystem lets managers share a read-only project view with external clients — without giving them workspace membership or a seat in workspace policies.
-
-Key extension points:
-
-- **Enable per project.** Clientside is toggled on a per-project basis via the project's Clientside settings (`Workspaces::Projects::ClientsidesController`, `edit_workspace_project_clientside_path`). A project must have `clientside_enabled?` returning `true` before any client-invite or access logic runs.
-- **Invite a client.** `Invitation.invite_client!(project:, email:, company_name:, invited_by:)` creates a client-type invitation and dispatches the invite email. The invitation form lives at `new_workspace_project_client_invitation_path` (`Workspaces::Projects::ClientInvitationsController`).
-- **Acceptance creates a `ClientAccess`.** When a client accepts via `GET /invitations/:token/accept` (or `POST` if already signed in), `Invitation#accept_client_invitation!` creates a `ClientAccess` row — a deliberate non-`Membership` record so clients never enter workspace policies or member-seat counting.
-- **Client area controllers.** `Clientside::BaseController` (namespace `clientside`) resolves projects only through `Current.user.client_accesses.kept` — clients cannot reach workspace-scoped resources. `Clientside::ProjectsController` lists accessible projects; `Clientside::Projects::ResourcesController` shows a single resource only if it is in `Project#client_visible_resources`. The layout is `clientside`, isolated from the workspace shell.
-- **`skip_onboarding_requirement`.** `Clientside::BaseController` calls `skip_onboarding_requirement` so that client users (who have no workspace and therefore no `onboarded_at`) land in the client area rather than being funnelled into the onboarding wizard.
-
-See [Clientside](/docs/user/clientside) for the full configuration and usage guide.
+Clientside shares a read-only project view with external clients without giving them workspace membership or a seat in workspace policies. [Clientside](/docs/developer/clientside) covers the `ClientAccess` record, who may turn it on and invite, the `Clientside::` controllers, and where a fork adds client-area pages.
 
 ## AI tooling: bring your own
 

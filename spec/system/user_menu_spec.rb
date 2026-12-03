@@ -12,11 +12,17 @@ require "rails_helper"
 # workspaces list. The header workspace switcher (Phase 2b) only renders on
 # workspace-scoped pages — the workspaces index is outside that scope.
 RSpec.describe "User menu dropdown", type: :system do
-  let(:user) { create(:user, first_name: "Jane", last_name: "Doe") }
-
-  before do
+  # The examples start on the sign-in page, signed in.
+  def sign_in_jane
+    user = create(:user, first_name: "Jane", last_name: "Doe")
     sign_in_via_form(user)
-    visit new_session_path # this file's old helper copy baked this in; the examples assume it
+    visit new_session_path
+    user
+  end
+
+  def open_user_menu
+    find("#user-menu-button").click
+    expect(page).to have_css("#user-menu", visible: :visible)
   end
 
   # #685: the user menu runs on the menu-pattern controller (APG menu-button),
@@ -25,6 +31,8 @@ RSpec.describe "User menu dropdown", type: :system do
   # (WCAG 3.2.1/2.4.3).
   describe "menu-pattern behaviors (#685)" do
     it "type-ahead focuses the item matching typed characters" do
+      sign_in_jane
+
       find("#user-menu-button").click
       expect(page).to have_css("#user-menu", visible: :visible)
 
@@ -35,6 +43,8 @@ RSpec.describe "User menu dropdown", type: :system do
     end
 
     it "outside click closes without stealing focus back to the trigger" do
+      sign_in_jane
+
       find("#user-menu-button").click
       expect(page).to have_css("#user-menu", visible: :visible)
 
@@ -47,6 +57,8 @@ RSpec.describe "User menu dropdown", type: :system do
 
   describe "opening and closing" do
     it "opens on click and shows menu items" do
+      user = sign_in_jane
+
       find("#user-menu-button").click
       expect(page).to have_css("#user-menu", visible: :visible)
       expect(page).to have_text(user.full_name)
@@ -54,6 +66,8 @@ RSpec.describe "User menu dropdown", type: :system do
     end
 
     it "closes on second click" do
+      sign_in_jane
+
       find("#user-menu-button").click
       expect(page).to have_css("#user-menu", visible: :visible)
       find("#user-menu-button").click
@@ -61,6 +75,8 @@ RSpec.describe "User menu dropdown", type: :system do
     end
 
     it "closes on Escape key" do
+      sign_in_jane
+
       find("#user-menu-button").click
       expect(page).to have_css("#user-menu", visible: :visible)
       cdp_press("Escape")
@@ -69,12 +85,10 @@ RSpec.describe "User menu dropdown", type: :system do
   end
 
   describe "dropdown contents (identity block + all workspaces + sign out)" do
-    before do
-      find("#user-menu-button").click
-      expect(page).to have_css("#user-menu", visible: :visible)
-    end
-
     it "renders a clickable identity block linking to the personal-context profile" do
+      user = sign_in_jane
+      open_user_menu
+
       within "#user-menu" do
         expect(page).to have_link(href: edit_settings_profile_path)
         # Identity block carries the user's full name + email address
@@ -84,18 +98,27 @@ RSpec.describe "User menu dropdown", type: :system do
     end
 
     it "renders an All workspaces link to the workspaces index" do
+      sign_in_jane
+      open_user_menu
+
       within "#user-menu" do
         expect(page).to have_link(I18n.t("navigation.all_workspaces"), href: workspaces_path)
       end
     end
 
     it "renders a sign-out button" do
+      sign_in_jane
+      open_user_menu
+
       within "#user-menu" do
         expect(page).to have_button(I18n.t("navigation.sign_out"))
       end
     end
 
     it "does NOT render a separate Profile link (the identity block IS the profile link)" do
+      sign_in_jane
+      open_user_menu
+
       within "#user-menu" do
         # The dropdown still routes to the profile page via the identity
         # block — there should not be a SECOND text link labeled "Profile".
@@ -104,12 +127,18 @@ RSpec.describe "User menu dropdown", type: :system do
     end
 
     it "renders a Notifications link (v2: standalone bell removed; user menu is the canonical triage entry)" do
+      sign_in_jane
+      open_user_menu
+
       within "#user-menu" do
         expect(page).to have_link(I18n.t("navigation.notifications"), href: settings_notifications_path)
       end
     end
 
     it "does NOT render a Notification preferences link (accessible via Settings sidebar)" do
+      sign_in_jane
+      open_user_menu
+
       within "#user-menu" do
         expect(page).not_to have_link(I18n.t("navigation.notification_preferences"))
         expect(page).not_to have_link(href: edit_settings_notification_preferences_path)
@@ -118,23 +147,27 @@ RSpec.describe "User menu dropdown", type: :system do
   end
 
   describe "keyboard navigation" do
-    before do
-      find("#user-menu-button").click
-      expect(page).to have_css("#user-menu", visible: :visible)
-    end
-
     it "focuses first menu item (identity link) on open" do
+      sign_in_jane
+      open_user_menu
+
       focused_href = page.evaluate_script("document.activeElement?.getAttribute('href')")
       expect(focused_href).to eq(edit_settings_profile_path)
     end
 
     it "ArrowDown moves focus from identity to Notifications (second item, v2)" do
+      sign_in_jane
+      open_user_menu
+
       cdp_press("ArrowDown")
       focused_href = page.evaluate_script("document.activeElement?.getAttribute('href')")
       expect(focused_href).to eq(settings_notifications_path)
     end
 
     it "ArrowDown twice moves focus to All workspaces (third item)" do
+      sign_in_jane
+      open_user_menu
+
       cdp_press("ArrowDown") # identity → Notifications
       cdp_press("ArrowDown") # Notifications → All workspaces
       focused_href = page.evaluate_script("document.activeElement?.getAttribute('href')")
@@ -142,6 +175,9 @@ RSpec.describe "User menu dropdown", type: :system do
     end
 
     it "ArrowDown thrice moves focus to sign-out (fourth and final item)" do
+      sign_in_jane
+      open_user_menu
+
       cdp_press("ArrowDown")
       cdp_press("ArrowDown")
       cdp_press("ArrowDown") # All workspaces → sign-out
@@ -155,6 +191,9 @@ RSpec.describe "User menu dropdown", type: :system do
     end
 
     it "ArrowDown wraps from last to first item" do
+      sign_in_jane
+      open_user_menu
+
       focus_last_item
       cdp_press("ArrowDown")
       focused_href = page.evaluate_script("document.activeElement?.getAttribute('href')")
@@ -162,12 +201,18 @@ RSpec.describe "User menu dropdown", type: :system do
     end
 
     it "ArrowUp wraps from first to last item" do
+      sign_in_jane
+      open_user_menu
+
       cdp_press("ArrowUp")
       focused_text = page.evaluate_script("document.activeElement?.textContent?.trim()")
       expect(focused_text).to eq(I18n.t("navigation.sign_out"))
     end
 
     it "Home key focuses first item" do
+      sign_in_jane
+      open_user_menu
+
       focus_last_item
       cdp_press("Home")
       focused_href = page.evaluate_script("document.activeElement?.getAttribute('href')")
@@ -175,12 +220,18 @@ RSpec.describe "User menu dropdown", type: :system do
     end
 
     it "End key focuses last item" do
+      sign_in_jane
+      open_user_menu
+
       cdp_press("End")
       focused_text = page.evaluate_script("document.activeElement?.textContent?.trim()")
       expect(focused_text).to eq(I18n.t("navigation.sign_out"))
     end
 
     it "returns focus to trigger button on Escape" do
+      sign_in_jane
+      open_user_menu
+
       cdp_press("Escape")
       focused_id = page.evaluate_script("document.activeElement?.id")
       expect(focused_id).to eq("user-menu-button")
@@ -190,11 +241,17 @@ RSpec.describe "User menu dropdown", type: :system do
     # <a>/<button> — no synthetic click), so these drive real key input.
     # Native semantics: Enter follows links; Space activates BUTTONS only.
     it "Enter key activates the focused identity link" do
+      sign_in_jane
+      open_user_menu
+
       find("#user-menu a[href='#{edit_settings_profile_path}']").send_keys(:enter)
       expect(page).to have_current_path(edit_settings_profile_path)
     end
 
     it "Space key activates the focused sign-out button" do
+      sign_in_jane
+      open_user_menu
+
       find("#user-menu button", text: I18n.t("navigation.sign_out")).send_keys(:space)
       expect(page).to have_current_path(new_session_path)
     end
@@ -202,9 +259,11 @@ RSpec.describe "User menu dropdown", type: :system do
 
   describe "navigation" do
     it "identity-block link navigates to profile page" do
+      sign_in_jane
+
       find("#user-menu-button").click
       within "#user-menu" do
-        find("a[href='#{edit_settings_profile_path}']").click
+        find(:link, href: edit_settings_profile_path).click
       end
       expect(page).to have_current_path(edit_settings_profile_path)
     end
@@ -216,16 +275,20 @@ RSpec.describe "User menu dropdown", type: :system do
     # "Content missing" in the dropdown instead of loading the page. The link
     # must break out to _top.
     it "Notifications link navigates to the full notifications index (breaks out of the count frame)" do
+      sign_in_jane
+
       find("#user-menu-button").click
       within "#user-menu" do
-        find("a[href='#{settings_notifications_path}']").click
+        find(:link, href: settings_notifications_path).click
       end
       expect(page).to have_current_path(settings_notifications_path)
-      expect(page).to have_css("h1", text: I18n.t("notifications.index.heading"))
+      expect(page).to have_selector(:element, "h1", text: I18n.t("notifications.index.heading"))
       expect(page).to have_no_text("Content missing")
     end
 
     it "sign out ends session" do
+      sign_in_jane
+
       find("#user-menu-button").click
       click_button I18n.t("navigation.sign_out")
       expect(page).to have_current_path(new_session_path)
@@ -241,6 +304,8 @@ RSpec.describe "User menu dropdown", type: :system do
   # is dead — the controller thinks the menu is already open.
   describe "Turbo snapshot restore (#713)" do
     it "restores with the menu closed and the trigger reporting collapsed" do
+      sign_in_jane
+
       find("#user-menu-button").click
       expect(page).to have_css("#user-menu", visible: :visible)
 
@@ -267,7 +332,6 @@ RSpec.describe "User menu dropdown", type: :system do
 
   describe "unauthenticated" do
     it "shows sign in link instead of avatar" do
-      Capybara.reset_sessions!
       visit new_session_path
       expect(page).to have_link(I18n.t("navigation.sign_in"))
       expect(page).to have_no_css("#user-menu-button", visible: :visible)

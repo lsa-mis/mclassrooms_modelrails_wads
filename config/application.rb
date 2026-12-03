@@ -59,6 +59,9 @@ module ModelrailsBase
     config.generators.system_tests = nil
 
     config.x.signup.mode = ENV.fetch("SIGNUP_MODE", "invite_only").to_sym
+    # Raw values; config/initializers/signup.rb turns each into true/false and refuses anything else.
+    config.x.signup.access_requests = ENV.fetch("ACCESS_REQUESTS", "off")
+    config.x.code_of_conduct.required = ENV.fetch("CODE_OF_CONDUCT", "off")
 
     # Off by default: the template avoids storing passwords. See /docs/developer/security (Password sign-in).
     config.x.authentication.passwords = ENV.fetch("AUTH_PASSWORDS", "disabled").to_sym

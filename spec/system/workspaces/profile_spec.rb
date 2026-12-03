@@ -4,27 +4,29 @@ require "rails_helper"
 # logo, primary_color) after the settings hub route consolidation. Posts to
 # workspaces#update; gated by Workspaces::ProfilePolicy (manage_settings).
 RSpec.describe "Workspace Profile destination", type: :system do
-  let(:owner) { create(:user) }
-  let(:workspace) { create(:workspace, name: "Acme Corp") }
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
-  before do
+  def sign_in_owning_workspace(*traits)
+    owner = create(:user)
+    workspace = create(:workspace, *traits, name: "Acme Corp")
     create(:membership, :owner, user: owner, workspace: workspace)
     sign_in_via_form(owner)
+    workspace
   end
 
   it "renders the Profile H1, disambiguated by the persistent identity bar" do
+    workspace = sign_in_owning_workspace
     visit edit_workspace_path(workspace)
-    expect(page).to have_css("h1", text: "Profile")
+    expect(page).to have_selector(:element, "h1", text: "Profile")
     expect(page).to have_css("#workspace-name-heading", text: workspace.name)
   end
 
   it "renders the Profile description" do
+    workspace = sign_in_owning_workspace
     visit edit_workspace_path(workspace)
     expect(page).to have_text(I18n.t("settings.pages.workspace_profile.description"))
   end
 
   it "saves the name" do
+    workspace = sign_in_owning_workspace
     visit edit_workspace_path(workspace)
 
     fill_in I18n.t("workspaces.edit.name_label"), with: "Acme Limited"
@@ -40,6 +42,7 @@ RSpec.describe "Workspace Profile destination", type: :system do
   # silently would not save. Measured, not assumed: this asserts the DOM the
   # browser actually built.
   it "leaves no submit control outside a form" do
+    workspace = sign_in_owning_workspace
     visit edit_workspace_path(workspace)
 
     orphans = page.evaluate_script(<<~JS)
@@ -53,15 +56,15 @@ RSpec.describe "Workspace Profile destination", type: :system do
   end
 
   it "passes axe-core at WCAG 2.2 AAA in light and dark modes" do
+    workspace = sign_in_owning_workspace
     visit edit_workspace_path(workspace)
     expect(axe_clean_in_both_themes?(axe_options)).to be(true),
       "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
   end
 
   describe "removing the logo (#1402)" do
-    let(:workspace) { create(:workspace, :with_logo, name: "Acme Corp") }
-
     it "removes the logo and keeps the workspace" do
+      workspace = sign_in_owning_workspace(:with_logo)
       visit edit_workspace_path(workspace)
       open_identity_picker
       enter_crop_view

@@ -14,22 +14,21 @@ require "rails_helper"
 # BOTH themes. The `dont_no_keyboard_access` scenario uses `focusable: false`, so
 # it renders no region (the intentional anti-pattern) and is excluded from the audit.
 RSpec.describe "ScrollArea component accessibility", type: :system do
-  # `let`, NOT a top-level constant: a constant assigned inside an RSpec.describe
-  # block leaks to ::SCOPE, so multiple scoped 0b specs would clobber each other and
-  # axe would scope to the wrong selector ("No elements found for include").
-  let(:scope) { [ "[role='region']" ] }
+  # A method, not a top-level constant: a constant in describe leaks to ::SCOPE
+  # and points axe at the wrong selector.
+  def region_scope = [ "[role='region']" ]
 
   it "default: the vertical region is a named, focus-ringed tab stop and passes AAA in both themes" do
     visit "/rails/view_components/ui/scroll_area_component/default"
 
     expect(page).to have_css("[role='region'][tabindex='0'][aria-label].focus-ring")
-    expect_aaa_in_both_themes(include: scope)
+    expect_aaa_in_both_themes(include: region_scope)
   end
 
   it "horizontal: the horizontal region is a named, focus-ringed tab stop and passes AAA in both themes" do
     visit "/rails/view_components/ui/scroll_area_component/horizontal"
 
     expect(page).to have_css("[role='region'][tabindex='0'][aria-label].focus-ring")
-    expect_aaa_in_both_themes(include: scope)
+    expect_aaa_in_both_themes(include: region_scope)
   end
 end

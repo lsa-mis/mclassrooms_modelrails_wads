@@ -1,14 +1,13 @@
 require "rails_helper"
 
 RSpec.describe "Operations policies" do
-  let(:operator) { create(:user).tap { |u| Operatorship.grant!(user: u) } }
-  let(:member) { create(:user) }
-  let(:workspace) { create(:workspace) }
+  def granted_operator
+    create(:user).tap { |u| Operatorship.grant!(user: u) }
+  end
 
   describe Operations::WorkspacePolicy do
-    # verb => [answer for an operator, answer for a non-operator]. Values are
-    # read off app/policies/operations/workspace_policy.rb, not derived from
-    # calling it, so a changed override shows up as a mismatch here.
+    # verb => [operator answer, non-operator answer], read off the policy file
+    # rather than by calling it, so a changed override shows up as a mismatch.
     {
       index?: [ true, false ],
       show?: [ true, false ],
@@ -21,23 +20,30 @@ RSpec.describe "Operations policies" do
       unsuspend?: [ true, false ]
     }.each do |verb, (operator_expected, non_operator_expected)|
       it "answers #{verb.inspect} #{operator_expected} for an operator and #{non_operator_expected} for a non-operator" do
+        operator = granted_operator
+        member = create(:user)
+        workspace = create(:workspace)
+
         expect(described_class.new(operator, workspace).public_send(verb)).to be(operator_expected)
         expect(described_class.new(member, workspace).public_send(verb)).to be(non_operator_expected)
       end
     end
 
     it "denies a nil user" do
+      workspace = create(:workspace)
+
       expect(described_class.new(nil, workspace).index?).to be false
     end
 
     it "does not read Current.workspace" do
-      # A spy on the reader, not a value assertion (spec/requests/operations/
-      # area_spec.rb's "never establishes a workspace context" is the
-      # symmetric fix on the setter side): Current.workspace already reads
-      # nil in this non-request example whether or not the policy touches
-      # it, so only observing the call itself can fail.
+      operator = granted_operator
+      workspace = create(:workspace)
+      # Spy on the reader: Current.workspace is nil here whether or not the policy
+      # reads it, so only observing the call can fail.
       allow(Current).to receive(:workspace).and_call_original
+
       described_class.new(operator, workspace).show?
+
       expect(Current).not_to have_received(:workspace)
     end
 
@@ -47,9 +53,8 @@ RSpec.describe "Operations policies" do
   end
 
   describe Operations::UserPolicy do
-    # Record is `member` throughout, including the non-operator actor rows
-    # (actor == record there, same as the original hand-written example) —
-    # values read off app/policies/operations/user_policy.rb.
+    # The record is `member` throughout, so the non-operator rows have actor ==
+    # record. Values are read off app/policies/operations/user_policy.rb.
     {
       index?: [ true, false ],
       show?: [ true, false ],
@@ -63,15 +68,24 @@ RSpec.describe "Operations policies" do
       unsuspend?: [ true, false ]
     }.each do |verb, (operator_expected, non_operator_expected)|
       it "answers #{verb.inspect} #{operator_expected} for an operator and #{non_operator_expected} for a non-operator" do
+        operator = granted_operator
+        member = create(:user)
+
         expect(described_class.new(operator, member).public_send(verb)).to be(operator_expected)
         expect(described_class.new(member, member).public_send(verb)).to be(non_operator_expected)
       end
     end
 
-    it "refuses to suspend an operator record, the operator themself included" do
+    it "refuses to suspend another operator's record" do
+      operator = granted_operator
       other_operator = create(:user, :operator)
 
       expect(described_class.new(operator, other_operator).suspend?).to be false
+    end
+
+    it "refuses to let an operator suspend themself" do
+      operator = granted_operator
+
       expect(described_class.new(operator, operator).suspend?).to be false
     end
   end
@@ -89,6 +103,9 @@ RSpec.describe "Operations policies" do
       destroy?: [ false, false ]
     }.each do |verb, (operator_expected, non_operator_expected)|
       it "answers #{verb.inspect} #{operator_expected} for an operator and #{non_operator_expected} for a non-operator" do
+        operator = granted_operator
+        member = create(:user)
+
         expect(described_class.new(operator, ActivityLog).public_send(verb)).to be(operator_expected)
         expect(described_class.new(member, ActivityLog).public_send(verb)).to be(non_operator_expected)
       end
@@ -96,9 +113,8 @@ RSpec.describe "Operations policies" do
   end
 
   describe Operations::OperatorshipPolicy do
-    # Record is a plain unsaved Operatorship — every predicate here answers
-    # from the actor's operator? status alone (app/policies/operations/
-    # operatorship_policy.rb), never the record's attributes.
+    # The record is unsaved: every predicate answers from the actor's operator?
+    # status alone (app/policies/operations/operatorship_policy.rb).
     {
       index?: [ true, false ],
       show?: [ false, false ],
@@ -109,6 +125,9 @@ RSpec.describe "Operations policies" do
       destroy?: [ true, false ]
     }.each do |verb, (operator_expected, non_operator_expected)|
       it "answers #{verb.inspect} #{operator_expected} for an operator and #{non_operator_expected} for a non-operator" do
+        operator = granted_operator
+        member = create(:user)
+
         expect(described_class.new(operator, Operatorship.new).public_send(verb)).to be(operator_expected)
         expect(described_class.new(member, Operatorship.new).public_send(verb)).to be(non_operator_expected)
       end

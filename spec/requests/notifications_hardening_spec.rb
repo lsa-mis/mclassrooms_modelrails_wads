@@ -9,23 +9,23 @@ require "rails_helper"
 RSpec.describe "Notifications hardening", type: :request do
   include ActiveSupport::Testing::TimeHelpers
 
-  let(:user) { create(:user) }
-
   before do
     Noticed::Notification.delete_all
     Noticed::Event.delete_all
   end
 
   describe "idempotent event insertion under retry" do
-    let(:invited_by) { create(:user) }
-    let(:workspace) { create(:workspace) }
-    let(:invitation) {
-      create(:invitation, invitable: workspace, email: user.email_address, invited_by: invited_by)
-    }
+    def resent_invitation_for(user)
+      create(:invitation, invitable: create(:workspace), email: user.email_address, invited_by: create(:user))
+    end
 
     it "creates exactly one event when the same Notifier fires twice in the same minute" do
+      user = create(:user)
+      invitation = resent_invitation_for(user)
+
       freeze_time do
         WorkspaceInvitationResentNotifier.with(record: invitation).deliver(user)
+
         expect {
           WorkspaceInvitationResentNotifier.with(record: invitation).deliver(user)
         }.not_to change(Noticed::Event, :count)
@@ -33,8 +33,12 @@ RSpec.describe "Notifications hardening", type: :request do
     end
 
     it "swallows RecordNotUnique silently — no exception escapes" do
+      user = create(:user)
+      invitation = resent_invitation_for(user)
+
       freeze_time do
         WorkspaceInvitationResentNotifier.with(record: invitation).deliver(user)
+
         expect {
           WorkspaceInvitationResentNotifier.with(record: invitation).deliver(user)
         }.not_to raise_error
@@ -42,9 +46,13 @@ RSpec.describe "Notifications hardening", type: :request do
     end
 
     it "returns :deduplicated sentinel on the duplicate dispatch" do
+      user = create(:user)
+      invitation = resent_invitation_for(user)
+
       freeze_time do
         first = WorkspaceInvitationResentNotifier.with(record: invitation).deliver(user)
         second = WorkspaceInvitationResentNotifier.with(record: invitation).deliver(user)
+
         expect(first).to eq(:delivered)
         expect(second).to eq(:deduplicated)
       end
@@ -52,41 +60,33 @@ RSpec.describe "Notifications hardening", type: :request do
   end
 
   describe "fan-out atomicity (Event saves with all-or-nothing notifications)" do
-    # Noticed v3's `Deliverable#deliver` wraps `save!` (the Event row) and
-    # `notifications.insert_all!` (the per-recipient rows) in one transaction.
-    # If `insert_all!` fails, the Event row rolls back too — net effect is
-    # zero new rows, never partial.
-    #
-    # The `notifications` relation is built internally by Noticed, so there is
-    # no doubleable handle to stub `insert_all!` on directly (and a class-level
-    # `Noticed::Notification.insert_all!` stub does not intercept the call —
-    # it dispatches through the association proxy, not the bare class). Rather
-    # than reach into `ActiveRecord::Relation` via any_instance, we capture the
-    # notifier through constructor stubbing and inject an unknown column into the
-    # per-recipient attributes. That makes the REAL `insert_all!` fail with a
-    # genuine DB error inside the transaction, after `save!` — exercising the
-    # real rollback path with no mock on the insert itself.
     it "rolls back the Event row when notifications.insert_all! raises" do
-      allow(PasswordChangedNotifier).to receive(:new).and_wrap_original do |orig, *args, **kwargs|
-        notifier = orig.call(*args, **kwargs)
-        allow(notifier).to receive(:recipient_attributes_for).and_wrap_original do |inner, *inner_args|
-          inner.call(*inner_args).merge(nonexistent_column_to_force_insert_failure: "boom")
-        end
-        notifier
+      user = create(:user)
+      insert_failed = false
+      failing_insert = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
+        next unless payload[:sql].include?('INSERT INTO "noticed_notifications"')
+
+        insert_failed = true
+        raise ActiveRecord::StatementInvalid, "forced notification insert failure"
       end
 
-      expect {
-        PasswordChangedNotifier.with(record: user).deliver(user) rescue nil
-      }.not_to change { [ Noticed::Event.count, Noticed::Notification.count ] }
+      begin
+        expect {
+          PasswordChangedNotifier.with(record: user).deliver(user) rescue nil
+        }.not_to change { [ Noticed::Event.count, Noticed::Notification.count ] }
+      ensure
+        ActiveSupport::Notifications.unsubscribe(failing_insert)
+      end
+
+      expect(insert_failed).to be(true)
     end
   end
 
   describe "recipient deleted before digest job runs" do
     it "skips orphaned notifications without raising" do
-      invited_by = create(:user)
-      workspace = create(:workspace)
-      invitation = create(:invitation, invitable: workspace,
-                          email: user.email_address, invited_by: invited_by)
+      user = create(:user)
+      invitation = create(:invitation, invitable: create(:workspace),
+                          email: user.email_address, invited_by: create(:user))
       WorkspaceInvitationAcceptedNotifier.with(record: invitation).deliver(user)
 
       user.destroy  # cascades notifications via the User#dependent: :delete_all
@@ -97,10 +97,9 @@ RSpec.describe "Notifications hardening", type: :request do
 
   describe "notifiable deleted during render" do
     it "render_safe_or_placeholder swallows RecordNotFound and renders the placeholder" do
-      invited_by = create(:user)
-      workspace = create(:workspace)
-      invitation = create(:invitation, invitable: workspace,
-                          email: user.email_address, invited_by: invited_by)
+      user = create(:user)
+      invitation = create(:invitation, invitable: create(:workspace),
+                          email: user.email_address, invited_by: create(:user))
       WorkspaceInvitationResentNotifier.with(record: invitation).deliver(user)
       notification = user.notifications.first
 
@@ -109,12 +108,14 @@ RSpec.describe "Notifications hardening", type: :request do
       result = notification.render_safe_or_placeholder do
         notification.message
       end
+
       expect(result).to eq(I18n.t("notifications.placeholder"))
     end
   end
 
   describe "throttle fail-open under cache miss" do
     it "still enqueues the security mailer when Rails.cache.increment returns nil" do
+      user = create(:user)
       allow(Rails.cache).to receive(:increment).and_return(nil)
 
       expect {
@@ -124,19 +125,15 @@ RSpec.describe "Notifications hardening", type: :request do
   end
 
   describe "concurrent mark_all_read with mid-batch arrival" do
-    let(:invited_by) { create(:user) }
-    let(:workspace) { create(:workspace) }
-    let(:invitation) {
-      create(:invitation, invitable: workspace,
-             email: user.email_address, invited_by: invited_by)
-    }
-
     # Deterministic mid-batch arrival: drive the existing controller flow
     # (which uses an atomic update_all, not in_batches) and assert that a
     # notification arriving AFTER the mark_all_read commit stays unread.
     # If the controller ever switches to in_batches with a non-snapshot
     # WHERE clause, this test catches the silent loss of late arrivals.
     it "doesn't lose notifications that arrive after mark_all_read commits" do
+      user = create(:user)
+      invited_by = create(:user)
+      workspace = create(:workspace)
       sign_in(user)
       # Sign-in dispatches a SignInFromNewDeviceNotifier; clear so the count
       # math below isn't off-by-one.
@@ -153,6 +150,7 @@ RSpec.describe "Notifications hardening", type: :request do
       expect(user.notifications.where(read_at: nil).count).to eq(3)
 
       post settings_notification_readings_path
+
       expect(user.notifications.where(read_at: nil).count).to eq(0)
 
       # New arrival AFTER mark_all_read committed must stay unread.

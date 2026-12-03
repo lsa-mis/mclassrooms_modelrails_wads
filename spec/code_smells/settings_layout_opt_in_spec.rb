@@ -10,12 +10,12 @@ require "rails_helper"
 # (`layout: false` — modal/frame endpoints), or carries a reviewed standalone
 # ruling below WITH its reason.
 RSpec.describe "Settings controllers opt into the settings shell" do
-  # (Locals, not constants — the no-Object-level-spec-constants guard.)
-  let(:page_templates) { %w[index show new edit] }
+  # Methods, not constants: the no-Object-level-spec-constants guard.
+  def page_templates = %w[index show new edit]
 
   # Reviewed standalone rulings (#722) — each entry names its reason; delete
   # an entry if its page joins the shell.
-  let(:standalone_rulings) do
+  def standalone_rulings
     {
       # The notification inbox is a full-width triage surface reached from the
       # user menu bell; the settings sidebar's "Notifications" item points at

@@ -10,6 +10,13 @@ require "nokogiri"
 RSpec.describe "Application Flows wireframe pages" do
   pages = Dir[Rails.root.join("app/docs/**/application-flows*.md")].sort
 
+  def flow_svg_blocks(path) = File.read(path).scan(/<svg\b.*?<\/svg>/m)
+
+  def flow_fragment(path)
+    body = File.read(path).sub(/\A---\n.*?\n---\n/m, "") # drop YAML front matter
+    Nokogiri::HTML5.fragment(Markdowndocs::MarkdownRenderer.render(body))
+  end
+
   it "finds the wireframe pages" do
     expect(pages).not_to be_empty
   end
@@ -18,23 +25,19 @@ RSpec.describe "Application Flows wireframe pages" do
     slug = File.basename(path, ".md")
 
     context slug do
-      let(:source) { File.read(path) }
-      # Each top-level <svg>…</svg> block (flows are not nested).
-      let(:svg_blocks) { source.scan(/<svg\b.*?<\/svg>/m) }
-
       it "has at least the five flow diagrams" do
-        expect(svg_blocks.size).to be >= 5
+        expect(flow_svg_blocks(path).size).to be >= 5
       end
 
       it "every flow svg is well-formed XML" do
-        svg_blocks.each do |svg|
+        flow_svg_blocks(path).each do |svg|
           doc = Nokogiri::XML(svg) { |c| c.strict }
           expect(doc.errors).to be_empty, "malformed SVG in #{slug}: #{doc.errors.first}"
         end
       end
 
       it "every flow svg is role=img with a non-empty aria-label" do
-        svg_blocks.each do |svg|
+        flow_svg_blocks(path).each do |svg|
           root = Nokogiri::XML(svg).root
           expect(root["role"]).to eq("img")
           expect(root["aria-label"].to_s.strip).not_to be_empty
@@ -42,7 +45,7 @@ RSpec.describe "Application Flows wireframe pages" do
       end
 
       it "contains no scripts, event handlers, or external refs (sanitizer-safe)" do
-        svg_blocks.each do |svg|
+        flow_svg_blocks(path).each do |svg|
           expect(svg).not_to match(/<script/i)
           expect(svg).not_to match(/\son\w+=/i)            # onclick, onload, …
           expect(svg).not_to match(/href\s*=\s*["'](?!#)/i) # only internal #frag refs allowed
@@ -55,14 +58,8 @@ RSpec.describe "Application Flows wireframe pages" do
       # HTML5 foreign content and orphans every later element (invisible). Only
       # the RENDERED DOM proves the screens actually nest inside their <svg>.
       describe "as rendered through markdowndocs (not just the source)" do
-        let(:rendered) do
-          body = source.sub(/\A---\n.*?\n---\n/m, "") # drop YAML front matter
-          Markdowndocs::MarkdownRenderer.render(body)
-        end
-        let(:doc) { Nokogiri::HTML5.fragment(rendered) }
-
         it "nests each flow's drawing elements inside its <svg> (no foreign-content breakout)" do
-          svgs = doc.css("svg")
+          svgs = flow_fragment(path).css("svg")
           expect(svgs.size).to be >= 5
           svgs.each do |svg|
             expect(svg.css("rect, circle, text, line").size).to be > 1,
@@ -71,7 +68,7 @@ RSpec.describe "Application Flows wireframe pages" do
         end
 
         it "leaves no drawing element orphaned outside an <svg>" do
-          orphans = doc.css("rect, circle, line").reject { |n| n.ancestors("svg").any? }
+          orphans = flow_fragment(path).css("rect, circle, line").reject { |n| n.ancestors("svg").any? }
           expect(orphans.size).to eq(0),
             "#{orphans.size} drawing elements rendered outside any <svg> in #{slug} (breakout bug)"
         end
@@ -81,7 +78,7 @@ RSpec.describe "Application Flows wireframe pages" do
         # <summary> is what lets the markdown bullets render INSIDE the disclosure
         # rather than escaping it — assert both survive the pipeline.
         it "renders each Why section as a <details> with its bullets nested inside" do
-          details = doc.css("details")
+          details = flow_fragment(path).css("details")
           expect(details.size).to be >= 5
           details.each do |d|
             expect(d.at_css("summary")).to be_present, "a <details> rendered without its <summary> in #{slug}"

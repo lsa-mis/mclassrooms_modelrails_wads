@@ -15,18 +15,7 @@ require_relative "../../db/migrate/20260907180000_add_dispatched_at_to_noticed_e
 # backfill, the first production sweep re-delivers the app's entire notification
 # history — every email, every broadcast, again.
 RSpec.describe AddDispatchedAtToNoticedEvents do
-  # `inheritance_column = nil`: the table's `type` column is noticed's STI
-  # discriminator, and an anonymous shadow class cannot be a superclass of
-  # WelcomeNotifier, so writing a row through it raises SubclassNotFound.
-  let(:raw_events) do
-    Class.new(ActiveRecord::Base) do
-      self.table_name = "noticed_events"
-      self.inheritance_column = nil
-    end
-  end
-  let(:migration) { described_class.new }
-
-  before { ActiveRecord::Migration.suppress_messages { migration.down } }
+  before { ActiveRecord::Migration.suppress_messages { described_class.new.down } }
 
   # The per-example rollback restores the table, but not what the classes
   # remember about it — Active Record does not refresh a model's columns on DDL,
@@ -42,6 +31,13 @@ RSpec.describe AddDispatchedAtToNoticedEvents do
     # so an unstamped row here IS swept. That is what makes the backfill the
     # thing under test rather than the lookback bound.
     written_at = 2.hours.ago
+    migration = described_class.new
+    # The `type` column is noticed's STI discriminator; without nil, this anonymous
+    # class cannot write a WelcomeNotifier row (SubclassNotFound).
+    raw_events = Class.new(ActiveRecord::Base) do
+      self.table_name = "noticed_events"
+      self.inheritance_column = nil
+    end
     raw_events.reset_column_information
     event = raw_events.create!(
       type: "WelcomeNotifier", notifications_count: 1,
@@ -61,6 +57,8 @@ RSpec.describe AddDispatchedAtToNoticedEvents do
   end
 
   it "reverses" do
+    migration = described_class.new
+
     ActiveRecord::Migration.suppress_messages { migration.up }
     ActiveRecord::Migration.suppress_messages { migration.down }
     ActiveRecord::Base.connection.schema_cache.clear!

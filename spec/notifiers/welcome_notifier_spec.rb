@@ -3,8 +3,6 @@
 require "rails_helper"
 
 RSpec.describe WelcomeNotifier, type: :notifier do
-  let(:user) { create(:user, first_name: "Jane") }
-
   before do
     Noticed::Notification.delete_all
     Noticed::Event.delete_all
@@ -39,6 +37,8 @@ RSpec.describe WelcomeNotifier, type: :notifier do
 
   describe "rendering" do
     it "greets the recipient and points at their notification preferences" do
+      user = create(:user, first_name: "Jane")
+
       described_class.with(record: user).deliver(nil)
       notification = notifier_events.last.notifications.first
 
@@ -53,6 +53,7 @@ RSpec.describe WelcomeNotifier, type: :notifier do
 
   describe "preference gating" do
     it "skips in-app when the recipient has the account_access category off" do
+      user = create(:user, first_name: "Jane")
       prefs = create(:user_preferences, user: user)
       np = prefs.notification_preferences.deep_dup
       np["notification_types"]["account_access"] = false

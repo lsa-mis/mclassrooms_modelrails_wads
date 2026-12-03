@@ -13,10 +13,6 @@ require "rails_helper"
 # The axe assertion runs INSIDE each viewport block (the teardown audit fires
 # after the restore, at the desktop width; see spec/support/responsive_viewport.rb).
 RSpec.describe "Tables at narrow viewports", type: :system do
-  let(:user) { create(:user, first_name: "Owner", last_name: "User") }
-
-  before { sign_in_via_form(user) }
-
   def scroll_region(label)
     find("[role='region'][aria-label='#{label}']")
   end
@@ -41,16 +37,15 @@ RSpec.describe "Tables at narrow viewports", type: :system do
   end
 
   describe "workspace members table" do
-    let(:workspace) { create(:workspace) }
-
-    before do
+    it "keeps row actions reachable at 768px via a scrollable, keyboard-focusable region" do
+      user = create(:user, first_name: "Owner", last_name: "User")
+      workspace = create(:workspace)
       create(:membership, :owner, user: user, workspace: workspace)
       alice = create(:user, first_name: "Alice", last_name: "Anderson",
                             email_address: "alice.anderson@engineering.example.com")
       create(:membership, :admin, user: alice, workspace: workspace)
-    end
+      sign_in_via_form(user)
 
-    it "keeps row actions reachable at 768px via a scrollable, keyboard-focusable region" do
       with_viewport(ResponsiveViewport::TABLET) do
         visit workspace_members_path(workspace)
 
@@ -78,18 +73,17 @@ RSpec.describe "Tables at narrow viewports", type: :system do
   end
 
   describe "project memberships table" do
-    let(:workspace) { user.workspaces.sole }
-    let(:project)   { create(:project, workspace: workspace, created_by: user) }
-
-    before do
+    it "keeps the actions column reachable at 375px via a scrollable, keyboard-focusable region" do
+      user = create(:user, first_name: "Owner", last_name: "User")
+      workspace = user.workspaces.sole
+      project = create(:project, workspace: workspace, created_by: user)
       # A long member name forces the table past 375px so the overflow
       # precondition is deterministic rather than font-metrics luck.
       long_named = create(:user, first_name: "Bartholomew-Alexander",
                                  last_name: "Wolfeschlegelsteinhausenbergerdorff")
       create(:project_membership, project: project, user: long_named)
-    end
+      sign_in_via_form(user)
 
-    it "keeps the actions column reachable at 375px via a scrollable, keyboard-focusable region" do
       with_viewport(ResponsiveViewport::PHONE) do
         visit workspace_project_memberships_path(workspace, project)
 

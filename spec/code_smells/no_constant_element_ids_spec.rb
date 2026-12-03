@@ -17,7 +17,7 @@ require "rails_helper"
 # `SecureRandom.hex`), never from a constant or a bare literal.
 RSpec.describe "Code smell: no constant DOM ids in components" do
   # A constant whose name reads like an element id, assigned a plain string.
-  let(:constant_id) { /^\s*[A-Z][A-Z0-9_]*_?ID\s*=\s*["']/ }
+  def constant_id = /^\s*[A-Z][A-Z0-9_]*_?ID\s*=\s*["']/
 
   it "defines no *_ID constant holding a literal string" do
     offenders = Rails.root.glob("app/components/**/*.rb").filter_map do |path|

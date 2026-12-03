@@ -15,15 +15,16 @@ require "rails_helper"
 RSpec.describe Noticed::EventJob, type: :job do
   include ActiveJob::TestHelper
 
-  let(:user) { create(:user) }
-
   def welcome_event
+    user = create(:user)
     WelcomeNotifier.with(record: user).deliver(user)
     Noticed::Event.where(type: "WelcomeNotifier").last
   end
 
   it "leaves dispatched_at nil while the job is only enqueued" do
-    expect(welcome_event.dispatched_at).to be_nil
+    event = welcome_event
+
+    expect(event.dispatched_at).to be_nil
   end
 
   it "stamps dispatched_at when the job performs" do
@@ -31,6 +32,7 @@ RSpec.describe Noticed::EventJob, type: :job do
 
     freeze_time do
       described_class.perform_now(event)
+
       expect(event.reload.dispatched_at).to eq(Time.current)
     end
   end

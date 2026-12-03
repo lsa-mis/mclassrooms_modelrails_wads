@@ -3,9 +3,7 @@ require "rails_helper"
 # A doc that cites a path that does not exist is a false statement a reader
 # cannot see; absent-by-design citations sit in the allow-list with a reason.
 RSpec.describe "Documentation cited paths" do
-  let(:docs_root) { Rails.root.join("app/docs") }
-  let(:citation) { %r{`((?:app|config|lib|spec|bin|db)/[^`\s]+)`} }
-  let(:allowed_absent) do
+  def allowed_absent_citations
     {
       "config/initializers/session_store.rb" => "optional; a fork adds it only to share a cookie domain",
       "config/markdowndocs_categories.local.yml" => "fork-owned; the template ships none",
@@ -24,8 +22,9 @@ RSpec.describe "Documentation cited paths" do
     }
   end
 
-  let(:citations) do
-    Dir[docs_root.join("**/*.md")].sort.flat_map do |file|
+  def doc_path_citations
+    citation = %r{`((?:app|config|lib|spec|bin|db)/[^`\s]+)`}
+    Dir[Rails.root.join("app/docs/**/*.md")].sort.flat_map do |file|
       File.foreach(file).with_index(1).flat_map do |line, number|
         line.scan(citation).filter_map do |(cited)|
           path = cited.sub(/:[\d,-]+\z/, "")
@@ -37,22 +36,22 @@ RSpec.describe "Documentation cited paths" do
     end
   end
 
-  let(:cited_paths) { citations.map(&:first).uniq }
-
   it "cites only tracked paths, or paths allowed absent with a reason" do
-    absent = citations.reject { |path, _| allowed_absent.key?(path) || tracked_path?(path) }
+    allowed_absent = allowed_absent_citations
+    absent = doc_path_citations.reject { |path, _| allowed_absent.key?(path) || tracked_path?(path) }
     expect(absent).to be_empty, absent.map { |path, at|
       "#{at} cites #{path}, which is not in the repo — repoint it, or add it to allowed_absent with a reason"
     }.join("\n")
   end
 
   it "keeps the allow-list honest: every allowed-absent path is still absent" do
-    stale = allowed_absent.keys.select { |path| tracked_path?(path) }
+    stale = allowed_absent_citations.keys.select { |path| tracked_path?(path) }
     expect(stale).to be_empty, "Now tracked, remove from allowed_absent: #{stale.join(', ')}"
   end
 
   it "keeps the allow-list honest: every allowed-absent path is still cited" do
-    dead = allowed_absent.keys - cited_paths
+    cited_paths = doc_path_citations.map(&:first).uniq
+    dead = allowed_absent_citations.keys - cited_paths
     expect(dead).to be_empty, "No longer cited, remove from allowed_absent: #{dead.join(', ')}"
   end
 end

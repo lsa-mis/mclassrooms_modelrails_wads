@@ -35,16 +35,18 @@ RSpec.describe "Sidebar behaviours", type: :system do
   end
 
   describe "the collapsed rail explains its icons" do
-    before { visit "/rails/view_components/ui/sidebar_component/collapsed" }
-
     # The label text is clipped to width 0 but stays in the accessibility tree, so the
     # link already has its name. The bubble is therefore decorative — announcing it too
     # would name every item twice.
     it "hides the bubble from assistive technology" do
+      visit "/rails/view_components/ui/sidebar_component/collapsed"
+
       expect(page).to have_css("aside [data-slot=rail-tooltip][aria-hidden=true]", visible: :all)
     end
 
     it "reveals the bubble on focus" do
+      visit "/rails/view_components/ui/sidebar_component/collapsed"
+
       # The pointer outlives the example before it; resting over a rail item, it would hover the bubble in.
       move_pointer_off_rail
       expect(settled_bubble_opacity(0.0)).to eq(0.0)
@@ -61,6 +63,8 @@ RSpec.describe "Sidebar behaviours", type: :system do
     # getBoundingClientRect reports the *unclipped* box either way, so a geometry-only
     # check would pass just as happily on the broken version.
     it "escapes the rail's scroll container rather than being clipped inside it" do
+      visit "/rails/view_components/ui/sidebar_component/collapsed"
+
       first("aside nav a").execute_script("this.focus()")
       geometry = page.evaluate_script(<<~JS)
         (() => {

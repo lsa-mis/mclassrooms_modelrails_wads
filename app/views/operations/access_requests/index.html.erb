@@ -1,0 +1,55 @@
+<% content_for(:title) { t("operations.access_requests.index.title") } %>
+<%= render "shared/settings_page_header",
+      title: t("operations.access_requests.index.title"),
+      description: t("operations.access_requests.index.description") %>
+
+<% if @access_requests.any? %>
+  <%= render UI::TableComponent.new(caption: t("operations.access_requests.index.caption"), scroll: :horizontal) do |table| %>
+    <% table.with_header do %>
+      <th scope="col" class="<%= UI::TableComponent::TH %>"><%= t("operations.access_requests.index.columns.email") %></th>
+      <th scope="col" class="<%= UI::TableComponent::TH %>"><%= t("operations.access_requests.index.columns.note") %></th>
+      <th scope="col" class="<%= UI::TableComponent::TH %>"><%= t("operations.access_requests.index.columns.requested") %></th>
+      <th scope="col" class="<%= UI::TableComponent::TH %>"><%= t("operations.access_requests.index.columns.status") %></th>
+      <th scope="col" class="<%= UI::TableComponent::TH %>"><%= t("operations.access_requests.index.columns.actions") %></th>
+    <% end %>
+    <% table.with_body do %>
+      <% @access_requests.each do |access_request| %>
+        <% email = access_request.email_address %>
+        <tr class="border-t border-border h-12 align-middle">
+          <th scope="row" class="px-4 py-2 align-middle text-left font-medium whitespace-nowrap"><%= email %></th>
+          <td class="px-4 py-2 align-middle text-text-body min-w-48"><%= access_request.note %></td>
+          <td class="px-4 py-2 align-middle text-text-body whitespace-nowrap">
+            <%= content_tag(:time, l(access_request.created_at.to_date), datetime: access_request.created_at.iso8601) %>
+          </td>
+          <td class="px-4 py-2 align-middle whitespace-nowrap">
+            <% if access_request.admitted_at? %>
+              <%= ui :badge, t("operations.access_requests.index.status.admitted"), variant: :soft, tone: :success %>
+            <% elsif access_request.declined_at? %>
+              <%= ui :badge, t("operations.access_requests.index.status.declined"), variant: :soft, tone: :neutral %>
+            <% else %>
+              <%= ui :badge, t("operations.access_requests.index.status.pending"), variant: :soft, tone: :info %>
+            <% end %>
+          </td>
+          <td class="px-4 py-2 align-middle whitespace-nowrap">
+            <% unless access_request.decided? %>
+              <div class="flex items-center gap-2">
+                <%= button_to t("operations.access_requests.index.admit"), operations_access_request_admission_path(access_request),
+                      class: "btn-text btn-text-interactive text-sm",
+                      "aria-label": t("operations.access_requests.index.admit_aria_label", email: email) %>
+                <%= button_to t("operations.access_requests.index.decline"), operations_access_request_decline_path(access_request),
+                      class: "btn-text btn-text-danger text-sm",
+                      "aria-label": t("operations.access_requests.index.decline_aria_label", email: email),
+                      form: { data: { turbo_confirm: t("operations.access_requests.index.decline_confirm", email: email) } } %>
+              </div>
+            <% end %>
+          </td>
+        </tr>
+      <% end %>
+    <% end %>
+    <% table.with_footer do %>
+      <%= render "shared/pagination", pagy: @pagy %>
+    <% end %>
+  <% end %>
+<% else %>
+  <%= render "shared/empty_state", message: t("operations.access_requests.index.empty") %>
+<% end %>

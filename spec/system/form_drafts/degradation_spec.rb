@@ -1,10 +1,10 @@
 require "rails_helper"
 
 RSpec.describe "Form draft degradation", type: :system do
-  let(:user) { create(:user) }
-  before { sign_in_via_form(user) }
-
   it "survives quota exhaustion without breaking the form or leaving a stale draft" do
+    user = create(:user)
+    sign_in_via_form(user)
+
     visit "/draft_harness"
     fill_in "Title", with: "will fail to store"
     wait_for_draft("harness-main")
@@ -34,6 +34,9 @@ RSpec.describe "Form draft degradation", type: :system do
   end
 
   it "sweeps a planted garbage blob and shows no notice" do
+    user = create(:user)
+    sign_in_via_form(user)
+
     visit "/draft_harness"
     key = draft_storage_key(user, "harness-main")
     page.execute_script("localStorage.setItem(#{key.to_json}, 'not-a-ciphertext')")
@@ -47,6 +50,9 @@ RSpec.describe "Form draft degradation", type: :system do
   end
 
   it "rejects a tampered blob (GCM tag) and deletes it" do
+    user = create(:user)
+    sign_in_via_form(user)
+
     visit "/draft_harness"
     fill_in "Title", with: "Tamper target"
     wait_for_draft("harness-main")
@@ -88,6 +94,9 @@ RSpec.describe "Form draft degradation", type: :system do
   # covered by the fact that no draft-enabled page is ever reachable signed-out
   # (the meta tags only render `if Current.user`, shared/_layout_head.html.erb).
   it "no-ops entirely without the key meta (fork-invariant)" do
+    user = create(:user)
+    sign_in_via_form(user)
+
     # Server-side no-key render (#480): the harness suppresses the metas
     # itself, so there is no race against the controller's connect — the page
     # the browser receives simply never had a key.

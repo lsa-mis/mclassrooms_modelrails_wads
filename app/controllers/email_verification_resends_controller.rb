@@ -1,5 +1,7 @@
 class EmailVerificationResendsController < ApplicationController
   skip_onboarding_requirement
+  # Confirming an address isn't using the app, and the emailed link shouldn't be lost to the gate.
+  skip_before_action :require_code_of_conduct
   rate_limit to: 5, within: 3.minutes, only: :create,
     with: -> { redirect_to new_email_verification_path, alert: t("email_verification_resends.create.rate_limited") }
 

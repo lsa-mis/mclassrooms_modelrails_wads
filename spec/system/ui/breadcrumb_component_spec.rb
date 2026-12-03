@@ -6,9 +6,9 @@ require "rails_helper"
 # the landmark + aria-current + axe-AAA in both themes. NOTE: per-spec axe runs AA locally; the
 # AAA 7:1 audit is the CI-only wcag2aaa hook.
 RSpec.describe "Breadcrumb component accessibility", type: :system do
-  before { visit "/rails/view_components/ui/breadcrumb_component/basic" }
-
   it "renders a breadcrumb landmark that passes AAA in both themes" do
+    visit "/rails/view_components/ui/breadcrumb_component/basic"
+
     expect(page).to have_css("nav[aria-label='Breadcrumb'] ol")
     expect(page).to have_css("[aria-current='page']", text: "Data")
     expect(page).to have_link("Home")

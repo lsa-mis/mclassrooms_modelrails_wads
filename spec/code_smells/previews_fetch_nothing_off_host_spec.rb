@@ -5,10 +5,10 @@ require "rails_helper"
 # A component preview renders without leaving the machine (#1207). `src:` only: a
 # preview may display an absolute URL (copy, device_mockup) without fetching it.
 RSpec.describe "Code smell: component previews fetch nothing off-host" do
-  let(:preview_root) { Rails.root.join("spec/components/previews") }
+  def preview_root = Rails.root.join("spec/components/previews")
 
   # A data: URI or a root-relative path does not match.
-  let(:off_host_src) { /\bsrc:\s*["']https?:\/\// }
+  def off_host_src = /\bsrc:\s*["']https?:\/\//
 
   it "no preview passes an off-host absolute URL as src:" do
     offenders = Dir.glob(preview_root.join("**/*")).select { |p| File.file?(p) }.flat_map do |path|

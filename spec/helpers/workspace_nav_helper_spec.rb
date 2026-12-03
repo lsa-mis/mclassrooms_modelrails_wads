@@ -1,75 +1,94 @@
 require "rails_helper"
 
 RSpec.describe WorkspaceNavHelper, type: :helper do
-  let(:owner_role) do
-    Role.find_or_create_by!(slug: "owner", workspace_id: nil) do |r|
-      r.name = "Owner"
-      r.permissions = { manage_workspace: true, manage_members: true,
-                        manage_projects: true, manage_settings: true }
-    end
+  def stub_route(controller_path, action_name)
+    allow(helper.controller).to receive(:controller_path).and_return(controller_path)
+    allow(helper.controller).to receive(:action_name).and_return(action_name)
+  end
+
+  # A helper spec has no request for current_page? to read, so it is stubbed.
+  def view_as(user, in_workspace:)
+    allow(Current).to receive_messages(user: user, workspace: in_workspace)
+    allow(helper).to receive(:current_page?).and_return(false)
+  end
+
+  # Needs a viewer: the Settings item derives from the policy-gated sub-nav (#1153).
+  def view_new_workspace_as_owner(**attributes)
+    workspace = create(:workspace, **attributes)
+    owner = create(:user)
+    workspace.memberships.create!(user: owner, role: Role.system_default!("owner"))
+    view_as(owner, in_workspace: workspace)
+  end
+
+  def settings_item
+    helper.workspace_shell_nav_items.find { |i| i[:label] == I18n.t("workspaces.sidebar.settings") }
   end
 
   describe "#current_workspace_section" do
-    def stub_route(controller_path, action_name)
-      allow(helper.controller).to receive(:controller_path).and_return(controller_path)
-      allow(helper.controller).to receive(:action_name).and_return(action_name)
-    end
-
     it "is :settings on the workspace Profile edit page" do
       stub_route("workspaces", "edit")
+
       expect(helper.current_workspace_section).to eq(:settings)
     end
 
     it "is :settings on the logo picker hub, which the Profile page loads" do
       stub_route("workspaces/logos", "show")
+
       expect(helper.current_workspace_section).to eq(:settings)
     end
 
-    it "is :settings on members, invitations, and workspace settings controllers (any action)" do
+    it "is :settings on the members controller" do
       stub_route("workspaces/members", "index")
-      expect(helper.current_workspace_section).to eq(:settings)
-      stub_route("workspaces/invitations", "new")
-      expect(helper.current_workspace_section).to eq(:settings)
-      stub_route("workspaces/settings", "edit")
+
       expect(helper.current_workspace_section).to eq(:settings)
     end
 
-    it "is nil on the workspace Overview (workspaces#show) and Projects" do
+    it "is :settings on the invitations controller" do
+      stub_route("workspaces/invitations", "new")
+
+      expect(helper.current_workspace_section).to eq(:settings)
+    end
+
+    it "is :settings on the workspace settings controller" do
+      stub_route("workspaces/settings", "edit")
+
+      expect(helper.current_workspace_section).to eq(:settings)
+    end
+
+    it "is nil on the workspace Overview (workspaces#show)" do
       stub_route("workspaces", "show")
+
       expect(helper.current_workspace_section).to be_nil
+    end
+
+    it "is nil on Projects" do
       stub_route("workspaces/projects", "index")
+
       expect(helper.current_workspace_section).to be_nil
     end
   end
 
   describe "#workspace_shell_nav_items Settings active state" do
-    let(:workspace) { create(:workspace, name: "Acme") }
-    # Needs a viewer: the item derives from the policy-gated sub-nav (#1153).
-    let(:owner) { create(:user) }
-
-    before do
-      workspace.memberships.create!(user: owner, role: owner_role)
-      allow(Current).to receive(:workspace).and_return(workspace)
-      allow(Current).to receive(:user).and_return(owner)
-      allow(helper).to receive(:current_page?).and_return(false)
-    end
-
     it "marks Settings active when in the settings section" do
-      allow(helper).to receive(:current_workspace_section).and_return(:settings)
-      settings = helper.workspace_shell_nav_items.find { |i| i[:label] == I18n.t("workspaces.sidebar.settings") }
+      view_new_workspace_as_owner
+      stub_route("workspaces", "edit")
+
+      settings = settings_item
+
       expect(settings[:active]).to be(true)
     end
 
     it "marks Settings inactive on the Overview" do
-      allow(helper).to receive(:current_workspace_section).and_return(nil)
-      settings = helper.workspace_shell_nav_items.find { |i| i[:label] == I18n.t("workspaces.sidebar.settings") }
+      view_new_workspace_as_owner
+      stub_route("workspaces", "show")
+
+      settings = settings_item
+
       expect(settings[:active]).to be(false)
     end
   end
 
   describe "#workspace_shell_nav_items" do
-    before { allow(helper).to receive(:current_page?).and_return(false) }
-
     # Settings leads to the first sub-nav item this user can open (#1153).
     context "the Settings destination follows what the role can actually open" do
       def settings_item_for(permissions)
@@ -78,11 +97,9 @@ RSpec.describe WorkspaceNavHelper, type: :helper do
         workspace = create(:workspace, personal: false)
         member = create(:user)
         workspace.memberships.create!(user: member, role: role)
+        view_as(member, in_workspace: workspace)
 
-        allow(Current).to receive(:workspace).and_return(workspace)
-        allow(Current).to receive(:user).and_return(member)
-
-        [ workspace, helper.workspace_shell_nav_items.find { |i| i[:label] == I18n.t("workspaces.sidebar.settings") } ]
+        [ workspace, settings_item ]
       end
 
       it "sends a role that can manage settings to the Profile page" do
@@ -108,19 +125,16 @@ RSpec.describe WorkspaceNavHelper, type: :helper do
       end
     end
 
-    # Personal workspaces used to omit Settings and offer a bespoke "Customize"
-    # modal holding the same two fields the Profile page already served. One
-    # workspace, one shape — both kinds now get the same three items.
+    # One workspace, one shape: personal and org workspaces get the same items.
     it "gives a personal workspace the same items as an org" do
       viewer = create(:user)
       personal = create(:workspace, personal: true)
       org = create(:workspace, personal: false)
-      [ personal, org ].each { |w| w.memberships.create!(user: viewer, role: owner_role) }
-      allow(Current).to receive(:user).and_return(viewer)
+      [ personal, org ].each { |w| w.memberships.create!(user: viewer, role: Role.system_default!("owner")) }
 
-      allow(Current).to receive(:workspace).and_return(personal)
+      view_as(viewer, in_workspace: personal)
       personal_labels = helper.workspace_shell_nav_items.map { |i| i[:label] }
-      allow(Current).to receive(:workspace).and_return(org)
+      view_as(viewer, in_workspace: org)
       org_labels = helper.workspace_shell_nav_items.map { |i| i[:label] }
 
       expect(personal_labels).to eq(org_labels)
@@ -128,12 +142,10 @@ RSpec.describe WorkspaceNavHelper, type: :helper do
     end
 
     it "includes Settings (active: false) for an org workspace (3 items)" do
-      ws = create(:workspace, personal: false)
-      viewer = create(:user)
-      ws.memberships.create!(user: viewer, role: owner_role)
-      allow(Current).to receive(:workspace).and_return(ws)
-      allow(Current).to receive(:user).and_return(viewer)
+      view_new_workspace_as_owner(personal: false)
+
       items = helper.workspace_shell_nav_items
+
       expect(items.map { |i| i[:label] }).to include(I18n.t("workspaces.sidebar.settings"))
       expect(items.last[:active]).to be(false)
     end

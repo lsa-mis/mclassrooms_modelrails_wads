@@ -7,9 +7,8 @@ require "rails_helper"
 # and silent DDL no-ops. Runs in a subprocess so the suite's own database
 # connections are never touched.
 RSpec.describe "migrating a fresh database from zero", type: :task do
-  let(:script) { Rails.root.join("spec/migrations/support/fresh_migrate_probe.rb") }
-
   def probe(env = {})
+    script = Rails.root.join("spec/migrations/support/fresh_migrate_probe.rb")
     output = IO.popen(env, [ Rails.root.join("bin/rails").to_s, "runner", script.to_s ], err: [ :child, :out ], &:read)
     [ $?.exitstatus, output ]
   end

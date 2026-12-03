@@ -1,11 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Workspace switcher role line", type: :request do
-  let(:user) { create(:user) }
-  let(:workspace) { create(:workspace, name: "Acme") }
-
-  before { sign_in(user) }
-
   def role_line
     Nokogiri::HTML(response.body).at_css("#workspace-identity-role")
   end
@@ -15,6 +10,9 @@ RSpec.describe "Workspace switcher role line", type: :request do
   # workspace's first (or owner) membership rather than the viewer's own.
   # Reverse the creation order and the bug passes.
   it "names the signed-in user's own role, not another member's" do
+    user = create(:user)
+    sign_in(user)
+    workspace = create(:workspace, name: "Acme")
     create(:membership, :owner, user: create(:user), workspace: workspace)
     create(:membership, :admin, user: user, workspace: workspace)
 
@@ -25,6 +23,9 @@ RSpec.describe "Workspace switcher role line", type: :request do
   end
 
   it "shows the role on every shell page, not just the Overview" do
+    user = create(:user)
+    sign_in(user)
+    workspace = create(:workspace, name: "Acme")
     create(:membership, :owner, user: user, workspace: workspace)
 
     [ workspace_path(workspace), workspace_projects_path(workspace) ].each do |path|

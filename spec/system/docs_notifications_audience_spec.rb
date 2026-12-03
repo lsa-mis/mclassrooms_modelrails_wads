@@ -14,18 +14,17 @@ require "rails_helper"
 #   2. The /docs index respects mode isolation — only the active mode's
 #      notifications doc appears; the other mode's doc is hidden.
 RSpec.describe "Docs notifications audience filter", type: :system do
-  let(:password) { "SecureP@ssw0rd123!" }
-  let(:user) { create(:user, password: password) }
-
-  before do
-    user.create_preferences!
-    sign_in_via_form(user)
+  def sign_in_reader_in_mode(docs_mode)
+    reader = create(:user)
+    reader.create_preferences!
+    sign_in_via_form(reader)
+    reader.preferences.update!(docs_mode: docs_mode)
   end
 
   describe "user mode" do
-    before { user.preferences.update!(docs_mode: "user") }
-
     it "renders user/notifications.md at its scoped URL" do
+      sign_in_reader_in_mode("user")
+
       visit "/docs/user/notifications"
       expect(page).to have_css("article", text: /Notifications/i)
       # Confirms the user-facing doc (not the technical reference) is shown
@@ -33,6 +32,8 @@ RSpec.describe "Docs notifications audience filter", type: :system do
     end
 
     it "lists the user notifications doc on the index and hides the developer one" do
+      sign_in_reader_in_mode("user")
+
       visit "/docs"
       # The card link text is the doc's H1 title — stable across prose edits
       expect(page).to have_link("Notifications", exact: true)
@@ -41,14 +42,16 @@ RSpec.describe "Docs notifications audience filter", type: :system do
   end
 
   describe "developer mode" do
-    before { user.preferences.update!(docs_mode: "developer") }
-
     it "renders developer/notifications.md at its scoped URL" do
+      sign_in_reader_in_mode("developer")
+
       visit "/docs/developer/notifications"
       expect(page).to have_css("article", text: /Notifications — Technical Reference/i)
     end
 
     it "does not show the user-facing copy at the developer URL" do
+      sign_in_reader_in_mode("developer")
+
       visit "/docs/developer/notifications"
       expect(page).to have_css("article h1", text: /Notifications — Technical Reference/i)
       # Anchored on the user doc's H1 title — stable across prose edits.
@@ -58,6 +61,8 @@ RSpec.describe "Docs notifications audience filter", type: :system do
     end
 
     it "lists the developer notifications doc on the index and hides the user one" do
+      sign_in_reader_in_mode("developer")
+
       visit "/docs"
       # The card link text is the doc's H1 title — stable across prose edits
       expect(page).to have_link("Notifications — Technical Reference")

@@ -16,7 +16,7 @@ RSpec.describe "Stacked dialogs", type: :system do
     expect(page).to have_css("dialog[open]", count: count, visible: :all)
   end
 
-  before do
+  def open_stacked_dialogs
     visit "/rails/view_components/ui/dialog_component/stacked"
     click_button "Open form"
     expect(page).to have_css("dialog[open]")
@@ -24,10 +24,14 @@ RSpec.describe "Stacked dialogs", type: :system do
   end
 
   it "opens the second dialog above the first" do
+    open_stacked_dialogs
+
     expect_open_dialogs(2)
   end
 
   it "traps focus in the topmost dialog" do
+    open_stacked_dialogs
+
     inner = page.evaluate_script(<<~JS)
       (() => {
         const dialogs = [...document.querySelectorAll("dialog[open]")];
@@ -40,12 +44,16 @@ RSpec.describe "Stacked dialogs", type: :system do
   end
 
   it "closes only the topmost on Escape, leaving the one beneath open" do
+    open_stacked_dialogs
+
     cdp_press(:Escape)
 
     expect_open_dialogs(1)
   end
 
   it "closes the remaining dialog on a second Escape" do
+    open_stacked_dialogs
+
     cdp_press(:Escape)
     expect_open_dialogs(1)
 

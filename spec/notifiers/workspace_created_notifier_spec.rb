@@ -3,8 +3,6 @@
 require "rails_helper"
 
 RSpec.describe WorkspaceCreatedNotifier, type: :notifier do
-  let(:creator) { create(:user) }
-
   before do
     Noticed::Notification.delete_all
     Noticed::Event.delete_all
@@ -22,6 +20,8 @@ RSpec.describe WorkspaceCreatedNotifier, type: :notifier do
 
   describe "trigger" do
     it "fires once for the creator when a workspace is created through the creation verb" do
+      creator = create(:user)
+
       workspace = Workspace.create_owned({ name: "Acme" }, owner: creator)
 
       expect(notifier_events.count).to eq 1
@@ -39,12 +39,15 @@ RSpec.describe WorkspaceCreatedNotifier, type: :notifier do
     end
 
     it "does not fire when the workspace fails to save" do
+      creator = create(:user)
+
       expect { Workspace.create_owned({ name: nil }, owner: creator) }.not_to change { notifier_events.count }
     end
   end
 
   describe "rendering" do
     it "names the workspace and carries the members-page url" do
+      creator = create(:user)
       workspace = Workspace.create_owned({ name: "Acme" }, owner: creator)
       notification = notifier_events.last.notifications.first
 
@@ -59,6 +62,7 @@ RSpec.describe WorkspaceCreatedNotifier, type: :notifier do
     # read/delete controls, and nothing else. Copy that names a page is
     # therefore a promise the row itself cannot keep.
     it "promises no destination the in-app row cannot reach" do
+      creator = create(:user)
       workspace = Workspace.create_owned({ name: "Acme" }, owner: creator)
       notification = notifier_events.last.notifications.first
 
@@ -70,6 +74,7 @@ RSpec.describe WorkspaceCreatedNotifier, type: :notifier do
     # render_safe_or_placeholder deliberately does not rescue. Unrescued it
     # takes down the whole digest render for this user, not just this row.
     it "returns the placeholder copy when the workspace has been deleted" do
+      creator = create(:user)
       workspace = Workspace.create_owned({ name: "Acme" }, owner: creator)
       notification = notifier_events.last.notifications.first
       workspace.destroy!
@@ -78,6 +83,7 @@ RSpec.describe WorkspaceCreatedNotifier, type: :notifier do
     end
 
     it "returns the placeholder copy for the message too when the workspace has been deleted" do
+      creator = create(:user)
       workspace = Workspace.create_owned({ name: "Acme" }, owner: creator)
       notification = notifier_events.last.notifications.first
       workspace.destroy!
@@ -88,6 +94,7 @@ RSpec.describe WorkspaceCreatedNotifier, type: :notifier do
 
   describe "preference gating" do
     it "skips in-app when the creator disables the workspace_activity category" do
+      creator = create(:user)
       prefs = create(:user_preferences, user: creator)
       np = prefs.notification_preferences.deep_dup
       np["notification_types"]["workspace_activity"] = false

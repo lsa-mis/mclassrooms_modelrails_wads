@@ -3,53 +3,65 @@ require "rails_helper"
 RSpec.describe "Invitation suppression schema", type: :model do
   include ActiveJob::TestHelper
 
-  let(:workspace) { create(:workspace) }
-  let(:inviter) { create(:user) }
-
-  def raw_invitation!(email:, invitable: workspace, invited_by: inviter, suppressed_at: nil)
-    inv = build(:invitation, email: email, invitable: invitable, invited_by: invited_by)
-    inv.suppressed_at = suppressed_at
-    inv.save!(validate: false)
-    inv
+  def raw_invitation!(email:, invitable:, invited_by:, suppressed_at: nil)
+    invitation = build(:invitation, email: email, invitable: invitable, invited_by: invited_by)
+    invitation.suppressed_at = suppressed_at
+    invitation.save!(validate: false)
+    invitation
   end
 
   describe "invitation_blocks uniqueness (P1 — reaches the index, not the validation)" do
     it "rejects a duplicate (email, inviter) pair at the database" do
-      InvitationBlock.insert_all!([ { inviter_id: inviter.id, email: "dup@example.com",
-                                      created_at: Time.current, updated_at: Time.current } ])
+      row = { inviter_id: create(:user).id, email: "dup@example.com",
+              created_at: Time.current, updated_at: Time.current }
+      InvitationBlock.insert_all!([ row ])
+
       expect {
-        InvitationBlock.insert_all!([ { inviter_id: inviter.id, email: "dup@example.com",
-                                        created_at: Time.current, updated_at: Time.current } ])
+        InvitationBlock.insert_all!([ row ])
       }.to raise_error(ActiveRecord::RecordNotUnique)
     end
   end
 
   describe "pending_live slot (P2)" do
     it "rejects two live pending invitations for the same (email, invitable)" do
-      raw_invitation!(email: "live@example.com")
-      expect { raw_invitation!(email: "live@example.com", invited_by: create(:user)) }
+      workspace = create(:workspace)
+      raw_invitation!(email: "live@example.com", invitable: workspace, invited_by: create(:user))
+      second_inviter = create(:user)
+
+      expect { raw_invitation!(email: "live@example.com", invitable: workspace, invited_by: second_inviter) }
         .to raise_error(ActiveRecord::RecordNotUnique)
     end
 
     it "admits the pair when one row is suppressed" do
-      raw_invitation!(email: "ghosted@example.com", suppressed_at: Time.current)
-      expect { raw_invitation!(email: "ghosted@example.com", invited_by: create(:user)) }
+      workspace = create(:workspace)
+      raw_invitation!(email: "ghosted@example.com", invitable: workspace, invited_by: create(:user),
+                      suppressed_at: Time.current)
+      second_inviter = create(:user)
+
+      expect { raw_invitation!(email: "ghosted@example.com", invitable: workspace, invited_by: second_inviter) }
         .not_to raise_error
     end
   end
 
   describe "pending_ghosts slot (P3)" do
     it "rejects two ghosts for the same (email, invitable, inviter)" do
-      raw_invitation!(email: "g@example.com", suppressed_at: Time.current)
-      expect { raw_invitation!(email: "g@example.com", suppressed_at: Time.current) }
+      ghost = { email: "g@example.com", invitable: create(:workspace), invited_by: create(:user),
+                suppressed_at: Time.current }
+      raw_invitation!(**ghost)
+
+      expect { raw_invitation!(**ghost) }
         .to raise_error(ActiveRecord::RecordNotUnique)
     end
 
     it "admits a second ghost from a different inviter" do
-      raw_invitation!(email: "g2@example.com", suppressed_at: Time.current)
+      workspace = create(:workspace)
+      raw_invitation!(email: "g2@example.com", invitable: workspace, invited_by: create(:user),
+                      suppressed_at: Time.current)
+      second_inviter = create(:user)
+
       expect {
-        raw_invitation!(email: "g2@example.com", suppressed_at: Time.current,
-                        invited_by: create(:user))
+        raw_invitation!(email: "g2@example.com", invitable: workspace, invited_by: second_inviter,
+                        suppressed_at: Time.current)
       }.not_to raise_error
     end
   end
@@ -57,15 +69,12 @@ RSpec.describe "Invitation suppression schema", type: :model do
   describe "planner uses pending_live (P4 — the scoped query implies the predicate)" do
     it "names index_invitations_pending_live" do
       relation = Invitation.pending.unsuppressed
-                           .where(email: "x@example.com", invitable_type: "Workspace", invitable_id: workspace.id)
-      # Explained through to_sql, not Relation#explain: SQLite can only prove a
-      # query implies a partial index's WHERE when the terms are literals, and
-      # #explain runs the statement with bound `?` parameters — under which the
-      # planner falls back to index_invitations_on_invitable no matter how the
-      # index is defined. to_sql inlines the values, so this asks the planner
-      # the question the probe means to ask. Drop `unsuppressed` and it still
-      # goes red (same fallback index), which is the probe's teeth.
+                           .where(email: "x@example.com", invitable_type: "Workspace", invitable_id: create(:workspace).id)
+
+      # to_sql, not Relation#explain: bound parameters hide the partial index's predicate
+      # from SQLite. Dropping `unsuppressed` still turns this red.
       plan = ActiveRecord::Base.connection.explain(relation.to_sql)
+
       expect(plan).to include("index_invitations_pending_live")
     end
   end
@@ -76,19 +85,23 @@ RSpec.describe "Invitation suppression schema", type: :model do
       expect(create(:invitation, :magic_link)).to have_attributes(has_invitee?: false, magic_link?: true)
     end
 
-    it "deliverable? is false only for magic links and blocked addresses" do
+    it "deliverable? is false once the address is blocked" do
       open_invite = create(:invitation)
       expect(open_invite).to be_deliverable
 
       create(:invitation_block, inviter: open_invite.invited_by, email: open_invite.email)
-      expect(open_invite).not_to be_deliverable
 
+      expect(open_invite).not_to be_deliverable
+    end
+
+    it "deliverable? is false for a magic link" do
       expect(create(:invitation, :magic_link)).not_to be_deliverable
     end
 
     it "keeps the unsuppressed scope in step with suppressed? (T26 half)" do
       live = create(:invitation)
       ghost = create(:invitation, :suppressed)
+
       expect(live).not_to be_suppressed
       expect(ghost).to be_suppressed
       expect(Invitation.unsuppressed).to include(live)
@@ -97,28 +110,37 @@ RSpec.describe "Invitation suppression schema", type: :model do
   end
 
   describe "ghost redeemability (T10, invariant I2)" do
-    it "a suppressed invitation is still acceptable by token" do
+    it "a suppressed invitation still reads as acceptable" do
       ghost = create(:invitation, :suppressed)
+
       expect(ghost).to be_acceptable
       expect(Invitation.acceptable).to include(ghost)
-      expect { Invitation.consume!(token: ghost.token, user: create(:user)) }
+    end
+
+    it "a suppressed invitation is still acceptable by token" do
+      ghost = create(:invitation, :suppressed)
+      user = create(:user)
+
+      expect { Invitation.consume!(token: ghost.token, user: user) }
         .to change { ghost.reload.status }.from("pending").to("accepted")
     end
   end
 
   describe "#suppress_delivery! (T17, invariant I4)" do
-    let(:invitation) { create(:invitation) }
-
     it "stamps callback-free: zero new workspace-visible rows" do
+      invitation = create(:invitation)
       feed = ActivityLog.visible.for_workspace(invitation.resolved_workspace)
                         .where(trackable: invitation)
 
       expect { invitation.suppress_delivery!(mailer_action: "invite") }
         .not_to change { feed.count }
+
       expect(Invitation.find(invitation.id)).to be_suppressed
     end
 
     it "writes exactly one admin row per attempt, with no address in metadata" do
+      invitation = create(:invitation)
+
       2.times { invitation.suppress_delivery!(mailer_action: "invite") }
 
       rows = ActivityLog.where(action: "invitation.delivery_suppressed", trackable: invitation)
@@ -130,14 +152,14 @@ RSpec.describe "Invitation suppression schema", type: :model do
     end
 
     it "survives a ghost collision: restores the in-memory attribute and still records" do
-      # Build order matters: the live row must exist first, then the ghost that
-      # already holds the (email, invitable, inviter) ghost slot — so stamping
-      # `invitation` collides with pending_ghosts. raw_invitation! bypasses
-      # validations, which is the only way to place the ghost second.
+      invitation = create(:invitation)
+      # The live row first, then a ghost in its (email, invitable, inviter) slot, so
+      # stamping collides; only a validation-free save places the ghost second.
       ghost = raw_invitation!(email: invitation.email, invitable: invitation.invitable,
                               invited_by: invitation.invited_by, suppressed_at: Time.current)
 
       expect { invitation.suppress_delivery!(mailer_action: "invite") }.not_to raise_error
+
       expect(invitation.suppressed?).to be(false)                    # in-memory un-lied
       expect(Invitation.find(invitation.id)).not_to be_suppressed    # row still live
       expect(ActivityLog.where(action: "invitation.delivery_suppressed",
@@ -147,81 +169,82 @@ RSpec.describe "Invitation suppression schema", type: :model do
   end
 
   describe "#decline_and_block!" do
-    let(:invitation) { create(:invitation, invited_by: inviter) }
-
     it "declines once and notifies the inviter exactly once (T7, invariant I1)" do
+      invitation = create(:invitation)
+
       expect { invitation.decline_and_block! }
         .to change { Noticed::Event.where(type: "WorkspaceInvitationDeclinedNotifier",
                                           record: invitation).count }.by(1)
+
       expect(invitation.reload).to be_declined
-      expect(InvitationBlock.exists?(inviter_id: inviter.id, email: invitation.email)).to be(true)
+      expect(InvitationBlock.exists?(inviter_id: invitation.invited_by_id, email: invitation.email)).to be(true)
     end
 
     it "refuses a magic-link invitation before any write (T8)" do
-      bearer = create(:invitation, :magic_link, invited_by: inviter)
+      bearer = create(:invitation, :magic_link)
+
       expect { bearer.decline_and_block! }.to raise_error(ArgumentError)
+
       expect(InvitationBlock.count).to eq(0)
     end
 
     it "keeps the block when the decline is raced (T9, #675 shape)" do
+      invitation = create(:invitation)
       stale = Invitation.find(invitation.id)
       invitation.accept!(create(:user))
 
       expect { stale.decline_and_block! }.to raise_error(ActiveRecord::RecordInvalid)
-      expect(InvitationBlock.exists?(inviter_id: inviter.id, email: invitation.email)).to be(true)
+
+      expect(InvitationBlock.exists?(inviter_id: invitation.invited_by_id, email: invitation.email)).to be(true)
       expect(invitation.reload).to be_accepted
     end
   end
 
   describe ".bulk_invite! with blocks (T15, T16)" do
-    let(:role) { Role.find_or_create_by!(slug: "member", workspace_id: nil) { |r| r.name = "Member" } }
+    def bulk_invite(workspace, inviter, emails)
+      role = Role.find_or_create_by!(slug: "member", workspace_id: nil) { |r| r.name = "Member" }
+      Invitation.bulk_invite!(workspace: workspace, emails: emails, role: role, invited_by: inviter)
+    end
 
     it "creates a blocked target stamped, counts it sent, and delivers nothing" do
+      inviter = create(:user)
       create(:invitation_block, inviter: inviter, email: "blocked@example.com")
+      workspace = create(:workspace)
 
-      # Mixed case on purpose: proves Rails `normalizes` applies to the
-      # preload's finder values (spec §15's verification, encoded here).
-      result = Invitation.bulk_invite!(workspace: workspace,
-                                       emails: [ "Blocked@Example.COM", "open@example.com" ],
-                                       role: role, invited_by: inviter)
+      # Mixed case on purpose: `normalizes` must apply to the preload's finder values.
+      result = bulk_invite(workspace, inviter, [ "Blocked@Example.COM", "open@example.com" ])
 
       expect(result).to include(sent: 2, skipped: 0)
-      # Create-time gate: asserted before any mailer job can run, so this
-      # fails if the create-time stamp is missing — the guard from Task 5
-      # only stamps once its job is performed, below.
+      # Asserted before any mailer job runs: the delivery guard also stamps, once performed.
       expect(Invitation.find_by(email: "blocked@example.com")).to be_suppressed
-      # only: — CheckGravatarJob is also queued (enqueued from the user
-      # factory behind `inviter`/the invitation_block) and does real
-      # network I/O the test suite disallows (house pattern, see
-      # workspace_member_added_notifier_spec).
+      # only: — the queued CheckGravatarJob does network I/O the suite disallows.
       perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob)
       expect(ActionMailer::Base.deliveries.map(&:to).flatten).to eq([ "open@example.com" ])
     end
 
     it "collides a blocked re-invite into the existing ghost — skipped, no new row" do
+      inviter = create(:user)
       create(:invitation_block, inviter: inviter, email: "again@example.com")
-      Invitation.bulk_invite!(workspace: workspace, emails: [ "again@example.com" ],
-                              role: role, invited_by: inviter)
+      workspace = create(:workspace)
+      bulk_invite(workspace, inviter, [ "again@example.com" ])
 
       result = nil
       expect {
-        result = Invitation.bulk_invite!(workspace: workspace, emails: [ "again@example.com" ],
-                                         role: role, invited_by: inviter)
+        result = bulk_invite(workspace, inviter, [ "again@example.com" ])
       }.not_to change { Invitation.where(email: "again@example.com").count }
 
-      # skipped, not sent: no record was created, and counting it sent would
-      # make "pending in the index, yet sent:1" an oracle for "blocked"
-      # (invariant I3 override of PR 4 spec §6.4 — see commit message).
+      # skipped, not sent: counting it sent would be an oracle for "blocked" (invariant I3).
       expect(result).to include(sent: 0, skipped: 1)
     end
 
     it "lets an unblocked admin invite an address another inviter ghosted (T16)" do
+      workspace = create(:workspace)
       create(:invitation, :suppressed, email: "shared@example.com",
-             invitable: workspace, invited_by: inviter)
+             invitable: workspace, invited_by: create(:user))
       other_admin = create(:user)
 
-      result = Invitation.bulk_invite!(workspace: workspace, emails: [ "shared@example.com" ],
-                                       role: role, invited_by: other_admin)
+      result = bulk_invite(workspace, other_admin, [ "shared@example.com" ])
+
       expect(result).to include(sent: 1, skipped: 0)
     end
   end
@@ -231,23 +254,26 @@ RSpec.describe "Invitation suppression schema", type: :model do
   # an unblocked one was refused — the flash difference is a block oracle
   # (invariant I3). Flash-level pins live with the request specs for each path.
   describe "single-create re-invite symmetry (invariant I3)" do
-    let(:project) { create(:project, clientside_enabled: true) }
+    def clientside_project
+      create(:project, clientside_enabled: true)
+    end
 
     it "refuses a blocked client re-invite exactly as it refuses an unblocked one" do
+      inviter = create(:user)
       create(:invitation_block, inviter: inviter, email: "blocked@bigco.com")
+      project = clientside_project
 
       outcomes = %w[blocked@bigco.com open@bigco.com].map do |email|
         Invitation.invite_client!(project: project, email: email,
-                                  company_name: "BigCo", invited_by: inviter)
-        # The mailer guard stamps the blocked row here — the ghost that freed
-        # the live slot. only:, because the user factory also queues
-        # CheckGravatarJob, which does network I/O the suite disallows.
+                                  invited_by: inviter)
+        # The mailer guard stamps the blocked row, freeing the live slot. only:,
+        # because CheckGravatarJob does network I/O the suite disallows.
         perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob)
 
         raised = nil
         expect {
           Invitation.invite_client!(project: project, email: email,
-                                    company_name: "BigCo", invited_by: inviter)
+                                    invited_by: inviter)
         }.to raise_error { |e| raised = e.class }
         [ raised, project.invitations.where(email: email).count ]
       end
@@ -256,26 +282,25 @@ RSpec.describe "Invitation suppression schema", type: :model do
       expect(outcomes.first).to eq([ ActiveRecord::RecordNotUnique, 1 ])
     end
 
-    # `index_invitations_pending_live` is expiry-blind (`status = 'pending' AND
-    # suppressed_at IS NULL`), so a still-pending expired row keeps holding the
-    # live slot. A pre-check narrower than that index reopens the C1 oracle
-    # roughly seven days after any blocked invite, and nothing re-statuses an
-    # expired pending row, so it never heals.
+    # The pending_live index is expiry-blind, so a narrower pre-check reopens the
+    # block oracle once a blocked invite expires.
     it "refuses a re-invite the same way once row 1 is pending but expired" do
+      inviter = create(:user)
       create(:invitation_block, inviter: inviter, email: "stale@bigco.com")
+      project = clientside_project
 
       outcomes = %w[stale@bigco.com fresh@bigco.com].map do |email|
         first = Invitation.invite_client!(project: project, email: email,
-                                          company_name: "BigCo", invited_by: inviter)
-        # Stamps the blocked row. only:, because the user factory also queues
-        # CheckGravatarJob, which does network I/O the suite disallows.
+                                          invited_by: inviter)
+        # Stamps the blocked row. only:, because CheckGravatarJob does network
+        # I/O the suite disallows.
         perform_enqueued_jobs(only: ActionMailer::MailDeliveryJob)
         first.update_column(:expires_at, 1.day.ago) # callback-free: fixture aging
 
         raised = nil
         begin
           Invitation.invite_client!(project: project, email: email,
-                                    company_name: "BigCo", invited_by: inviter)
+                                    invited_by: inviter)
         rescue StandardError => e
           raised = e.class
         end
@@ -289,6 +314,8 @@ RSpec.describe "Invitation suppression schema", type: :model do
     end
 
     it "sees this inviter's own ghost but never a stranger's (T16 preserved)" do
+      inviter = create(:user)
+      project = clientside_project
       create(:invitation, :suppressed, email: "ghost@example.com",
              invitable: project, invited_by: inviter)
       stranger = create(:user)
@@ -303,27 +330,36 @@ RSpec.describe "Invitation suppression schema", type: :model do
 
   # Invitation::Suppression's block-confirmation token, moved from invitation_spec.rb (#1003).
   describe "block confirmation token (#951)" do
-    let(:invitation) { create(:invitation) }
+    def invitation_with_block_token
+      invitation = create(:invitation)
+      [ invitation, invitation.generate_token_for(:block_confirmation) ]
+    end
 
     it "round-trips while the invitation is pending" do
-      token = invitation.generate_token_for(:block_confirmation)
+      invitation, token = invitation_with_block_token
+
       expect(Invitation.find_by_token_for(:block_confirmation, token)).to eq(invitation)
     end
 
     it "dies when the status changes, however it changes" do
-      token = invitation.generate_token_for(:block_confirmation)
+      invitation, token = invitation_with_block_token
+
       invitation.decline!
+
       expect(Invitation.find_by_token_for(:block_confirmation, token)).to be_nil
     end
 
     it "survives a resend, which rotates the invitation token but not the invitation" do
-      token = invitation.generate_token_for(:block_confirmation)
+      invitation, token = invitation_with_block_token
+
       invitation.resend!
+
       expect(Invitation.find_by_token_for(:block_confirmation, token)).to eq(invitation)
     end
 
     it "expires with the invitation's own lifetime" do
-      token = invitation.generate_token_for(:block_confirmation)
+      _invitation, token = invitation_with_block_token
+
       travel_to(Invitation::BLOCK_TOKEN_LIFETIME.from_now + 1.minute) do
         expect(Invitation.find_by_token_for(:block_confirmation, token)).to be_nil
       end

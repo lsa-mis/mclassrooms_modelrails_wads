@@ -1,17 +1,15 @@
 require "rails_helper"
 
 RSpec.describe "Operations activity feed", type: :request do
-  let(:operator) { create(:user).tap { |u| Operatorship.grant!(user: u) } }
-
-  before { sign_in(operator) }
-
   it "renders rows from several workspaces" do
+    sign_in_new_operator
     w1 = create(:workspace, name: "Alpha")
     w2 = create(:workspace, name: "Beta")
     create(:project, workspace: w1)
     create(:project, workspace: w2)
 
     get operations_activity_logs_path
+
     expect(response).to have_http_status(:ok)
     html = Capybara.string(response.body)
     expect(html).to have_text("Alpha")
@@ -19,16 +17,20 @@ RSpec.describe "Operations activity feed", type: :request do
   end
 
   it "paginates without a Pagy deprecation warning" do
+    sign_in_new_operator
+
     expect { get operations_activity_logs_path }.not_to output(/\[PAGY\]/).to_stderr
   end
 
   # .btn-cell-link sets no colour of its own — .btn-text-interactive is what
   # makes it read as a link rather than plain text (1.4.1).
   it "renders a row's workspace name link as visibly a link" do
+    sign_in_new_operator
     workspace = create(:workspace, name: "Alpha")
     create(:project, workspace: workspace)
 
     get operations_activity_logs_path
+
     link = Capybara.string(response.body).first(:link, "Alpha")
     expect(link[:class]).to include("btn-text-interactive")
   end
@@ -36,10 +38,12 @@ RSpec.describe "Operations activity feed", type: :request do
   # The ledger is a table, not a list: one <tr> per event, every header a
   # column header, and the caption carries the accessible name.
   it "renders each event as a table row under column headers" do
+    sign_in_new_operator
     workspace = create(:workspace, name: "Alpha")
     create(:project, workspace: workspace)
 
     get operations_activity_logs_path
+
     html = Capybara.string(response.body)
     expect(html).to have_css("turbo-frame#activity_results tbody tr", minimum: 1)
     expect(html.all("thead th").size).to eq(html.all("thead th[scope=col]").size)
@@ -49,10 +53,12 @@ RSpec.describe "Operations activity feed", type: :request do
   # The results count must reach a screen reader after a frame swap: the
   # status node lives OUTSIDE the frame, empty at first render, and a frame
   # response carries a turbo-stream that mutates it (the live-region rule).
-  it "renders an empty status node outside the frame and streams the summary into it on frame requests" do
+  it "renders an empty status node outside the frame" do
+    sign_in_new_operator
     create(:workspace, name: "Alpha")
 
     get operations_activity_logs_path
+
     html = Capybara.string(response.body)
     expect(html).to have_css('#activity_results_status[role="status"][aria-live="polite"]', visible: :all)
     # Not `text: ""` — an empty substring matches any text at all, so that
@@ -60,8 +66,14 @@ RSpec.describe "Operations activity feed", type: :request do
     expect(html.find("#activity_results_status", visible: :all).text(:all)).to eq("")
     expect(html).to have_no_css("turbo-frame#activity_results #activity_results_status", visible: :all)
     expect(html).to have_no_css("turbo-stream", visible: :all)
+  end
+
+  it "streams the summary into the status node on frame requests" do
+    sign_in_new_operator
+    create(:workspace, name: "Alpha")
 
     get operations_activity_logs_path, headers: { "Turbo-Frame" => "activity_results" }
+
     expect(Capybara.string(response.body)).to have_css('turbo-frame#activity_results turbo-stream[action="update"][target="activity_results_status"]', visible: :all)
   end
 
@@ -70,9 +82,11 @@ RSpec.describe "Operations activity feed", type: :request do
   # The trigger is icon-only, so its accessible name is the assertion — an icon
   # with no name is a control nobody can ask about.
   it "offers the results caveats from the card toolbar, named and holding both sentences" do
+    sign_in_new_operator
     create(:workspace, name: "Alpha")
 
     get operations_activity_logs_path
+
     html = Capybara.string(response.body)
     trigger = html.find("button[aria-haspopup=dialog]", text: I18n.t("operations.activity_logs.index.about.label"))
     panel = html.find("##{trigger["aria-controls"]}", visible: :all)
@@ -85,7 +99,9 @@ RSpec.describe "Operations activity feed", type: :request do
   # read without opening anything, so that sentence is on the card itself —
   # and the caveats control is still reachable when a filter matched nothing.
   it "states the best-effort caveat on the empty state, inside the frame" do
+    sign_in_new_operator
     get operations_activity_logs_path(person: "nobody@example.com")
+
     html = Capybara.string(response.body)
     frame = html.find("turbo-frame#activity_results")
     expect(frame).to have_text(I18n.t("operations.activity_logs.index.empty"))
@@ -97,7 +113,9 @@ RSpec.describe "Operations activity feed", type: :request do
   # makes it reach a screen-reader user at the moment they type, which a page
   # footnote never did.
   it "describes the search field with what it matches" do
+    sign_in_new_operator
     get operations_activity_logs_path
+
     html = Capybara.string(response.body)
     expect(html.find("#q")["aria-describedby"]).to eq("q-hint")
     expect(html.find("#q-hint", visible: :all).text(:all))
@@ -106,6 +124,7 @@ RSpec.describe "Operations activity feed", type: :request do
 
   it "has an index that can serve a global created_at ordering" do
     indexes = ActiveRecord::Base.connection.indexes(:activity_logs).map(&:columns)
+
     expect(indexes).to include([ "created_at" ])
   end
 
@@ -113,9 +132,11 @@ RSpec.describe "Operations activity feed", type: :request do
   # not Pagy::OPTIONS[:limit]; 55 distinct workspaces guarantees a real second
   # page, so the nav's locals contract is actually exercised.
   it "paginates once rows cross a page boundary" do
+    sign_in_new_operator
     55.times { |i| create(:workspace, name: "WS #{i}") }
 
     get operations_activity_logs_path
+
     expect(response).to have_http_status(:ok)
     html = Capybara.string(response.body)
     # Inside the frame: the pager swaps the results, so a nav rendered outside
@@ -135,13 +156,14 @@ RSpec.describe "Operations activity feed", type: :request do
   # own count proves the view renders exactly what the privacy-excluding scope
   # returns, which is what actually needs proving at the request level.
   it "excludes personal-visibility security rows from the feed" do
+    sign_in_new_operator
     create(:workspace)
     private_user = create(:user)
     ActivityLog.record_security_event!(action: "user.password_changed", user: private_user)
 
     get operations_activity_logs_path
-    expect(response).to have_http_status(:ok)
 
+    expect(response).to have_http_status(:ok)
     total = ActivityLog.for_operations_feed.count
     # This comparison only proves anything while the total stays under the
     # ledger's default page size — past it, the rendered count is the PAGE's
@@ -167,10 +189,12 @@ RSpec.describe "Operations activity feed", type: :request do
   # that unrelated row already supplies the name. The activity.actions.operatorship.granted
   # sentence ("granted %{member} operator access") is unique to this row.
   it "names the granted user on an operatorship row, not the neutral fallback" do
+    sign_in_new_operator
     grantee = create(:user, first_name: "Gale", last_name: "Grantee")
     Operatorship.grant!(user: grantee)
 
     get operations_activity_logs_path
+
     expect(Capybara.string(response.body)).to have_text("granted Gale Grantee operator access")
   end
 
@@ -179,10 +203,12 @@ RSpec.describe "Operations activity feed", type: :request do
   # ordinary update!, Trackable fires), which stays in the feed forever.
   # Same guard as operations/users/show.html.erb's membership rows.
   it "does not link a row whose workspace has since been discarded" do
+    sign_in_new_operator
     workspace = create(:workspace, name: "Alpha")
     workspace.discard!
 
     get operations_activity_logs_path
+
     expect(response).to have_http_status(:ok)
     html = Capybara.string(response.body)
     expect(html).to have_text("Alpha")
@@ -196,11 +222,13 @@ RSpec.describe "Operations activity feed", type: :request do
   # state — update_all would fake it only because the immutability guard
   # scans {app,lib}, not spec/, imitating the symptom, not the cause.
   it "shows the neutral noun instead of raising when a User trackable is gone" do
+    sign_in_new_operator
     grantee = create(:user)
     Operatorship.grant!(user: grantee)
     grantee.destroy!
 
     get operations_activity_logs_path
+
     expect(response).to have_http_status(:ok)
     expect(Capybara.string(response.body)).to have_text(I18n.t("activity.unknown_member"))
   end

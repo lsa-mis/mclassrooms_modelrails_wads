@@ -2,46 +2,68 @@ require "rails_helper"
 
 # An audit row outlives its actor: a name snapshot replaces the actor_id FK (#1122).
 RSpec.describe "ActivityLog actor snapshot" do
-  let(:actor) { create(:user, first_name: "Dana", last_name: "Ruiz") }
-  let(:workspace) { actor.workspaces.sole }
+  def dana
+    create(:user, first_name: "Dana", last_name: "Ruiz")
+  end
+
+  def rename_own_workspace(actor)
+    workspace = actor.workspaces.sole
+    acting_as(actor, workspace: workspace) { workspace.update!(name: "Renamed") }
+    workspace.activities.last
+  end
+
+  def write_row(actor:, workspace:, **attributes)
+    ActivityLog.create!(action: "workspace.updated", trackable: workspace,
+                        actor: actor, workspace: workspace, **attributes)
+  end
+
+  # Raw SQL: readonly? refuses update_columns; only a legacy row is blank.
+  def blank_the_snapshot(log)
+    ActiveRecord::Base.connection.execute(
+      "UPDATE activity_logs SET actor_name = NULL WHERE id = #{log.id}"
+    )
+  end
 
   describe "at write time" do
     it "records the actor's name on the row" do
-      log = acting_as(actor, workspace: actor.workspaces.sole) { workspace.update!(name: "Renamed"); workspace.activities.last }
+      actor = dana
+
+      log = rename_own_workspace(actor)
 
       expect(log.actor_name).to eq("Dana Ruiz")
     end
 
     # Derived, never caller-supplied (#1250).
     it "refuses a snapshot supplied by the caller" do
-      dana = create(:user, first_name: "Dana", last_name: "Ruiz")
+      actor = dana
+      workspace = actor.workspaces.sole
 
-      log = ActivityLog.create!(action: "workspace.updated", trackable: workspace,
-                                actor: dana, workspace: workspace,
-                                actor_name: "Someone Else")
+      log = write_row(actor: actor, workspace: workspace, actor_name: "Someone Else")
 
       expect(log.reload.actor_name).to eq("Dana Ruiz")
     end
 
     # "" used to slip past a `.nil?` guard and read back as departed.
     it "overwrites an empty snapshot rather than reading it back as departed" do
-      dana = create(:user, first_name: "Dana", last_name: "Ruiz")
+      actor = dana
+      workspace = actor.workspaces.sole
 
-      log = ActivityLog.create!(action: "workspace.updated", trackable: workspace,
-                                actor: dana, workspace: workspace, actor_name: "")
+      log = write_row(actor: actor, workspace: workspace, actor_name: "")
 
       expect(log.reload.display_subject).to eq("Dana Ruiz")
     end
 
     it "leaves the snapshot blank when there is no actor" do
-      log = ActivityLog.create!(action: "workspace.updated", trackable: workspace,
-                                actor: nil, workspace: workspace)
+      workspace = dana.workspaces.sole
+
+      log = write_row(actor: nil, workspace: workspace)
 
       expect(log.actor_name).to be_nil
     end
 
     it "does not follow the actor's later rename" do
-      log = acting_as(actor, workspace: actor.workspaces.sole) { workspace.update!(name: "Renamed"); workspace.activities.last }
+      actor = dana
+      log = rename_own_workspace(actor)
 
       actor.update!(first_name: "Dee", last_name: "Ruiz")
 
@@ -52,14 +74,17 @@ RSpec.describe "ActivityLog actor snapshot" do
   describe "after the actor is gone" do
     # Only that this table stopped blocking deletion; five other FKs still do (#1248).
     it "stops being a reason the actor cannot be destroyed" do
-      acting_as(actor, workspace: actor.workspaces.sole) { workspace.update!(name: "Renamed") }
+      actor = dana
+      rename_own_workspace(actor)
       expect(ActivityLog.where(actor_id: actor.id)).to be_any
 
       expect { actor.destroy! }.not_to raise_error
     end
 
     it "still names who acted" do
-      log = acting_as(actor, workspace: actor.workspaces.sole) { workspace.update!(name: "Renamed"); workspace.activities.last }
+      actor = dana
+      log = rename_own_workspace(actor)
+
       actor.destroy!
 
       expect(log.reload.display_subject).to eq("Dana Ruiz")
@@ -67,12 +92,10 @@ RSpec.describe "ActivityLog actor snapshot" do
 
     # A person did this, so a departed actor is never "System".
     it "distinguishes a departed actor from no actor at all" do
-      orphan = ActivityLog.create!(action: "workspace.updated", trackable: workspace,
-                                   actor: actor, workspace: workspace)
-      # Raw SQL: readonly? refuses update_columns; only a legacy row is blank.
-      ActiveRecord::Base.connection.execute(
-        "UPDATE activity_logs SET actor_name = NULL WHERE id = #{orphan.id}"
-      )
+      actor = dana
+      orphan = write_row(actor: actor, workspace: actor.workspaces.sole)
+      blank_the_snapshot(orphan)
+
       actor.destroy!
 
       expect(orphan.reload.display_subject).to eq(I18n.t("activity.departed_actor"))
@@ -80,11 +103,9 @@ RSpec.describe "ActivityLog actor snapshot" do
 
     # A pre-snapshot row with a living actor resolves live, so it follows a rename.
     it "resolves a pre-snapshot row through its living actor" do
-      log = ActivityLog.create!(action: "workspace.updated", trackable: workspace,
-                                actor: actor, workspace: workspace)
-      ActiveRecord::Base.connection.execute(
-        "UPDATE activity_logs SET actor_name = NULL WHERE id = #{log.id}"
-      )
+      actor = dana
+      log = write_row(actor: actor, workspace: actor.workspaces.sole)
+      blank_the_snapshot(log)
 
       expect(log.reload.display_subject).to eq("Dana Ruiz")
 
@@ -93,8 +114,9 @@ RSpec.describe "ActivityLog actor snapshot" do
     end
 
     it "reports no subject at all when the row never had an actor" do
-      log = ActivityLog.create!(action: "workspace.updated", trackable: workspace,
-                                actor: nil, workspace: workspace)
+      workspace = dana.workspaces.sole
+
+      log = write_row(actor: nil, workspace: workspace)
 
       expect(log.display_subject).to be_nil
     end

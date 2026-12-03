@@ -83,41 +83,24 @@ RSpec.describe "personal data at rest" do
   end
 
   describe Invitation do
-    let(:workspace) { create(:workspace) }
-
     it "stores email as ciphertext, deterministic so the pending-invite index still enforces" do
+      workspace = create(:workspace)
       invitation = create(:invitation, invitable: workspace, email: "ada@example.com")
       twin = build(:invitation, invitable: workspace, email: "ADA@Example.com")
 
       expect(envelope?(invitation.ciphertext_for(:email))).to be(true)
       expect { twin.save!(validate: false) }.to raise_error(ActiveRecord::RecordNotUnique)
     end
-
-    it "stores company_name as ciphertext" do
-      invitation = create(:invitation, :client)
-
-      expect(envelope?(invitation.ciphertext_for(:company_name))).to be(true)
-      expect(invitation.reload.company_name).to eq("BigCo")
-    end
   end
 
   describe MagicLinkToken do
     it "stores email as ciphertext, deterministic so one unconsumed token per address still holds" do
       first = MagicLinkToken.create_for_email("ada@example.com")
-
       expect(envelope?(MagicLinkToken.find_valid(first).ciphertext_for(:email))).to be(true)
 
       MagicLinkToken.create_for_email("ADA@Example.com")
+
       expect(MagicLinkToken.find_valid(first)).to be_nil
-    end
-  end
-
-  describe ClientAccess do
-    it "stores company_name as ciphertext" do
-      access = create(:client_access, company_name: "BigCo")
-
-      expect(envelope?(access.ciphertext_for(:company_name))).to be(true)
-      expect(access.reload.company_name).to eq("BigCo")
     end
   end
 

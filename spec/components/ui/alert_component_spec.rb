@@ -51,7 +51,7 @@ RSpec.describe UI::AlertComponent, type: :component do
       alert.with_alert_description { "Title can't be blank" }
     end
 
-    expect(page).to have_css("h5", text: "2 errors")
+    expect(page).to have_selector(:element, "h5", text: "2 errors")
     expect(page).to have_css("div[data-slot='alert-description']", text: "Title can't be blank")
   end
 
