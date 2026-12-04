@@ -1,16 +1,20 @@
 require "rails_helper"
 
 RSpec.describe "Account profile — identity picker", type: :system do
-  let(:user) { create(:user) }
-  let(:avatar_fixture) { Rails.root.join("spec/fixtures/files/avatar.png") }
+  def avatar_fixture
+    Rails.root.join("spec/fixtures/files/avatar.png")
+  end
 
-  before do
+  def sign_in_and_open_profile(user = create(:user))
     sign_in_via_form(user)
     visit edit_settings_profile_path
+    user
   end
 
   describe "photo upload flow" do
     it "uploads, crops, and saves a new avatar" do
+      user = sign_in_and_open_profile
+
       open_identity_picker
       upload_photo(avatar_fixture)
       simulate_crop_adjustment
@@ -28,6 +32,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
     # surface-sunken track painted a light 8px bar straight across the gradient
     # (W2-C regression — the view's old comment claimed inline wins "by design").
     it "paints the hue gradient on the slider track, not over it" do
+      sign_in_and_open_profile
+
       open_identity_picker
       select_identity_source("Initials")
       expect_color_picker_visible
@@ -68,6 +74,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
     # disc in the picker (big preview + the Initials card swatch) previews the
     # pending hue together, or they visibly disagree mid-drag.
     it "previews the pending hue on every picker disc, theme-aware" do
+      sign_in_and_open_profile
+
       open_identity_picker
       select_identity_source("Initials")
       expect_color_picker_visible
@@ -102,6 +110,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
     # component's 20px. That needs --hue on the slider element itself (the slider
     # rides hueSwatchTargets), plus .hue-range thumb rules in the served sheet.
     it "fills the slider thumb with the pending color, loupe-style" do
+      sign_in_and_open_profile
+
       open_identity_picker
       select_identity_source("Initials")
       expect_color_picker_visible
@@ -127,6 +137,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
     end
 
     it "saves the hue the author picked even when the hub renders late (#1344)" do
+      user = sign_in_and_open_profile
+
       open_identity_picker
       # The hub renders on the hue drag, or after a second: a drag that beats the render lands in the old form.
       page.execute_script(<<~JS)
@@ -148,6 +160,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
     end
 
     it "switches to Initials with a custom color" do
+      user = sign_in_and_open_profile
+
       open_identity_picker
       select_identity_source("Initials")
       expect_color_picker_visible
@@ -168,6 +182,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
     # onHubLoad manually), so this only passes if onHubLoad actually runs
     # off that event.
     it "announces the newly selected source via the live region" do
+      sign_in_and_open_profile
+
       open_identity_picker
       select_identity_source("Initials")
 
@@ -177,12 +193,11 @@ RSpec.describe "Account profile — identity picker", type: :system do
     end
 
     context "when user has a Gravatar" do
-      before do
+      it "switches to Gravatar" do
+        user = sign_in_and_open_profile
         user.update_columns(has_gravatar: true)
         visit edit_settings_profile_path
-      end
 
-      it "switches to Gravatar" do
         open_identity_picker
         select_identity_source("Gravatar")
         expect_no_color_picker
@@ -195,9 +210,9 @@ RSpec.describe "Account profile — identity picker", type: :system do
   end
 
   describe "re-crop existing photo" do
-    let(:user) { create_user_with_avatar }
-
     it "loads avatar_original for re-crop and saves a new blob" do
+      user = sign_in_and_open_profile(create_user_with_avatar)
+
       original_signed_id = user.avatar_original.blob.signed_id
       prior_avatar_key = user.avatar.blob.key
 
@@ -215,9 +230,9 @@ RSpec.describe "Account profile — identity picker", type: :system do
   end
 
   describe "remove photo" do
-    let(:user) { create_user_with_avatar }
-
     it "persists removal immediately (without clicking Save & apply)" do
+      user = sign_in_and_open_profile(create_user_with_avatar)
+
       open_identity_picker
       enter_crop_view
 
@@ -230,9 +245,9 @@ RSpec.describe "Account profile — identity picker", type: :system do
   end
 
   describe "navigation from crop view" do
-    let(:user) { create_user_with_avatar }
-
     it "Escape returns to hub without closing the modal" do
+      sign_in_and_open_profile(create_user_with_avatar)
+
       open_identity_picker
       enter_crop_view
 
@@ -242,6 +257,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
     end
 
     it "Cancel button returns to hub without closing the modal" do
+      sign_in_and_open_profile(create_user_with_avatar)
+
       open_identity_picker
       enter_crop_view
 
@@ -252,9 +269,9 @@ RSpec.describe "Account profile — identity picker", type: :system do
   end
 
   describe "modal title" do
-    let(:user) { create_user_with_avatar }
-
     it "changes between hub and crop modes" do
+      sign_in_and_open_profile(create_user_with_avatar)
+
       open_identity_picker
       expect(page).to have_css("dialog h2", text: I18n.t("identity_picker.choose_profile_picture"))
 
@@ -269,6 +286,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
 
   describe "keyboard source selection" do
     it "navigates to Initials source via Tab and Enter and shows color picker" do
+      sign_in_and_open_profile
+
       open_identity_picker
 
       # For a default user (no Gravatar) the hub offers Photo then Initials,
@@ -298,6 +317,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
     # handler suppresses the close event (preventDefault +
     # stopImmediatePropagation) so the user returns to hub.
     it "keeps the modal open on hub when a cancel event fires during file picker" do
+      sign_in_and_open_profile
+
       # Force a fast modal close animation so the dialog[open] assertion below
       # reliably reflects "this didn't close" rather than "this hasn't finished
       # closing yet". Without the fix, the modal controller calls close() which
@@ -346,6 +367,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
 
   describe "double-click guard on Save crop" do
     it "triggers only one PATCH request even if Save crop is clicked twice rapidly" do
+      sign_in_and_open_profile
+
       open_identity_picker
       upload_photo(avatar_fixture)
       simulate_crop_adjustment
@@ -385,6 +408,8 @@ RSpec.describe "Account profile — identity picker", type: :system do
     # crop footer's own buttons, and the ring paints on that label
     # (application.css). This proves both the order and the paint.
     it "reaches the crop input right after the crop footer buttons, with the focus ring on its label" do
+      user = sign_in_and_open_profile
+
       open_identity_picker
       upload_photo(avatar_fixture)
 

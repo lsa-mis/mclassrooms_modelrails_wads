@@ -36,8 +36,6 @@ RSpec.describe ApplicationNotifier, "record preloads" do
   end
 
   describe ".preload_records" do
-    let(:recipient) { create(:user) }
-
     def reloaded_notifications_for(recipient)
       # Mirrors the index's base includes — the pipeline's own preloads are
       # what the examples assert on top of it.
@@ -47,6 +45,7 @@ RSpec.describe ApplicationNotifier, "record preloads" do
     it "preloads each declared association on the polymorphic records" do
       # Fork: Membership via WorkspaceMemberAddedNotifier (record_preloads
       # :user, :workspace) — the plain-association shape.
+      recipient = create(:user)
       2.times do
         membership = create(:membership, user: create(:user))
         WorkspaceMemberAddedNotifier.with(record: membership).deliver(recipient)
@@ -65,6 +64,7 @@ RSpec.describe ApplicationNotifier, "record preloads" do
       # association — so one invitation exercises both halves of the
       # declaration (invitable: :workspace): the invitable hop loads, the
       # nested hop is skipped without raising.
+      recipient = create(:user)
       workspace_invitation = create(:invitation, invitable: create(:workspace), email: recipient.email_address)
       # ExpiringSoon dropped its nested declaration when its copy went neutral
       # (it no longer traverses to the workspace), so the nested-walk case needs
@@ -78,6 +78,7 @@ RSpec.describe ApplicationNotifier, "record preloads" do
     end
 
     it "is a no-op for notifiers with no declaration" do
+      recipient = create(:user)
       PasswordChangedNotifier.with(record: recipient).deliver(recipient)
       # No `event: :record` include here: this example never renders a
       # message, so an eager-loaded record would trip Bullet's unused-eager-
@@ -88,6 +89,7 @@ RSpec.describe ApplicationNotifier, "record preloads" do
     end
 
     it "tolerates a mixed page of declared and undeclared notifier types" do
+      recipient = create(:user)
       PasswordChangedNotifier.with(record: recipient).deliver(recipient)
       membership = create(:membership, user: create(:user))
       WorkspaceMemberAddedNotifier.with(record: membership).deliver(recipient)

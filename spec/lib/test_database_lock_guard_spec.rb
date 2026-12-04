@@ -12,7 +12,20 @@ require "rails_helper"
 # orphaned the child, which kept the WAL lock, so every later run failed in
 # `create(:workspace)`.
 RSpec.describe TestDatabaseLockGuard do
-  let(:db_path) { "/tmp/probe-test.sqlite3" }
+  def lsof_installed? = system("command -v lsof > /dev/null 2>&1")
+
+  def held_by_another_process(path, pgroup: true)
+    reader, writer = IO.pipe
+    holder = Process.spawn(RbConfig.ruby, "-e", "f = File.open(ARGV[0]); puts :ready; $stdout.flush; sleep", path,
+                           out: writer, pgroup: pgroup)
+    writer.close
+    reader.gets
+    yield holder
+  ensure
+    Process.kill("KILL", holder) if holder
+    Process.wait(holder) if holder
+    reader&.close
+  end
 
   describe ".database_path" do
     it "names the plain runner's database" do
@@ -35,41 +48,82 @@ RSpec.describe TestDatabaseLockGuard do
 
   describe ".verify!" do
     it "passes when nothing else holds the database" do
-      allow(described_class).to receive(:holder_pids).and_return([])
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "probe.sqlite3")
+        File.write(path, "")
 
-      expect { described_class.verify!(db_path) }.not_to raise_error
+        expect { described_class.verify!(path) }.not_to raise_error
+      end
     end
 
     it "raises, naming the process, when another runner holds it" do
-      allow(described_class).to receive(:holder_pids).and_return([ 4242 ])
-      allow(described_class).to receive(:describe_process).with(4242).and_return("ruby bin/rspec spec/models")
+      skip "lsof is not installed" unless lsof_installed?
 
-      expect { described_class.verify!(db_path) }
-        .to raise_error(described_class::ContendedDatabaseError, /4242/)
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "probe.sqlite3")
+        File.write(path, "")
+
+        held_by_another_process(path) do |pid|
+          expect { described_class.verify!(path) }
+            .to raise_error(described_class::ContendedDatabaseError, /PID #{pid}\b.*ruby/)
+        end
+      end
     end
 
     it "names the remedy rather than only the problem" do
-      allow(described_class).to receive(:holder_pids).and_return([ 4242 ])
-      allow(described_class).to receive(:describe_process).and_return("ruby bin/rspec")
+      skip "lsof is not installed" unless lsof_installed?
 
-      expect { described_class.verify!(db_path) }
-        .to raise_error(described_class::ContendedDatabaseError, /kill/)
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "probe.sqlite3")
+        File.write(path, "")
+
+        held_by_another_process(path) do
+          expect { described_class.verify!(path) }.to raise_error(described_class::ContendedDatabaseError, /kill/)
+        end
+      end
     end
 
     # A missing lsof must not break the suite — the guard is a convenience, and
     # failing closed on a tooling gap would be worse than the hazard.
     it "stays quiet when lsof is unavailable" do
-      allow(described_class).to receive(:lsof_available?).and_return(false)
-      expect(described_class).not_to receive(:holder_pids)
+      skip "lsof is not installed" unless lsof_installed?
 
-      expect { described_class.verify!(db_path) }.not_to raise_error
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "probe.sqlite3")
+        File.write(path, "")
+        allow(described_class).to receive(:lsof_available?).and_return(false)
+
+        held_by_another_process(path) do
+          expect { described_class.verify!(path) }.not_to raise_error
+        end
+      end
+    end
+
+    # Parallel workers are forked from the runner and share its group, so they are not contenders.
+    it "ignores a process in this run's own process group" do
+      skip "lsof is not installed" unless lsof_installed?
+
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "probe.sqlite3")
+        File.write(path, "")
+
+        held_by_another_process(path, pgroup: false) do
+          expect { described_class.verify!(path) }.not_to raise_error
+        end
+      end
     end
 
     it "ignores this process's own hold on the file" do
-      allow(described_class).to receive(:lsof_available?).and_return(true)
-      allow(described_class).to receive(:raw_holder_pids).and_return([ Process.pid ])
+      skip "lsof is not installed" unless lsof_installed?
 
-      expect { described_class.verify!(db_path) }.not_to raise_error
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "probe.sqlite3")
+        File.write(path, "")
+
+        File.open(path) do
+          expect { described_class.verify!(path) }.not_to raise_error
+        end
+      end
     end
   end
 end

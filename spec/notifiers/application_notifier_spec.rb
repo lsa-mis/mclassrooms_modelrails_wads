@@ -48,6 +48,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
   describe ".severity" do
     it "defaults to :info when not declared" do
       klass = Class.new(ApplicationNotifier)
+
       expect(klass.severity_name).to eq(:info)
     end
 
@@ -55,6 +56,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       klass = Class.new(ApplicationNotifier) do
         severity :danger
       end
+
       expect(klass.severity_name).to eq(:danger)
     end
 
@@ -62,12 +64,14 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       klass = Class.new(ApplicationNotifier) do
         severity "warning"
       end
+
       expect(klass.severity_name).to eq(:warning)
     end
 
     it "does not leak between subclasses" do
       a = Class.new(ApplicationNotifier) { severity :danger }
       b = Class.new(ApplicationNotifier) { severity :success }
+
       expect(a.severity_name).to eq(:danger)
       expect(b.severity_name).to eq(:success)
     end
@@ -76,6 +80,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       klass = Class.new(ApplicationNotifier) do
         severity :danger
       end
+
       expect(klass.severity_name).to be_a(Symbol)
     end
 
@@ -102,16 +107,20 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     it "populates record.idempotency_key on the underlying noticed_events row" do
       resource = create(:user)
       user = create(:user)
+
       StubAccountAccessNotifier.with(record: resource).deliver(user)
       event = Noticed::Event.last
+
       expect(event.idempotency_key).to be_present
     end
 
     it "does NOT write idempotency_key into params (it's a column, not metadata)" do
       resource = create(:user)
       user = create(:user)
+
       StubAccountAccessNotifier.with(record: resource).deliver(user)
       event = Noticed::Event.last
+
       expect(event.params["idempotency_key"]).to be_nil
       expect(event.params[:idempotency_key]).to be_nil
     end
@@ -119,9 +128,11 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     it "uses NotifierClass + record_id + minute-bucket as the key format" do
       resource = create(:user)
       user = create(:user)
+
       freeze_time do
         StubAccountAccessNotifier.with(record: resource).deliver(user)
         event = Noticed::Event.last
+
         expect(event.idempotency_key).to eq "StubAccountAccessNotifier_#{resource.id}_#{Time.current.to_i / 60}"
       end
     end
@@ -129,13 +140,16 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     it "preserves a domain-supplied idempotency_key" do
       resource = create(:user)
       user = create(:user)
+
       StubAccountAccessNotifier.with(record: resource, idempotency_key: "manual-123").deliver(user)
       event = Noticed::Event.last
+
       expect(event.idempotency_key).to eq "manual-123"
     end
 
     it "raises ArgumentError when neither record nor explicit key is supplied" do
       user = create(:user)
+
       expect {
         StubNoRecordNotifier.with(other_param: "x").deliver(user)
       }.to raise_error(ArgumentError, /requires either a :record with an id, or an explicit :idempotency_key/)
@@ -191,12 +205,14 @@ RSpec.describe ApplicationNotifier, type: :notifier do
         midday = Time.current.beginning_of_day + 6.hours
         first = nil
         second = nil
+
         travel_to(midday) do
           first = StubDayBucketNotifier.with(record: resource).deliver(user)
         end
         travel_to(midday + 6.hours) do
           second = StubDayBucketNotifier.with(record: resource).deliver(user)
         end
+
         expect(first).to eq :delivered
         expect(second).to eq :deduplicated
       end
@@ -205,11 +221,15 @@ RSpec.describe ApplicationNotifier, type: :notifier do
         resource = create(:user)
         user = create(:user)
         now = Time.current
+
         travel_to(now) do
           StubDayBucketNotifier.with(record: resource).deliver(user)
         end
+
         travel_to(now + 1.day) do
-          expect(StubDayBucketNotifier.with(record: resource).deliver(user)).to eq :delivered
+          result = StubDayBucketNotifier.with(record: resource).deliver(user)
+
+          expect(result).to eq :delivered
         end
       end
     end
@@ -218,9 +238,11 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       it "keeps distinct seeds distinct within the same bucket" do
         resource = create(:user)
         user = create(:user)
+
         freeze_time do
           vanilla   = StubSeededNotifier.with(record: resource, flavor: "vanilla").deliver(user)
           pistachio = StubSeededNotifier.with(record: resource, flavor: "pistachio").deliver(user)
+
           expect(vanilla).to eq :delivered
           expect(pistachio).to eq :delivered
         end
@@ -229,9 +251,11 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       it "still deduplicates identical seeds within the same bucket" do
         resource = create(:user)
         user = create(:user)
+
         freeze_time do
           first  = StubSeededNotifier.with(record: resource, flavor: "vanilla").deliver(user)
           second = StubSeededNotifier.with(record: resource, flavor: "vanilla").deliver(user)
+
           expect(first).to eq :delivered
           expect(second).to eq :deduplicated
         end
@@ -240,9 +264,11 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       it "contributes the seed as a key segment between the record id and the bucket" do
         resource = create(:user)
         user = create(:user)
+
         freeze_time do
           StubSeededNotifier.with(record: resource, flavor: "vanilla").deliver(user)
           event = Noticed::Event.where(type: "StubSeededNotifier").last
+
           expect(event.idempotency_key).to eq "StubSeededNotifier_#{resource.id}_vanilla_#{Time.current.to_i / 60}"
         end
       end
@@ -253,16 +279,21 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     it "returns :delivered on first send" do
       resource = create(:user)
       user = create(:user)
+
       result = StubAccountAccessNotifier.with(record: resource).deliver(user)
+
       expect(result).to eq :delivered
     end
 
     it "returns :deduplicated on duplicate within the same minute (RecordNotUnique rescued)" do
       resource = create(:user)
       user = create(:user)
+
       freeze_time do
         StubAccountAccessNotifier.with(record: resource).deliver(user)
+
         result = StubAccountAccessNotifier.with(record: resource).deliver(user)
+
         expect(result).to eq :deduplicated
       end
     end
@@ -270,8 +301,10 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     it "creates exactly one noticed_events row across two identical deliveries" do
       resource = create(:user)
       user = create(:user)
+
       freeze_time do
         StubAccountAccessNotifier.with(record: resource).deliver(user)
+
         expect {
           StubAccountAccessNotifier.with(record: resource).deliver(user)
         }.not_to change(Noticed::Event, :count)
@@ -300,19 +333,24 @@ RSpec.describe ApplicationNotifier, type: :notifier do
 
       it "returns :skipped without calling through to the gem's deliver" do
         resource = create(:user)
+
         result = StubAudienceNotifier.with(record: resource, audience: nil).deliver(nil)
+
         expect(result).to eq :skipped
       end
 
       # deliver_later must mean deliver: the gem's alias copies its own body (#1063).
       it "treats deliver_later as the same method" do
         resource = create(:user)
+
         result = StubAudienceNotifier.with(record: resource, audience: nil).deliver_later(nil)
+
         expect(result).to eq :skipped
       end
 
       it "writes no noticed_events row on deliver_later either" do
         resource = create(:user)
+
         expect {
           StubAudienceNotifier.with(record: resource, audience: nil).deliver_later(nil)
         }.not_to change(Noticed::Event, :count)
@@ -320,6 +358,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
 
       it "writes no noticed_events row" do
         resource = create(:user)
+
         expect {
           StubAudienceNotifier.with(record: resource, audience: nil).deliver(nil)
         }.not_to change(Noticed::Event, :count)
@@ -327,6 +366,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
 
       it "writes no noticed_notifications row" do
         resource = create(:user)
+
         expect {
           StubAudienceNotifier.with(record: resource, audience: nil).deliver(nil)
         }.not_to change(Noticed::Notification, :count)
@@ -335,6 +375,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       it "leaves the minute-bucket key unconsumed for a genuine dispatch on the same record" do
         resource = create(:user)
         user = create(:user)
+
         freeze_time do
           skipped = StubAudienceNotifier.with(record: resource, audience: nil).deliver(nil)
           delivered = StubAudienceNotifier.with(record: resource, audience: user).deliver(nil)
@@ -347,6 +388,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       it "creates the notification row for the genuine dispatch that follows a skipped one" do
         resource = create(:user)
         user = create(:user)
+
         freeze_time do
           StubAudienceNotifier.with(record: resource, audience: nil).deliver(nil)
 
@@ -359,9 +401,11 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       it "still deduplicates two genuine dispatches in the same bucket" do
         resource = create(:user)
         user = create(:user)
+
         freeze_time do
           first = StubAudienceNotifier.with(record: resource, audience: user).deliver(nil)
           second = StubAudienceNotifier.with(record: resource, audience: user).deliver(nil)
+
           expect(first).to eq :delivered
           expect(second).to eq :deduplicated
         end
@@ -369,7 +413,10 @@ RSpec.describe ApplicationNotifier, type: :notifier do
 
       it "returns :skipped for an explicitly empty recipients argument too" do
         resource = create(:user)
-        expect(StubAccountAccessNotifier.with(record: resource).deliver([])).to eq :skipped
+
+        result = StubAccountAccessNotifier.with(record: resource).deliver([])
+
+        expect(result).to eq :skipped
       end
     end
   end
@@ -379,6 +426,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       resource = create(:user)
       user_a = create(:user)
       user_b = create(:user)
+
       # The first dispatch wins the INSERT; the second rescues RecordNotUnique
       # and its recipients still attach to the SAME event row.
       freeze_time do
@@ -391,6 +439,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
         # user_b was deduplicated at the event level: callers branch on the
         # :deduplicated sentinel rather than expecting a second recipient.
         events_user_a = Noticed::Notification.where(recipient: user_a, type: "StubAccountAccessNotifier::Notification")
+
         expect(events_user_a.count).to eq 1
       end
     end
@@ -402,6 +451,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       create(:user_preferences, user: user)
       StubAccountAccessNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
+
       expect(notification.recipient_pref(:in_app)).to be true
     end
 
@@ -412,6 +462,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
         prefs.notification_preferences.merge("quiet_hours" => { "enabled" => true, "start" => "00:00", "end" => "23:59", "allow_urgent" => true }))
       StubAccountAccessNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
+
       expect(notification.recipient_pref(:email)).to be false
     end
 
@@ -422,6 +473,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
         prefs.notification_preferences.merge("quiet_hours" => { "enabled" => true, "start" => "00:00", "end" => "23:59", "allow_urgent" => true }))
       StubSecurityNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
+
       expect(notification.recipient_pref(:email)).to be true
     end
 
@@ -435,6 +487,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       prefs.update!(notification_preferences: np)
       StubAccountAccessNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
+
       expect(notification.recipient_pref(:email)).to eq(:digest)
     end
 
@@ -444,6 +497,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       bare_user = create(:user)
       StubAccountAccessNotifier.with(record: bare_user).deliver(bare_user)
       notification = bare_user.notifications.last
+
       expect(notification.recipient_pref(:in_app)).to be true
     end
 
@@ -451,6 +505,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       bare_user = create(:user)
       StubSecurityNotifier.with(record: bare_user).deliver(bare_user)
       notification = bare_user.notifications.last
+
       expect(notification.recipient_pref(:in_app)).to be true
     end
   end
@@ -463,6 +518,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       create(:user_preferences, user: user)
       StubAccountAccessNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
+
       expect(notification.deliver_email_now?).to be true
     end
 
@@ -473,6 +529,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
         prefs.notification_preferences.merge("quiet_hours" => { "enabled" => true, "start" => "00:00", "end" => "23:59", "allow_urgent" => true }))
       StubAccountAccessNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
+
       expect(notification.deliver_email_now?).to be false
     end
 
@@ -494,6 +551,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       prefs.update!(notification_preferences: np)
       StubAccountAccessNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
+
       expect(notification.recipient_pref(:email)).to eq(:digest)
       expect(notification.deliver_email_now?).to be false
     end
@@ -516,12 +574,14 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       resource = create(:user)
       allowing_user = create(:user)
       event = StubAccountAccessNotifier.with(record: resource)
+
       expect(event.permitted_in_app([ allowing_user, denying_user ])).to eq [ allowing_user ]
     end
 
     it "gates on the class's declared category_name, not a hardcoded literal" do
       denying_user = create_denying_user
       resource = create(:user)
+
       # denying_user disabled ONLY account_access, so the category must come
       # from each class's declaration, not a re-typed string.
       expect(StubBillingNotifier.with(record: resource).permitted_in_app([ denying_user ]))
@@ -550,6 +610,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     # not a silent default-deny shell.
     it "returns a NotificationPreferences object backed by the schema default" do
       bare_user = create(:user)
+
       # The old `nil` wrapping returned false for everything except security.
       prefs = ApplicationNotifier.new.preferences_for(bare_user)
 
@@ -581,6 +642,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
         prefs.update!(locale: "fr")
         StubAccountAccessNotifier.with(record: user).deliver(user)
         notification = user.notifications.last
+
         expect(notification.recipient_locale).to eq :fr
       end
     end
@@ -593,6 +655,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       prefs.update_columns(locale: "fr")
       StubAccountAccessNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
+
       expect(notification.recipient_locale).to eq I18n.default_locale
     end
 
@@ -602,6 +665,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       prefs.update_columns(locale: "fr")
       StubAccountAccessNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
+
       expect { notification.message }.not_to raise_error
     end
 
@@ -611,6 +675,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       prefs.update!(locale: nil)
       StubAccountAccessNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
+
       expect(notification.recipient_locale).to eq I18n.default_locale
     end
 
@@ -620,6 +685,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       prefs.update_columns(locale: "")
       StubAccountAccessNotifier.with(record: user).deliver(user)
       notification = user.notifications.last
+
       expect(notification.recipient_locale).to eq I18n.default_locale
     end
   end
@@ -630,6 +696,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       user = create(:user)
       StubAccountAccessNotifier.with(record: resource).deliver(user)
       notification = user.notifications.last
+
       expect(notification.render_safe_or_placeholder { "ok" }).to eq "ok"
     end
 
@@ -638,9 +705,11 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       user = create(:user)
       StubAccountAccessNotifier.with(record: resource).deliver(user)
       notification = user.notifications.last
+
       result = notification.render_safe_or_placeholder do
         raise ActiveRecord::RecordNotFound, "boom"
       end
+
       expect(result).to eq I18n.t("notifications.placeholder")
     end
 
@@ -649,7 +718,9 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       user = create(:user)
       StubAccountAccessNotifier.with(record: resource).deliver(user)
       notification = user.notifications.last
+
       result = notification.render_safe_or_placeholder { nil.fnord }
+
       expect(result).to eq I18n.t("notifications.placeholder")
     end
 
@@ -658,6 +729,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       user = create(:user)
       StubAccountAccessNotifier.with(record: resource).deliver(user)
       notification = user.notifications.last
+
       expect {
         notification.render_safe_or_placeholder { "string".fnord }
       }.to raise_error(NoMethodError)
@@ -668,8 +740,11 @@ RSpec.describe ApplicationNotifier, type: :notifier do
       user = create(:user)
       StubAccountAccessNotifier.with(record: resource).deliver(user)
       notification = user.notifications.last
-      expect(Rails.logger).to receive(:info).with(/deleted record/)
+      allow(Rails.logger).to receive(:info)
+
       notification.render_safe_or_placeholder { raise ActiveRecord::RecordNotFound }
+
+      expect(Rails.logger).to have_received(:info).with(/deleted record/)
     end
   end
 
@@ -681,12 +756,14 @@ RSpec.describe ApplicationNotifier, type: :notifier do
 
     it "returns the per-notification STI type strings (suffixed) for the given category" do
       result = described_class.notification_types_for(:account_access)
+
       expect(result).to include("StubAccountAccessNotifier::Notification")
       expect(result).not_to include("StubSecurityNotifier::Notification")
     end
 
     it "accepts a string category" do
       result = described_class.notification_types_for("security")
+
       expect(result).to include("StubSecurityNotifier::Notification")
     end
 
@@ -701,18 +778,17 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     it "broadcasts the localized arrival_announcement text targeting #notifications-live" do
       user = create(:user)
       resource = create(:user)
-      # Allow the other v2 broadcasts so the aria-live expectation is the only
-      # constraint.
       allow(Turbo::StreamsChannel).to receive(:broadcast_update_to)
-      expect(Turbo::StreamsChannel).to receive(:broadcast_update_to).with(
+
+      StubAccountAccessNotifier.with(record: resource).deliver(user)
+
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_update_to).with(
         [ user, :notifications ],
         target: "notifications-live",
         # #926: the arrival names its severity (this notifier's is StubAccountAccessNotifier.severity_name).
         content: I18n.t("notifications.bell.arrival_announcement_with_severity",
                         phrase: I18n.t("notifications.severity_phrase.#{StubAccountAccessNotifier.severity_name}"))
-      )
-
-      StubAccountAccessNotifier.with(record: resource).deliver(user)
+      ).once
     end
   end
 
@@ -722,18 +798,17 @@ RSpec.describe ApplicationNotifier, type: :notifier do
     it "broadcasts a menu-count refresh to notifications_menu_count_frame on event commit" do
       user = create(:user)
       resource = create(:user)
-      # Allow the other v2 broadcasts so the menu-count expectation is the only
-      # constraint.
       allow(Turbo::StreamsChannel).to receive(:broadcast_update_to)
-      expect(Turbo::StreamsChannel).to receive(:broadcast_update_to).with(
+
+      StubAccountAccessNotifier.with(record: resource).deliver(user)
+
+      expect(Turbo::StreamsChannel).to have_received(:broadcast_update_to).with(
         anything,
         hash_including(
           target: "notifications_menu_count_frame",
           partial: "shared/user_menu_notifications_row"
         )
-      )
-
-      StubAccountAccessNotifier.with(record: resource).deliver(user)
+      ).once
     end
   end
 
@@ -748,6 +823,7 @@ RSpec.describe ApplicationNotifier, type: :notifier do
 
     it "returns raw notifier class names (no STI suffix) for the given category" do
       result = described_class.notifier_class_names_for(:account_access)
+
       expect(result).to include("StubAccountAccessNotifier")
       expect(result).not_to include("StubAccountAccessNotifier::Notification")
     end

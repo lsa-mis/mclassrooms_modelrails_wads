@@ -36,7 +36,7 @@ RSpec.describe "Strong workspaces index", type: :system, js: true do
     it "renders an 'Other workspaces' heading and the older workspace below" do
       signed_in_user_with_two_workspaces
       visit workspaces_path
-      expect(page).to have_css("h2", text: I18n.t("workspaces.index.other_workspaces_heading"), exact_text: true)
+      expect(page).to have_selector(:element, "h2", text: I18n.t("workspaces.index.other_workspaces_heading"), exact_text: true)
       others_section = page.find("[data-test='other-workspaces-list']")
       within(others_section) do
         expect(page).to have_text("Older")
@@ -169,7 +169,7 @@ RSpec.describe "Strong workspaces index", type: :system, js: true do
       visit workspaces_path
 
       expect(page).to have_text("Only One")
-      expect(page).to have_no_css("h2", text: I18n.t("workspaces.index.other_workspaces_heading"))
+      expect(page).to have_no_selector(:element, "h2", text: I18n.t("workspaces.index.other_workspaces_heading"))
     end
   end
 

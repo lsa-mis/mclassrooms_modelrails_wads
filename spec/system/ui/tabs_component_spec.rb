@@ -8,13 +8,17 @@ require "rails_helper"
 # Home/End jump, click activates, panels are focusable (tabindex=0). NOTE: per-spec axe runs
 # AA locally; the AAA 7:1 audit is the CI-only wcag2aaa hook.
 RSpec.describe "Tabs component accessibility", type: :system do
-  before { visit "/rails/view_components/ui/tabs_component/basic" }
+  def visit_basic_tabs
+    visit "/rails/view_components/ui/tabs_component/basic"
+  end
 
   def tab(text)
     find("button[role='tab']", text: text)
   end
 
   it "renders tabs and the active panel passes AAA in both themes" do
+    visit_basic_tabs
+
     expect(page).to have_css("[role='tablist'][aria-label='Account settings']")
     expect(page).to have_css("button[role='tab']", count: 3)
     expect(tab("Profile")["aria-selected"]).to eq("true")
@@ -28,6 +32,8 @@ RSpec.describe "Tabs component accessibility", type: :system do
   end
 
   it "ArrowRight activates the next tab and reveals its panel (wraps)" do
+    visit_basic_tabs
+
     tab("Profile").click
     expect(tab("Profile")["aria-selected"]).to eq("true")
 
@@ -39,6 +45,8 @@ RSpec.describe "Tabs component accessibility", type: :system do
   end
 
   it "ArrowRight skips the disabled tab and wraps to the first" do
+    visit_basic_tabs
+
     tab("Password").click
     page.send_keys(:right) # skips disabled "Notifications" → wraps to "Profile"
     expect(focused_text).to eq("Profile")
@@ -46,6 +54,8 @@ RSpec.describe "Tabs component accessibility", type: :system do
   end
 
   it "ArrowLeft moves to the previous tab" do
+    visit_basic_tabs
+
     tab("Password").click
     page.send_keys(:left) # → Profile
     expect(focused_text).to eq("Profile")
@@ -53,6 +63,8 @@ RSpec.describe "Tabs component accessibility", type: :system do
   end
 
   it "Home and End jump to the first and last ENABLED tab" do
+    visit_basic_tabs
+
     tab("Profile").click
     page.send_keys(:end) # last enabled = Password (Notifications disabled)
     expect(focused_text).to eq("Password")
@@ -63,10 +75,14 @@ RSpec.describe "Tabs component accessibility", type: :system do
   end
 
   it "the active panel is focusable (tabindex=0)" do
+    visit_basic_tabs
+
     expect(page).to have_css("[role='tabpanel']:not([hidden])[tabindex='0']")
   end
 
   it "only the active tab is in the tab order (roving tabindex)" do
+    visit_basic_tabs
+
     expect(tab("Profile")["tabindex"]).to eq("0")
     expect(tab("Password")["tabindex"]).to eq("-1")
   end

@@ -23,8 +23,9 @@ RSpec.describe "Magic-link recipient throttle (SEC-9)", type: :request do
     Rails.cache = original
   end
 
-  let(:user) { create(:user) }
-  let(:cap) { EmailRecipientThrottle::KIND_POLICIES.fetch(:magic_link)[:cap] }
+  def cap
+    EmailRecipientThrottle::KIND_POLICIES.fetch(:magic_link)[:cap]
+  end
 
   def exhaust_cap(email)
     cap.times { EmailRecipientThrottle.allow!(email, kind: :magic_link) }
@@ -32,6 +33,8 @@ RSpec.describe "Magic-link recipient throttle (SEC-9)", type: :request do
 
   describe "POST /session/lookup (sign-in branch)" do
     it "sends normally under the cap" do
+      user = create(:user)
+
       expect {
         post session_lookup_path, params: { email_address: user.email_address }
       }.to change { MagicLinkToken.count }.by(1)
@@ -39,6 +42,7 @@ RSpec.describe "Magic-link recipient throttle (SEC-9)", type: :request do
     end
 
     it "renders check_email without minting a token or sending mail when throttled" do
+      user = create(:user)
       exhaust_cap(user.email_address)
 
       expect {
@@ -52,6 +56,7 @@ RSpec.describe "Magic-link recipient throttle (SEC-9)", type: :request do
     end
 
     it "does not supersede the victim's outstanding link when throttled" do
+      user = create(:user)
       plaintext = MagicLinkToken.create_for_email(user.email_address)
       exhaust_cap(user.email_address)
 
@@ -62,15 +67,8 @@ RSpec.describe "Magic-link recipient throttle (SEC-9)", type: :request do
   end
 
   describe "POST /session/lookup (registration branch)" do
-    around do |ex|
-      original = Rails.configuration.x.signup.mode
-      Rails.configuration.x.signup.mode = :open
-      ex.run
-    ensure
-      Rails.configuration.x.signup.mode = original
-    end
-
     it "renders check_email without minting a token when throttled" do
+      stub_signup_mode(:open)
       email = "newcomer@example.com"
       exhaust_cap(email)
 
@@ -85,6 +83,7 @@ RSpec.describe "Magic-link recipient throttle (SEC-9)", type: :request do
 
   describe "POST /magic_links (resend)" do
     it "redirects with the normal notice without minting a token when throttled" do
+      user = create(:user)
       exhaust_cap(user.email_address)
 
       expect {
@@ -96,6 +95,7 @@ RSpec.describe "Magic-link recipient throttle (SEC-9)", type: :request do
     end
 
     it "does not supersede the outstanding link when throttled" do
+      user = create(:user)
       plaintext = MagicLinkToken.create_for_email(user.email_address)
       exhaust_cap(user.email_address)
 
@@ -106,9 +106,8 @@ RSpec.describe "Magic-link recipient throttle (SEC-9)", type: :request do
   end
 
   describe "POST /password_resets" do
-    let(:user) { create(:user) } # factory users have a password
-
     it "renders the normal confirmation without minting a token when throttled" do
+      user = create(:user)
       exhaust_cap(user.email_address)
 
       expect {
@@ -121,6 +120,7 @@ RSpec.describe "Magic-link recipient throttle (SEC-9)", type: :request do
 
   describe "shared bucket across endpoints" do
     it "counts sends from every magic-link endpoint against one recipient bucket" do
+      user = create(:user)
       # Burn the whole cap through lookup, then confirm the resend endpoint
       # is also throttled — endpoint-hopping must not reset the budget.
       cap.times { post session_lookup_path, params: { email_address: user.email_address } }

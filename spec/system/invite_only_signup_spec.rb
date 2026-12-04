@@ -3,13 +3,6 @@
 require "rails_helper"
 
 RSpec.describe "Invite-only signup flow", type: :system do
-  # Default SIGNUP_MODE in application.rb is :invite_only — no stub needed,
-  # but we make it explicit so this spec is self-documenting and safe if the
-  # default ever changes.
-  before do
-    allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
-  end
-
   # Helper: trigger POST /invitations/:token/accept within the running Playwright
   # browser session. This stashes pending_invitation_token in the Rails session
   # and the browser follows the redirect to new_session_path (the magic-link entry
@@ -37,6 +30,8 @@ RSpec.describe "Invite-only signup flow", type: :system do
   end
 
   scenario "invited user signs up via magic-link, then joins the workspace" do
+    stub_signup_mode(:invite_only)
+
     invitation = create(:invitation, email: "newuser@example.com")
     workspace  = invitation.invitable
 
@@ -64,6 +59,8 @@ RSpec.describe "Invite-only signup flow", type: :system do
   end
 
   scenario "uninvited visitor is sent to sign-in (no separate closed page)" do
+    stub_signup_mode(:invite_only)
+
     visit new_session_path
 
     # sessions#new is always accessible — it's both sign-in AND signup entry.
@@ -74,6 +71,8 @@ RSpec.describe "Invite-only signup flow", type: :system do
   # The answer an existing account gets, so the page names no one; the frame
   # must still match, or Turbo renders "Content missing" (a request spec can't see that).
   scenario "submitting an unknown email shows the check-email page inline and sends nothing" do
+    stub_signup_mode(:invite_only)
+
     visit new_session_path
     fill_in I18n.t("sessions.new.email_label"), with: "uninvited@example.com"
 
@@ -85,6 +84,8 @@ RSpec.describe "Invite-only signup flow", type: :system do
   end
 
   scenario "invited user signs up via OAuth (mocked Google)" do
+    stub_signup_mode(:invite_only)
+
     invitation = create(:invitation,
                         email: "oauthinvitee@example.com")
     workspace  = invitation.invitable

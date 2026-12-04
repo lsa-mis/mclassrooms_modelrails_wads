@@ -3,10 +3,9 @@
 require "rails_helper"
 
 RSpec.describe Passkeys::RegisterCeremony do
-  let(:user) { create(:user) }
-  let(:client) { WebAuthn::FakeClient.new(Passkeys.origin) }
-
   it "registers a credential from a real attestation" do
+    user = create(:user)
+    client = WebAuthn::FakeClient.new(Passkeys.origin)
     options = described_class.options(user: user)
     attestation = client.create(challenge: options.challenge)
 
@@ -18,6 +17,8 @@ RSpec.describe Passkeys::RegisterCeremony do
   end
 
   it "rejects a replayed challenge" do
+    user = create(:user)
+    client = WebAuthn::FakeClient.new(Passkeys.origin)
     options = described_class.options(user: user)
     attestation = client.create(challenge: options.challenge)
     described_class.verify(user: user, credential_params: attestation, nickname: "x")

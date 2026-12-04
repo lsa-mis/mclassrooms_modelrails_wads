@@ -1,13 +1,10 @@
 require "rails_helper"
 
 RSpec.describe "Magic link registration", type: :system do
-  # Pin signup mode to :open for every registration spec. The test boot default is
-  # :invite_only, so a stray empty-form POST (a Playwright native-validation race in
-  # the missing-name spec) would otherwise hit the create gate and render "invitation only".
-  before { allow(Rails.configuration.x.signup).to receive(:mode).and_return(:open) }
-
   describe "new user via smart lookup" do
     it "sends a registration link and allows account creation" do
+      stub_signup_mode(:open)
+
       visit new_session_path
 
       token = request_magic_link("brand-new@example.com")
@@ -28,6 +25,8 @@ RSpec.describe "Magic link registration", type: :system do
 
   describe "registration with expired token" do
     it "rejects and redirects to sign in" do
+      stub_signup_mode(:open)
+
       token = MagicLinkToken.create_for_email("expired-reg@example.com")
       MagicLinkToken.find_by(token_digest: MagicLinkToken.digest(token)).update!(expires_at: 1.hour.ago)
 
@@ -39,6 +38,8 @@ RSpec.describe "Magic link registration", type: :system do
 
   describe "registration with consumed token" do
     it "rejects and redirects to sign in" do
+      stub_signup_mode(:open)
+
       token = MagicLinkToken.create_for_email("consumed-reg@example.com")
       MagicLinkToken.consume!(token)
 
@@ -50,6 +51,8 @@ RSpec.describe "Magic link registration", type: :system do
 
   describe "registration with missing name" do
     it "rejects a nameless registration server-side and renders the errors" do
+      stub_signup_mode(:open)
+
       token = MagicLinkToken.create_for_email("noname@example.com")
 
       visit magic_link_callback_path(token: token)
@@ -84,6 +87,8 @@ RSpec.describe "Magic link registration", type: :system do
     # by element identity, not role attribute, so this stays strong even if
     # a second role=alert element ever appears on the page.
     it "moves focus to the error summary after a failed submit (422 re-render)" do
+      stub_signup_mode(:open)
+
       token = MagicLinkToken.create_for_email("focus-noname@example.com")
       visit magic_link_callback_path(token: token)
 
@@ -106,6 +111,8 @@ RSpec.describe "Magic link registration", type: :system do
     end
 
     it "links each error summary item to its field, and the field exists on the page" do
+      stub_signup_mode(:open)
+
       token = MagicLinkToken.create_for_email("focus-links-noname@example.com")
       visit magic_link_callback_path(token: token)
 

@@ -25,32 +25,40 @@ RSpec.describe "every workflow running the JS advisory audit" do
 
   audit_sites.each do |site|
     context site[:label] do
-      let(:audit_step) { site[:step] }
-
       it "has a step running bin/importmap audit" do
+        audit_step = site[:step]
+
         expect(audit_step).not_to be_nil,
           "expected this job to have a step whose `run:` invokes bin/importmap audit"
       end
 
       it "retries the registry a bounded number of times before giving up" do
+        audit_step = site[:step]
+
         expect(audit_step["run"]).to include("for i in 1 2 3"),
           "expected the audit step's `run:` to contain a bounded retry loop (`for i in 1 2 3`), " \
           "not an unbounded retry or a single unretried attempt"
       end
 
       it "names a transport failure distinctly from a real advisory" do
+        audit_step = site[:step]
+
         expect(audit_step["run"]).to include("REGISTRY UNREACHABLE"),
           "expected the audit step to print the literal `REGISTRY UNREACHABLE` when retries are " \
           "exhausted, so a registry hiccup reads differently from a real advisory in the job log"
       end
 
       it "ends the step in exit 1 so a transport failure still fails the run" do
+        audit_step = site[:step]
+
         expect(audit_step["run"].strip).to end_with("exit 1"),
           "expected the audit step's `run:` to end in `exit 1` — an audit that did not actually " \
           "run must never report success"
       end
 
       it "never exits 0 outside the success branch" do
+        audit_step = site[:step]
+
         exit_0_occurrences = audit_step["run"].scan(/exit 0/)
 
         expect(exit_0_occurrences.length).to eq(1),
@@ -62,6 +70,8 @@ RSpec.describe "every workflow running the JS advisory audit" do
       end
 
       it "does not set continue-on-error, which would silently mask a real advisory" do
+        audit_step = site[:step]
+
         expect(audit_step.key?("continue-on-error")).to be(false),
           "expected the audit step not to set continue-on-error — that would let a real " \
           "advisory pass silently"

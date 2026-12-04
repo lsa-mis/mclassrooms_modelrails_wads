@@ -10,13 +10,13 @@ RSpec.describe "action_text rake tasks" do
   end
 
   describe "action_text:clear_filename_alts" do
-    let(:blob) do
+    def image_blob
       ActiveStorage::Blob.create_and_upload!(io: Rails.root.join("spec/fixtures/files/avatar.png").open,
         filename: "IMG_2034.JPG", content_type: "image/png")
     end
 
     def announcement_with(alt:)
-      attachment = ActionText::Attachment.from_attachable(blob, **{ alt: alt }.compact).to_html
+      attachment = ActionText::Attachment.from_attachable(image_blob, **{ alt: alt }.compact).to_html
       create(:announcement, body: "<p>Trip</p>#{attachment}<p>end</p>")
     end
 

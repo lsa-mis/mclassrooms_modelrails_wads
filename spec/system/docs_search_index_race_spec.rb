@@ -17,7 +17,7 @@ RSpec.describe "Docs search — a query typed before the index arrives", type: :
     expect(page).to have_link("Welcome")
     Timeout.timeout(Capybara.default_max_wait_time) { sleep 0.05 until held }
 
-    # "timezone" narrows to one card; found by placeholder (no enable_aria_label).
+    # "timezone" narrows to one card.
     fill_in I18n.t("markdowndocs.search_placeholder"), with: "timezone"
 
     # Held past the 50ms debounce, or the fixed index is already in place and this

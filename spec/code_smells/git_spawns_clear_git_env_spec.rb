@@ -3,7 +3,7 @@ require "rails_helper"
 # Every git spawn under bin/ and spec/ clears the GIT_DIR family (#789, #1056).
 # Reads the whole call, since the env can sit on the line after the paren.
 RSpec.describe "Code smell: git spawns clear the GIT_DIR family" do
-  let(:spawn_tokens) do
+  def spawn_tokens
     %w[system system! IO.popen Open3.capture2 Open3.capture3 Open3.capture2e Process.spawn]
   end
 

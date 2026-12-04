@@ -1,0 +1,12 @@
+en:
+  access_requests:
+    link: "Don't have an invitation? Request access."
+    new:
+      title: "Request access"
+      description: "Joining is by invitation only. Leave your email and we'll let you know if you're admitted."
+      note_label: "What would you use it for? (optional)"
+      submit: "Request access"
+    create:
+      confirmation: "Thanks, we'll email you if you're admitted."
+      rate_limited: "Too many requests. Please try again later."
+      note_too_long: "Please keep your note to 500 characters or fewer."

@@ -36,6 +36,14 @@
             data: { turbo_frame: "_top" } %>
     </div>
 
+    <% if access_requests_offered? %>
+      <div class="mt-2">
+        <%= link_to t("access_requests.link"), main_app.new_access_request_path,
+              class: "inline-flex min-h-input items-center text-sm text-interactive underline hover:no-underline
+                      focus-ring rounded",
+              data: { turbo_frame: "_top" } %>
+      </div>
+    <% end %>
   </div>
 
   <%# Offered for every address and inline, so neither the page nor a URL says who holds a password. %>

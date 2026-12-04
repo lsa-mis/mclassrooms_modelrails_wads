@@ -36,11 +36,9 @@ class InvitationBlock < ApplicationRecord
 
   def self.find_or_create_block(inviter, email)
     find_or_create_by!(inviter: inviter, email: email)
-  rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
-    # The uniqueness race signals either way on this serialized-writer DB: the
-    # index, or the validation seeing the winner's committed row. A genuinely
-    # invalid email cannot reach here (callers pass a persisted invitation's
-    # validated address); find_by!'s RecordNotFound is the loud backstop.
+  rescue ActiveRecord::RecordInvalid
+    # The validation saw the winner's committed row. An invalid email cannot reach here
+    # (callers pass a validated address); find_by!'s RecordNotFound is the loud backstop.
     find_by!(inviter: inviter, email: email)
   end
   private_class_method :find_or_create_block

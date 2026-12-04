@@ -1,5 +1,5 @@
 ---
-title: Invitations
+title: Accept an Invitation
 description: Receiving and accepting workspace invitations
 keywords: invitation invite workspace accept decline block email-match magic link
 ---

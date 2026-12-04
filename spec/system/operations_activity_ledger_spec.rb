@@ -65,10 +65,7 @@ RSpec.describe "Operations activity ledger", type: :system do
            from: I18n.l(from, format: :ledger_short), to: I18n.l(to, format: :ledger_day))
   end
 
-  # Addressed by its own id. The combobox's text input used to carry neither id
-  # nor name — both landed on the wrapper and the hidden field — so this had to
-  # reach it by accessible name, which only works with Capybara.enable_aria_label
-  # (which this suite does not set). The component now derives `<wrapper>-input`.
+  # The component derives the text input's id as `<wrapper>-input`.
   def workspace_combobox
     find_field("workspace-input")
   end
@@ -121,7 +118,7 @@ RSpec.describe "Operations activity ledger", type: :system do
     cdp_execute("document.getElementById('kind').focus()")
     select I18n.t("activity.kinds.workspace"), from: "kind"
 
-    within_results { expect(page).to have_css("h2", text: I18n.t("activity.kinds.workspace")) }
+    within_results { expect(page).to have_selector(:element, "h2", text: I18n.t("activity.kinds.workspace")) }
     expect(page).to have_current_path(/kind=workspace/)
     # The filter form sits OUTSIDE the frame precisely so the swap never takes
     # focus off the control that caused it.
@@ -163,7 +160,7 @@ RSpec.describe "Operations activity ledger", type: :system do
     click_button I18n.t("operations.activity_logs.index.ranges_menu.30d")
     click_button I18n.t("operations.activity_logs.index.ranges_menu.all")
     expect(page).to have_current_path(/range=all/)
-    within_results { expect(page).to have_css("h2", text: I18n.t("operations.activity_logs.index.ranges_long.all")) }
+    within_results { expect(page).to have_selector(:element, "h2", text: I18n.t("operations.activity_logs.index.ranges_long.all")) }
 
     click_button I18n.t("operations.activity_logs.index.ranges_menu.all")
     fill_in "from", with: "2026-09-03"
@@ -183,14 +180,14 @@ RSpec.describe "Operations activity ledger", type: :system do
     priya = ledger_scene.fetch(:priya)
     sign_in_operator
     visit operations_activity_logs_path(range: "all")
-    within_results { expect(page).to have_css("h2", text: I18n.t("operations.activity_logs.index.ranges_long.all")) }
+    within_results { expect(page).to have_selector(:element, "h2", text: I18n.t("operations.activity_logs.index.ranges_long.all")) }
 
     fill_in "q", with: priya.email_address
     find("#q").send_keys(:enter)
 
     # The summary naming the person is what proves the submit landed, so the
     # path assertions below are about a page that actually re-filtered.
-    within_results { expect(page).to have_css("h2", text: priya.email_address) }
+    within_results { expect(page).to have_selector(:element, "h2", text: priya.email_address) }
     expect(page).to have_current_path(/q=#{Regexp.escape(CGI.escape(priya.email_address))}/)
     expect(page).to have_current_path(/range=all/)
     expect(page).to have_no_current_path(/range=24h/)
@@ -208,7 +205,7 @@ RSpec.describe "Operations activity ledger", type: :system do
     fill_in "q", with: priya.email_address
     within_results do
       expect(page).to have_no_text("Beta Works")
-      expect(page).to have_css("h2", text: priya.email_address)
+      expect(page).to have_selector(:element, "h2", text: priya.email_address)
     end
     expect(page).to have_current_path(/q=#{Regexp.escape(CGI.escape(priya.email_address))}/)
     expect(page.evaluate_script("document.activeElement.id")).to eq("q")
@@ -232,7 +229,7 @@ RSpec.describe "Operations activity ledger", type: :system do
     find("#q").send_keys(:enter)
 
     within_results do
-      expect(page).to have_css("h2", text: I18n.t("operations.activity_logs.index.summary.matching",
+      expect(page).to have_selector(:element, "h2", text: I18n.t("operations.activity_logs.index.summary.matching",
         query: "priya", names: "Priya Nair, Priya Patel"))
       expect(page).to have_link("Acme Robotics")
       expect(page).to have_link("Beta Works")
@@ -269,14 +266,14 @@ RSpec.describe "Operations activity ledger", type: :system do
     visit operations_activity_logs_path
     cdp_execute("document.getElementById('kind').focus()")
     select I18n.t("activity.kinds.workspace"), from: "kind"
-    within_results { expect(page).to have_css("h2", text: I18n.t("activity.kinds.workspace")) }
+    within_results { expect(page).to have_selector(:element, "h2", text: I18n.t("activity.kinds.workspace")) }
 
     # A range click must carry the Kind that was applied through the frame.
     click_button I18n.t("operations.activity_logs.index.ranges_menu.30d")
     click_button I18n.t("operations.activity_logs.index.ranges_menu.all")
     expect(page).to have_current_path(/kind=workspace/)
     expect(page).to have_current_path(/range=all/)
-    within_results { expect(page).to have_css("h2", text: I18n.t("operations.activity_logs.index.ranges_long.all")) }
+    within_results { expect(page).to have_selector(:element, "h2", text: I18n.t("operations.activity_logs.index.ranges_long.all")) }
 
     # And the band itself re-rendered: the trigger reads the new window, and the
     # panel marks it current.
@@ -293,7 +290,7 @@ RSpec.describe "Operations activity ledger", type: :system do
     # …and a Kind change afterwards must not silently revert the range to 30d.
     cdp_execute("document.getElementById('kind').focus()")
     select I18n.t("activity.kinds.membership"), from: "kind"
-    within_results { expect(page).to have_css("h2", text: I18n.t("activity.kinds.membership")) }
+    within_results { expect(page).to have_selector(:element, "h2", text: I18n.t("activity.kinds.membership")) }
     expect(page).to have_current_path(/range=all/)
   end
 
@@ -357,7 +354,7 @@ RSpec.describe "Operations activity ledger", type: :system do
     within("details[open]") do
       click_link I18n.t("operations.activity_logs.index.details.only_person", email: priya.email_address)
     end
-    within_results { expect(page).to have_css("h2", text: priya.email_address) }
+    within_results { expect(page).to have_selector(:element, "h2", text: priya.email_address) }
     expect(active_element("id")).to eq("q")
   end
 

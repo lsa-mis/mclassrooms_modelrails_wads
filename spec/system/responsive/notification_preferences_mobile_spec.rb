@@ -8,11 +8,8 @@ require "rails_helper"
 # controls below the fold. v2's parallel-list IA stacks cleanly. This spec
 # locks that mobile fitness in place so future tweaks can't regress it.
 RSpec.describe "Notification preferences — mobile viewport", type: :system, js: true do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-  let(:password)    { "MobilePrefs#42!" }
-  let(:user)        { create(:user, password: password) }
-
-  before do
+  def sign_in_preferences_user_at_phone_width
+    user = create(:user, password: "MobilePrefs#42!")
     user.create_preferences!(timezone: "America/New_York")
     sign_in_via_form(user)
     # iPhone SE viewport — tightest realistic phone we target. Capybara
@@ -22,6 +19,8 @@ RSpec.describe "Notification preferences — mobile viewport", type: :system, js
   end
 
   it "renders without horizontal scroll at 375x667 (iPhone SE)" do
+    sign_in_preferences_user_at_phone_width
+
     visit edit_settings_notification_preferences_path
     expect(page).to have_text(I18n.t("settings.pages.notifications.h1"))
 
@@ -34,6 +33,9 @@ RSpec.describe "Notification preferences — mobile viewport", type: :system, js
   end
 
   it "passes AAA audit at mobile viewport in both light + dark themes" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    sign_in_preferences_user_at_phone_width
+
     visit edit_settings_notification_preferences_path
     expect(page).to have_text(I18n.t("settings.pages.notifications.h1"))
 

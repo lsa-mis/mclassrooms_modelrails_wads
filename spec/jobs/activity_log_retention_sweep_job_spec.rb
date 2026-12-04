@@ -22,25 +22,25 @@ RSpec.describe ActivityLogRetentionSweepJob, type: :job do
   end
 
   describe "security retention floor" do
-    let(:user) { create(:user) }
-
-    def personal_row(action, age)
-      user # materialize before the warp — records created inside travel_to land at the travelled-to timestamp (R7, #830)
+    # Build `user` outside the warp, or it is stamped at the travelled-to time (#830).
+    def personal_row(user, action, age)
       travel_to(age.ago) do
         create(:activity_log, :security, action: action, actor: user)
       end
     end
 
-    # 12.months.ago and 365.days.ago land on the same calendar day (Duration#ago
-    # is calendar-aware, not seconds-based), so the brief's original 364-day
-    # example was a zero-width band that couldn't fail. Shrinking the general
-    # window for this example is what makes it sensitive to the floor.
-    it "keeps security rows older than the general window but younger than the floor" do
-      stub_const("ActivityLogRetentionSweepJob::RETENTION_WINDOW", 30.days)
-      kept = personal_row("user.password_changed", 60.days)
-      swept = travel_to(60.days.ago) do
+    def workspace_row(age)
+      travel_to(age.ago) do
         ActivityLog.create!(action: "workspace.updated", trackable: create(:workspace))
       end
+    end
+
+    # The general window is shrunk so the floor decides the outcome: a band
+    # between 365 days and 12 months can be zero days wide and never fail.
+    it "keeps security rows older than the general window but younger than the floor" do
+      stub_const("ActivityLogRetentionSweepJob::RETENTION_WINDOW", 30.days)
+      kept = personal_row(create(:user), "user.password_changed", 60.days)
+      swept = workspace_row(60.days)
 
       described_class.perform_now
 
@@ -48,18 +48,12 @@ RSpec.describe ActivityLogRetentionSweepJob, type: :job do
       expect(ActivityLog.exists?(swept.id)).to be(false)
     end
 
-    # A floor that deletes what the general window keeps is not a floor. The two
-    # constants are equal in an ordinary year, but 12.months.ago is calendar-aware
-    # and reaches a day FURTHER back than 365.days.ago whenever the window spans a
-    # Feb 29 — inverting them for roughly one year in four. Lengthening the general
-    # window here reproduces that inversion deterministically, at a scale a
-    # date-dependent example could not.
+    # Across a Feb 29, 12.months.ago reaches further back than 365.days.ago; a
+    # longer general window reproduces that inversion on any date.
     it "never deletes a security row the general window would keep" do
       stub_const("ActivityLogRetentionSweepJob::RETENTION_WINDOW", 400.days)
-      security = personal_row("user.password_changed", 380.days)
-      ordinary = travel_to(380.days.ago) do
-        ActivityLog.create!(action: "workspace.updated", trackable: create(:workspace))
-      end
+      security = personal_row(create(:user), "user.password_changed", 380.days)
+      ordinary = workspace_row(380.days)
 
       described_class.perform_now
 
@@ -68,32 +62,37 @@ RSpec.describe ActivityLogRetentionSweepJob, type: :job do
     end
 
     it "deletes security rows older than the floor" do
-      doomed = personal_row("user.password_changed", 370.days)
+      doomed = personal_row(create(:user), "user.password_changed", 370.days)
+
       described_class.perform_now
+
       expect(ActivityLog.exists?(doomed.id)).to be(false)
     end
 
     it "still deletes non-security rows on the 12-month window" do
-      doomed = travel_to(13.months.ago) do
-        ActivityLog.create!(action: "workspace.updated", trackable: create(:workspace))
-      end
+      doomed = workspace_row(13.months)
+
       described_class.perform_now
+
       expect(ActivityLog.exists?(doomed.id)).to be(false)
     end
 
     it "exempts by membership in ActivityLog::SECURITY_ACTIONS, not by visibility" do
+      user = create(:user)
       admin_row = travel_to(13.months.ago) do
         ActivityLog.create!(action: "invitation.suppressed_delivery", trackable: user, visibility: "admin")
       end
+
       described_class.perform_now
+
       expect(ActivityLog.exists?(admin_row.id)).to be(false)
     end
 
-    # Operatorship's rows are written at admin visibility (the actor is the
-    # granter, not the subject) — this proves the retention floor keys off
-    # action membership, not off the personal visibility the other members use.
+    # Operatorship rows are written at admin visibility, so the floor has to key
+    # off action membership, not the personal visibility the other members use.
     it "protects an operatorship row past the general window but inside the floor, whatever its visibility" do
       stub_const("ActivityLogRetentionSweepJob::RETENTION_WINDOW", 30.days)
+      user = create(:user)
       travel_to(60.days.ago) { Operatorship.grant!(user: user, granted_by: create(:user)) }
       row = ActivityLog.find_by!(action: "operatorship.granted", trackable: user)
 

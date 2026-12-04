@@ -19,7 +19,7 @@ RSpec.describe UI::FloatingLabelComponent, type: :component do
   it "renders the label text" do
     render_inline(described_class.new(label: "Email address"))
 
-    expect(page).to have_css("label", text: "Email address")
+    expect(page).to have_field("Email address")
   end
 
   # The peer-float mechanism: the label must be a LATER SIBLING of the input
@@ -36,7 +36,7 @@ RSpec.describe UI::FloatingLabelComponent, type: :component do
     input_id = page.find("input.peer")[:id]
 
     expect(input_id).not_to be_nil
-    expect(page).to have_css("label[for='#{input_id}']", text: "Email")
+    expect(page).to have_field("Email", id: input_id)
   end
 
   # Fallback id: with NEITHER id nor name, the input STILL has an id and the
@@ -48,7 +48,7 @@ RSpec.describe UI::FloatingLabelComponent, type: :component do
 
     expect(input_id).not_to be_nil
     expect(input_id.to_s).not_to be_empty
-    expect(page).to have_css("label[for='#{input_id}']", text: "Email")
+    expect(page).to have_field("Email", id: input_id)
   end
 
   # invalid: drives the server-validation-driven aria-invalid posture and

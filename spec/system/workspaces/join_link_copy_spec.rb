@@ -9,6 +9,10 @@ require "rails_helper"
 RSpec.describe "Join link copy control", type: :system do
   def link_noun = I18n.t("workspaces.settings.join_policy.link_aria")
 
+  def copy_button_name
+    I18n.t("modelrails_ui.copy.button_label", action: I18n.t("modelrails_ui.copy.action"), label: link_noun)
+  end
+
   def stub_clipboard = <<~JS
     window.__copied = []
     Object.defineProperty(navigator, "clipboard", {
@@ -29,27 +33,26 @@ RSpec.describe "Join link copy control", type: :system do
   it "renders the reveal as a copy field wired to the warning and lands focus on the copy trigger" do
     reveal_join_link
 
-    expect(page).to have_css("input[readonly][data-copy-target='source'][value^='http']")
-    expect(page).to have_css("button[data-action='copy#copy'][aria-describedby='join_link_show_once_warning'][autofocus]")
+    expect(page).to have_field(link_noun, readonly: true, with: /\Ahttp/)
+    expect(page).to have_button(copy_button_name, focused: true)
+    expect(page).to have_css("button[aria-describedby='join_link_show_once_warning'][autofocus]")
     expect(page).to have_css("label.sr-only", text: link_noun, visible: :all)
     expect(page).to have_css("[data-turbo-temporary] [data-controller='copy']")
     expect(page).to have_no_css("[data-controller='clipboard']")
-    expect(page).to have_css("button[data-action='copy#copy']:focus")
   end
 
   it "copies the URL and announces it without changing the button's text" do
     reveal_join_link
-
     page.execute_script(stub_clipboard)
-    url = find("input[data-copy-target='source']").value
+    url = find_field(link_noun, readonly: true).value
 
-    find("button[data-action='copy#copy']").click
+    click_button copy_button_name
 
     expect(page).to have_css("[data-controller='copy'][data-state='copied']")
     expect(page.evaluate_script("window.__copied")).to eq([ url ])
     expect(find("[data-copy-target='status']", visible: :all).text(:all).strip)
       .to eq(I18n.t("modelrails_ui.copy.copied", label: link_noun))
-    expect(find("button[data-action='copy#copy']").text.strip).to eq(I18n.t("modelrails_ui.copy.action"))
+    expect(find_button(copy_button_name).text.strip).to eq(I18n.t("modelrails_ui.copy.action"))
   end
 
   it "is axe-clean at AAA in both themes on the reveal" do

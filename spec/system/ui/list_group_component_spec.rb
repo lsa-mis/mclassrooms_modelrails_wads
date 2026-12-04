@@ -15,9 +15,9 @@ require "rails_helper"
 # <li> (never bare anchors); link rows nest the <a> inside the <li>, carry the
 # focus-ring outline, and the active link is aria-current="page".
 RSpec.describe "ListGroup component accessibility", type: :system do
-  # `let`, not a top-level constant (a constant inside describe leaks to ::SCOPE and
-  # collides across scoped 0b specs → axe scopes to the wrong selector).
-  let(:scope) { [ "#lg-scope" ] }
+  # A method, not a top-level constant: a constant in describe leaks to ::SCOPE
+  # and points axe at the wrong selector.
+  def scope = [ "#lg-scope" ]
 
   it "default: renders a <ul> of <li> rows and passes AAA in both themes" do
     visit "/rails/view_components/ui/list_group_component/default"

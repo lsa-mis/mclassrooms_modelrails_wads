@@ -6,28 +6,25 @@ require "rails_helper"
 # logs (log retention/aggregation outlives a 15-minute token). It points at the
 # on-demand `tenancy:owner_setup_link` task instead.
 RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
-  let(:env_vars) do
-    {
-      "TENANCY_SHARED_WORKSPACE_NAME" => "Acme Inc",
-      "TENANCY_OWNER_EMAIL" => "owner@acme.test",
-      "APP_HOST" => "acme.example.com"
-    }
-  end
-
   around do |example|
-    originals = env_vars.transform_values { |_| :__unset__ }
-    env_vars.each { |k, v| originals[k] = ENV[k]; ENV[k] = v }
+    originals = %w[TENANCY_SHARED_WORKSPACE_NAME TENANCY_OWNER_EMAIL APP_HOST].index_with { |key| ENV[key] }
     example.run
-    originals.each { |k, v| v == :__unset__ ? ENV.delete(k) : ENV[k] = v }
+  ensure
+    originals.each { |key, value| ENV[key] = value }
   end
 
-  before do
+  def configure_shared_seed(workspace_name: "Acme Inc", owner_email: "owner@acme.test", app_host: "acme.example.com",
+                            slug: "acme", rails_env: "production")
+    ENV["TENANCY_SHARED_WORKSPACE_NAME"] = workspace_name
+    ENV["TENANCY_OWNER_EMAIL"] = owner_email
+    ENV["APP_HOST"] = app_host
     allow(TenancyConfig).to receive(:shared?).and_return(true)
-    allow(TenancyConfig).to receive(:shared_workspace_slug).and_return("acme")
-    allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new("production"))
+    allow(TenancyConfig).to receive(:shared_workspace_slug).and_return(slug)
+    allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new(rails_env))
   end
 
   it "logs the workspace URL and points to the setup-link task, without embedding a credential" do
+    configure_shared_seed
     logged = []
     allow(Rails.logger).to receive(:info) { |msg| logged << msg }
 
@@ -40,6 +37,17 @@ RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
     expect(tenancy_line).not_to include("/passwords/")            # no live password credential in logs
   end
 
+  it "logs the workspace URL on the mailer's host when APP_HOST is unset" do
+    configure_shared_seed(app_host: nil)
+    allow(ActionMailer::Base).to receive(:default_url_options).and_return(host: "mail.example.com")
+    logged = []
+    allow(Rails.logger).to receive(:info) { |msg| logged << msg }
+
+    Rails.application.load_seed
+
+    expect(logged.find { |m| m.to_s.include?("[tenancy]") }).to include("://mail.example.com:3000/workspaces/acme")
+  end
+
   # MiClassrooms Task 4 bug fix: outside production the seed used to call
   # AuthenticationMailer.password_reset_email, a method that does not exist in
   # this codebase's passwordless-first mailers — a NoMethodError on every
@@ -49,9 +57,8 @@ RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
   # MagicLinkMailer#sign_in_link, the same mechanism
   # PasswordResetsController#create and `tenancy:owner_setup_link` use.
   context "outside production" do
-    before { allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new("test")) }
-
     it "sends a magic-link password-set email instead of raising" do
+      configure_shared_seed(rails_env: "test")
       expect { Rails.application.load_seed }
         .to change { ActionMailer::Base.deliveries.size }.by(1)
 
@@ -70,7 +77,7 @@ RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
   end
 
   it "grants the bootstrap owner an operatorship, idempotently" do
-    allow(Rails.logger).to receive(:info)
+    configure_shared_seed
 
     Rails.application.load_seed
     Rails.application.load_seed
@@ -81,8 +88,7 @@ RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
   end
 
   it "does not resurrect a bootstrap owner's operatorship after it was revoked" do
-    allow(Rails.logger).to receive(:info)
-
+    configure_shared_seed
     Rails.application.load_seed
     owner = User.find_by!(email_address: "owner@acme.test")
     owner.operatorships.kept.sole.revoke!
@@ -93,17 +99,14 @@ RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
   end
 
   context "naming the shared workspace" do
-    before { allow(Rails.logger).to receive(:info) }
-
     def stub_brand_name(&answer)
       allow(I18n).to receive(:t).and_call_original
       allow(I18n).to receive(:t).with("application.name", any_args, &answer)
     end
 
     context "without TENANCY_SHARED_WORKSPACE_NAME" do
-      let(:env_vars) { super().merge("TENANCY_SHARED_WORKSPACE_NAME" => nil) }
-
       it "names the shared workspace after the brand" do
+        configure_shared_seed(workspace_name: nil)
         stub_brand_name { "Acme Garden" }
 
         Rails.application.load_seed
@@ -112,6 +115,7 @@ RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
       end
 
       it "falls back to the slug when the brand has no name" do
+        configure_shared_seed(workspace_name: nil)
         stub_brand_name { |_key, **options| options[:default] }
 
         Rails.application.load_seed
@@ -121,6 +125,7 @@ RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
     end
 
     it "lets TENANCY_SHARED_WORKSPACE_NAME override the brand" do
+      configure_shared_seed
       stub_brand_name { "Acme Garden" }
 
       Rails.application.load_seed
@@ -130,15 +135,14 @@ RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
   end
 
   context "without TENANCY_OWNER_EMAIL" do
-    let(:env_vars) { super().merge("TENANCY_OWNER_EMAIL" => nil) }
-
     it "refuses to seed production without the owner it names" do
+      configure_shared_seed(owner_email: nil)
+
       expect { Rails.application.load_seed }.to raise_error(/TENANCY_OWNER_EMAIL is required/)
     end
 
     it "seeds a fresh fork's development database with a placeholder owner to claim from letter_opener" do
-      allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new("development"))
-      allow(TenancyConfig).to receive(:shared_workspace_slug).and_return("acme_garden")
+      configure_shared_seed(owner_email: nil, rails_env: "development", slug: "acme_garden")
       ActionMailer::Base.deliveries.clear
 
       Rails.application.load_seed
@@ -149,18 +153,14 @@ RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
   end
 
   context "outside production" do
-    before do
-      allow(Rails).to receive(:env).and_return(ActiveSupport::StringInquirer.new("development"))
-      ActionMailer::Base.deliveries.clear
-    end
+    before { ActionMailer::Base.deliveries.clear }
 
     context "when sign-up onboards into the shared workspace" do
-      before do
+      it "seats the bootstrap owner as Owner without announcing a role change", :aggregate_failures do
+        configure_shared_seed(rails_env: "development")
         allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
         allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return("acme")
-      end
 
-      it "seats the bootstrap owner as Owner without announcing a role change", :aggregate_failures do
         perform_enqueued_jobs { Rails.application.load_seed }
 
         membership = Workspace.find_by!(slug: "acme").memberships.sole
@@ -171,6 +171,8 @@ RSpec.describe "db/seeds.rb :shared bootstrap", type: :request do
     end
 
     it "emails the bootstrap owner a set-password sign-in link" do
+      configure_shared_seed(rails_env: "development")
+
       Rails.application.load_seed
 
       mail = ActionMailer::Base.deliveries.sole

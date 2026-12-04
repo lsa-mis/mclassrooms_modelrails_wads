@@ -12,8 +12,8 @@ require "rails_helper"
 RSpec.describe "Timepicker component accessibility and keyboard operation", type: :system do
   preview = "/rails/view_components/ui/timepicker_component/default"
 
-  # `let` (used in helper defs); bare constants collide across workers (#608).
-  let(:trigger_selector) { "button[data-timepicker-target='trigger']" }
+  # A method, not a constant: bare constants collide across workers (#608).
+  def trigger_selector = "button[data-timepicker-target='trigger']"
 
   def open_picker
     find(trigger_selector).click

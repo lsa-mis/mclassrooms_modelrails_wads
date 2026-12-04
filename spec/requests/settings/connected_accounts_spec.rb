@@ -48,7 +48,7 @@ RSpec.describe "Account Connected Accounts", type: :request do
     end
 
     describe "GET /account/connected_accounts (connecting a provider)" do
-      before do
+      def enable_google_and_github_oauth
         allow(Rails.application.credentials).to receive(:dig).and_call_original
         allow(Rails.application.credentials).to receive(:dig)
           .with(:oauth, :google, :client_id).and_return("test-google-client-id")
@@ -67,6 +67,7 @@ RSpec.describe "Account Connected Accounts", type: :request do
       end
 
       it "offers a Connect button, posting to the provider, for each enabled provider not yet linked" do
+        enable_google_and_github_oauth
         signed_in_user_with_email_auth
 
         get settings_connected_accounts_path
@@ -79,6 +80,7 @@ RSpec.describe "Account Connected Accounts", type: :request do
       end
 
       it "leaves out a provider that is already linked, or waiting on verification" do
+        enable_google_and_github_oauth
         user = signed_in_user_with_email_auth
         create(:authentication, :google, user: user)
         create(:authentication, :github, user: user, verified_at: nil, email: "other@example.com")
@@ -610,6 +612,11 @@ RSpec.describe "Account Connected Accounts", type: :request do
   end
 
   describe "POST verify (new user with pending join link)" do
+    def open_link_workspace
+      permit_open_join_links
+      create(:workspace, :open_link)
+    end
+
     def ensure_member_role
       Role.find_or_create_by!(slug: "member", workspace_id: nil) { |r| r.name = "Member" }
     end
@@ -632,12 +639,10 @@ RSpec.describe "Account Connected Accounts", type: :request do
       )
     end
 
-    before { permit_open_join_links }
-
     context "when the user is already a member of the link's workspace" do
       it "verifies and signs in without surfacing the raw 'already a member' error" do
         member_role = ensure_member_role
-        workspace = create(:workspace, :open_link)
+        workspace = open_link_workspace
         user = joiner
         workspace.admit(user, role: member_role)
         pending_auth = parked_join_auth(user, join_link_for(workspace))
@@ -654,7 +659,7 @@ RSpec.describe "Account Connected Accounts", type: :request do
     context "when the link's workspace is at capacity" do
       it "verifies but surfaces a localized capacity message, not the raw model string" do
         member_role = ensure_member_role
-        workspace = create(:workspace, :open_link)
+        workspace = open_link_workspace
         workspace.update!(max_members: 1)
         create(:membership, workspace: workspace, user: create(:user), role: member_role)
         pending_auth = parked_join_auth(joiner, join_link_for(workspace))
@@ -672,7 +677,7 @@ RSpec.describe "Account Connected Accounts", type: :request do
       it "verifies, signs in, admits the user as Member, and clears the token" do
         ensure_member_role
         user = joiner
-        workspace = create(:workspace, :open_link)
+        workspace = open_link_workspace
         pending_auth = parked_join_auth(user, join_link_for(workspace))
 
         post settings_connected_account_verification_path, params: { token: pending_auth.generate_token_for(:email_verification) }
@@ -691,7 +696,7 @@ RSpec.describe "Account Connected Accounts", type: :request do
     context "when the link was revoked between parking and verification" do
       it "silently no-ops: verifies, clears the token, grants no membership" do
         ensure_member_role
-        workspace = create(:workspace, :open_link)
+        workspace = open_link_workspace
         link = join_link_for(workspace)
         link.revoke!
         user = joiner
@@ -711,7 +716,7 @@ RSpec.describe "Account Connected Accounts", type: :request do
     context "when the workspace was suspended between parking and verification" do
       it "silently no-ops: verifies, clears the token, grants no membership" do
         ensure_member_role
-        workspace = create(:workspace, :open_link)
+        workspace = open_link_workspace
         workspace.suspend!
         user = joiner
         pending_auth = parked_join_auth(user, join_link_for(workspace))
@@ -734,7 +739,7 @@ RSpec.describe "Account Connected Accounts", type: :request do
       context "when the workspace was #{lifecycle_name} between parking and verification" do
         it "silently no-ops: verifies, clears the token, grants no membership" do
           ensure_member_role
-          workspace = create(:workspace, :open_link)
+          workspace = open_link_workspace
           workspace.public_send("#{lifecycle_action}!")
           user = joiner
           pending_auth = parked_join_auth(user, join_link_for(workspace))
@@ -753,7 +758,7 @@ RSpec.describe "Account Connected Accounts", type: :request do
     context "when the workspace's join policy reverted to invite-only mid-flight" do
       it "silently no-ops: verifies, clears the token, grants no membership" do
         ensure_member_role
-        workspace = create(:workspace, :open_link)
+        workspace = open_link_workspace
         workspace.update!(join_policy: "invite")
         user = joiner
         pending_auth = parked_join_auth(user, join_link_for(workspace))

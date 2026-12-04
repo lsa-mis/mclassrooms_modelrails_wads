@@ -7,7 +7,7 @@ require_relative "../../../../lib/rubocop/modelrails"
 RSpec.describe RuboCop::Cop::ModelRails::RestfulActions, :config do
   include RuboCop::RSpec::ExpectOffense
 
-  let(:config) { RuboCop::Config.new("ModelRails/RestfulActions" => { "Enabled" => true }) }
+  def config = RuboCop::Config.new("ModelRails/RestfulActions" => { "Enabled" => true })
 
   it "flags a public method that is not one of the seven actions" do
     expect_offense(<<~RUBY, "app/controllers/things_controller.rb")

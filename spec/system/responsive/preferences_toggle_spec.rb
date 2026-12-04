@@ -18,9 +18,8 @@ require "rails_helper"
 # The axe assertion runs INSIDE each viewport block (the teardown audit fires
 # after the restore, at the desktop width; see spec/support/responsive_viewport.rb).
 RSpec.describe "Preferences toggle label at narrow viewports", type: :system do
-  let(:user) { create(:user) }
-
-  before do
+  def sign_in_user_with_preferences
+    user = create(:user)
     user.create_preferences!(timezone: "America/New_York")
     sign_in_via_form(user)
   end
@@ -57,6 +56,8 @@ RSpec.describe "Preferences toggle label at narrow viewports", type: :system do
   end
 
   it "shows each preference title exactly once at 375px" do
+    sign_in_user_with_preferences
+
     with_viewport(ResponsiveViewport::PHONE) do
       visit edit_settings_notification_preferences_path
 
@@ -70,6 +71,8 @@ RSpec.describe "Preferences toggle label at narrow viewports", type: :system do
   end
 
   it "shows the delivery-methods sibling card's preference title exactly once at 375px" do
+    sign_in_user_with_preferences
+
     with_viewport(ResponsiveViewport::PHONE) do
       visit edit_settings_notification_preferences_path
 

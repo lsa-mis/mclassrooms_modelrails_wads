@@ -13,8 +13,10 @@ require "rails_helper"
 RSpec.describe "Date picker component accessibility and keyboard operation", type: :system do
   preview = "/rails/view_components/ui/date_picker_component/default"
 
-  # `let` (used in helper defs); bare constants collide across workers (#608).
-  let(:trigger_selector) { "button[data-date-picker-target='trigger']" }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def trigger_selector
+    "button[data-date-picker-target='trigger']"
+  end
 
   def open_picker
     find(trigger_selector).click

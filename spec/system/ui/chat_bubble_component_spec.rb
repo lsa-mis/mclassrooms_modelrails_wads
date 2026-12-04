@@ -17,9 +17,10 @@ require "rails_helper"
 # (`bg-surface-sunken` / `text-text-body`) would still fail this spec, proving both
 # clear AAA 7:1.
 RSpec.describe "ChatBubble component accessibility", type: :system do
-  # `let`, not a top-level constant (a constant inside describe leaks to ::SCOPE and
-  # collides across scoped 0b specs → axe scopes to the wrong selector).
-  let(:scope) { [ "#cb-scope" ] }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def scope
+    [ "#cb-scope" ]
+  end
 
   it "sent: announces the speaker via an sr-only direction label; AAA in both themes" do
     visit "/rails/view_components/ui/chat_bubble_component/sent"

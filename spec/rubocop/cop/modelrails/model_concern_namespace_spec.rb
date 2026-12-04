@@ -7,7 +7,7 @@ require_relative "../../../../lib/rubocop/modelrails"
 RSpec.describe RuboCop::Cop::ModelRails::ModelConcernNamespace, :config do
   include RuboCop::RSpec::ExpectOffense
 
-  let(:config) { RuboCop::Config.new("ModelRails/ModelConcernNamespace" => { "Enabled" => true }) }
+  def config = RuboCop::Config.new("ModelRails/ModelConcernNamespace" => { "Enabled" => true })
 
   it "flags a trait written in the compact module form" do
     expect_offense(<<~RUBY, "app/models/invitation/suppression.rb")

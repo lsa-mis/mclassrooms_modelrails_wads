@@ -1,12 +1,9 @@
 require "rails_helper"
 
 RSpec.describe "Notifications a11y plumbing", type: :system do
-  let(:password) { "SecureP@ssw0rd123!" }
-  let(:user) { create(:user, password: password) }
-
   describe "aria-live region" do
     it "renders an empty polite-atomic live region for announcement updates" do
-      sign_in_via_form(user)
+      sign_in_via_form(create(:user, password: "SecureP@ssw0rd123!"))
       visit new_session_path
 
       # `visible: :all` because `.sr-only` clips the element off-screen for
@@ -20,7 +17,7 @@ RSpec.describe "Notifications a11y plumbing", type: :system do
 
   describe "indicator-frame turbo-stream subscription (v2)" do
     it "renders a turbo-stream-from subscription + the v2 indicator frames for authenticated users" do
-      sign_in_via_form(user)
+      sign_in_via_form(create(:user, password: "SecureP@ssw0rd123!"))
       visit new_session_path
 
       expect(page).to have_css("turbo-cable-stream-source", visible: :all)

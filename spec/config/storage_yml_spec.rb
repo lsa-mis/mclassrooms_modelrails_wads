@@ -3,10 +3,10 @@
 require "rails_helper"
 
 RSpec.describe "config/storage.yml", type: :config do
-  let(:service) { Rails.configuration.active_storage.service_configurations.fetch("object_storage") }
+  def object_storage_config = Rails.configuration.active_storage.service_configurations.fetch("object_storage")
 
   it "defines an S3-compatible object_storage service for backups" do
-    expect(service["service"]).to eq("S3")
+    expect(object_storage_config["service"]).to eq("S3")
   end
 
   it "reads the bucket's location from the environment and its key from the credentials" do
@@ -17,8 +17,10 @@ RSpec.describe "config/storage.yml", type: :config do
   end
 
   it "builds an S3 service from it, so production can reach the bucket" do
-    configs = { object_storage: service.merge("bucket" => "app-backups", "region" => "auto", "stub_responses" => true) }
+    configs = { object_storage: object_storage_config.merge("bucket" => "app-backups", "region" => "auto", "stub_responses" => true) }
 
-    expect(ActiveStorage::Service.configure(:object_storage, configs)).to be_a(ActiveStorage::Service::S3Service)
+    service = ActiveStorage::Service.configure(:object_storage, configs)
+
+    expect(service).to be_a(ActiveStorage::Service::S3Service)
   end
 end

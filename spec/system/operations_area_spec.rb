@@ -13,11 +13,16 @@ require "rails_helper"
 # empty — the default trait onboards a personal workspace, which would make
 # "no workspaces yet" unreachable.
 RSpec.describe "Operations area", type: :system do
-  let(:operator) { create(:user, :with_zero_workspaces).tap { |u| Operatorship.grant!(user: u) } }
-
-  before { sign_in_via_form(operator) }
+  def sign_in_operator_via_form
+    operator = create(:user, :with_zero_workspaces)
+    Operatorship.grant!(user: operator)
+    sign_in_via_form(operator)
+    operator
+  end
 
   it "lists workspaces, empty then populated, with the area banner, AAA in both themes" do
+    sign_in_operator_via_form
+
     visit operations_workspaces_path
     expect(page).to have_text(I18n.t("operations.area.banner"))
     expect(page).to have_text(I18n.t("operations.workspaces.index.empty"))
@@ -37,6 +42,7 @@ RSpec.describe "Operations area", type: :system do
   # Covers both lock states so the lock control AND the unlock control are
   # each audited, plus the status badge's rendered aria-label.
   it "shows a workspace, locks and unlocks it, auditing both states and the status badge, AAA in both themes" do
+    operator = sign_in_operator_via_form
     owner = create(:user, first_name: "Olive", last_name: "Owner")
     workspace = create(:workspace, name: "Acme Robotics")
     create(:membership, :owner, user: owner, workspace: workspace)
@@ -73,6 +79,7 @@ RSpec.describe "Operations area", type: :system do
   end
 
   it "lists and filters users — unfiltered, a match, and no match, AAA in both themes" do
+    sign_in_operator_via_form
     target = create(:user, email_address: "target@example.com", first_name: "Tess", last_name: "Target")
 
     visit operations_users_path
@@ -94,6 +101,7 @@ RSpec.describe "Operations area", type: :system do
   # Suspend/Reinstate cycle and the Suspended badge. The target's own
   # onboarding membership supplies a non-empty memberships list for free.
   it "shows a locked user, clears the lockout, then suspends and reinstates them, AAA in both themes" do
+    sign_in_operator_via_form
     target = create(:user, first_name: "Tess", last_name: "Target")
     5.times { target.register_failed_login! }
 
@@ -134,6 +142,7 @@ RSpec.describe "Operations area", type: :system do
 
   # Covers the grant form and the revoke button.
   it "grants and revokes an operator from the roster, AAA in both themes" do
+    operator = sign_in_operator_via_form
     grantee = create(:user, first_name: "Sam", last_name: "Second")
 
     visit operations_operatorships_path
@@ -165,6 +174,7 @@ RSpec.describe "Operations area", type: :system do
   # default (ActivityLogsController::DEFAULT_ROWS, not Pagy::OPTIONS[:limit]),
   # so this proves the paginated state itself is AAA-clean, not just page one.
   it "shows the cross-workspace activity feed, including its paginated state, AAA in both themes" do
+    sign_in_operator_via_form
     55.times { |i| create(:workspace, name: format("WS %02d", i)) }
 
     visit operations_activity_logs_path
@@ -179,6 +189,8 @@ RSpec.describe "Operations area", type: :system do
   end
 
   it "creates a workspace via the form, clean and its 422 error state, AAA in both themes" do
+    sign_in_operator_via_form
+
     visit new_operations_workspace_path
     expect(axe_clean_in_both_themes?).to be(true), axe_violations_in_both_themes.join("\n")
 
@@ -196,6 +208,7 @@ RSpec.describe "Operations area", type: :system do
   # phone-width layouts of the empty list, the roster and a user page.
   # Last in the file — it resizes the shared window.
   it "audits an operator's own page and the phone-width layouts, AAA in both themes" do
+    operator = sign_in_operator_via_form
     fellow = create(:user, :with_zero_workspaces, :operator, first_name: "Fern", last_name: "Fellow")
 
     visit operations_user_path(fellow)

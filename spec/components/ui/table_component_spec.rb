@@ -67,7 +67,7 @@ RSpec.describe UI::TableComponent, type: :component do
     region = page.find("div[role=region][tabindex='0']")
     expect(region[:"aria-label"]).to eq(I18n.t("modelrails_ui.table.scroll_region", name: "All widgets"))
     expect(region[:class]).to include("overflow-x-auto").and include("focus-ring")
-    expect(region).to have_css("table")
+    expect(region).to have_selector(:table)
     expect(page).to have_css("div.rounded-lg > div[data-slot=toolbar] + div[role=region] + div[data-slot=footer]", visible: :all)
   end
 

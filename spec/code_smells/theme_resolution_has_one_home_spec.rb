@@ -5,11 +5,18 @@ require "rails_helper"
 # Theme resolution is defined once, in the inline pre-paint script (#624); the
 # controller calls window.ModelRails.themeIsDark.
 RSpec.describe "Code smell: theme resolution has one home" do
-  let(:script) { File.read(Rails.root.join("app/views/shared/_theme_script.html.erb")) }
-  let(:controller) { File.read(Rails.root.join("app/javascript/controllers/theme_controller.js")) }
+  def script
+    File.read(Rails.root.join("app/views/shared/_theme_script.html.erb"))
+  end
+
+  def controller
+    File.read(Rails.root.join("app/javascript/controllers/theme_controller.js"))
+  end
 
   # Whoever holds the media query decides what "dark" means; exactly one file may.
-  let(:media_query) { "prefers-color-scheme: dark" }
+  def media_query
+    "prefers-color-scheme: dark"
+  end
 
   it "defines the resolver in the pre-paint script" do
     expect(script).to include(media_query)

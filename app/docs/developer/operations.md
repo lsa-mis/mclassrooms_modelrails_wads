@@ -150,6 +150,10 @@ so set a password in that first window if outbound mail isn't wired up yet.
   confirm a block. `ActivityLog::INVITER_UNREADABLE_ACTIONS` names them and
   the feed filters them out. If you add an action whose existence would tell
   an inviter something a recipient chose not to tell them, add it there too.
+- **Access requests** (`/operations/access_requests`) — only when
+  `ACCESS_REQUESTS` is on. Pending requests first; admit lets the address sign
+  up, decline closes the request. Operators get a daily count by email; see
+  [Access requests](users-and-workspaces#access-requests).
 - **Operators** (`/operations/operatorships`) — who can do all this, and who
   granted them. Granting takes an email that must already belong to a user;
   revoking removes an `Operatorship`, except the last one — see [How it

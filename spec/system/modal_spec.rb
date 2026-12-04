@@ -1,7 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "Modal system", type: :system do
-  before do
+  def visit_modal_host_page
     visit new_session_path
     # Dismiss the cookie consent banner if present so it doesn't intercept pointer events
     page.execute_script(<<~JS)
@@ -36,8 +36,16 @@ RSpec.describe "Modal system", type: :system do
     JS
   end
 
+  def open_injected_modal
+    inject_test_modal
+    click_button "Open Modal"
+    expect(page).to have_css("dialog[open]")
+  end
+
   describe "opening" do
     it "opens when trigger button is clicked" do
+      visit_modal_host_page
+
       inject_test_modal
       click_button "Open Modal"
       expect(page).to have_css("dialog[open]")
@@ -45,6 +53,8 @@ RSpec.describe "Modal system", type: :system do
     end
 
     it "opens on connect when open value is true" do
+      visit_modal_host_page
+
       inject_test_modal(open: true)
       expect(page).to have_css("dialog[open]")
       expect(page).to have_text("Test Modal")
@@ -52,28 +62,34 @@ RSpec.describe "Modal system", type: :system do
   end
 
   describe "closing" do
-    before do
-      inject_test_modal
-      click_button "Open Modal"
-      expect(page).to have_css("dialog[open]")
-    end
-
     it "closes when close button is clicked" do
+      visit_modal_host_page
+      open_injected_modal
+
       click_button "Close"
       expect(page).to have_no_css("dialog[open]")
     end
 
     it "closes on Escape key" do
+      visit_modal_host_page
+      open_injected_modal
+
       cdp_press("Escape")
       expect(page).to have_no_css("dialog[open]")
     end
 
     it "closes on backdrop click" do
+      visit_modal_host_page
+      open_injected_modal
+
       cdp_click_at(5, 5)
       expect(page).to have_no_css("dialog[open]")
     end
 
     it "returns focus to trigger button after close" do
+      visit_modal_host_page
+      open_injected_modal
+
       click_button "Close"
       expect(page).to have_no_css("dialog[open]")
       focused_id = page.evaluate_script("document.activeElement?.id")
@@ -81,6 +97,9 @@ RSpec.describe "Modal system", type: :system do
     end
 
     it "moves focus to the main region when the opener left the page while it was open" do
+      visit_modal_host_page
+      open_injected_modal
+
       page.execute_script("document.getElementById('test-modal-trigger').remove()")
       click_button "Close"
       expect(page).to have_no_css("dialog[open]")
@@ -88,6 +107,9 @@ RSpec.describe "Modal system", type: :system do
     end
 
     it "moves focus to the main region when the dialog is torn out of the page while open" do
+      visit_modal_host_page
+      open_injected_modal
+
       page.execute_script("document.getElementById('test-modal').closest('[data-controller~=\"modal\"]').remove()")
       expect(page).to have_no_css("#test-modal", visible: :all)
       expect(page.evaluate_script("document.activeElement?.id")).to eq("main-content")
@@ -95,26 +117,32 @@ RSpec.describe "Modal system", type: :system do
   end
 
   describe "accessibility" do
-    before do
-      inject_test_modal
-      click_button "Open Modal"
-      expect(page).to have_css("dialog[open]")
-    end
-
     it "has role=dialog" do
+      visit_modal_host_page
+      open_injected_modal
+
       expect(page).to have_css("dialog[role='dialog']")
     end
 
     it "has aria-modal=true" do
+      visit_modal_host_page
+      open_injected_modal
+
       expect(page).to have_css("dialog[aria-modal='true']")
     end
 
     it "has aria-labelledby pointing to title" do
+      visit_modal_host_page
+      open_injected_modal
+
       expect(page).to have_css("dialog[aria-labelledby='test-modal-title']")
       expect(page).to have_css("h2#test-modal-title", text: "Test Modal")
     end
 
     it "close button is keyboard accessible" do
+      visit_modal_host_page
+      open_injected_modal
+
       # showModal() autofocuses the dialog's first focusable descendant (the
       # close button), so a raw Enter press exercises the native
       # focused-button activation path. Capybara's cross-driver `send_keys`
@@ -151,6 +179,8 @@ RSpec.describe "Modal system", type: :system do
     # `display: none`, so the assertion is deliberately visibility-scoped: nothing a
     # screen reader can reach may claim modality.
     it "restores with no open dialog and nothing exposed claiming modality" do
+      visit_modal_host_page
+
       inject_test_modal
       click_button "Open Modal"
       expect(page).to have_css("dialog[open]")
@@ -200,6 +230,8 @@ RSpec.describe "Modal system", type: :system do
     # below would fail for that reason rather than this one — the injected modal is
     # client-side only and no server response contains it.
     it "restores with no open dialog when the navigation away invalidates and Back uses bfcache" do
+      visit_modal_host_page
+
       inject_test_modal
       click_button "Open Modal"
       expect(page).to have_css("dialog[open]")
@@ -243,6 +275,8 @@ RSpec.describe "Modal system", type: :system do
 
   describe "reduced motion" do
     it "skips animation when prefers-reduced-motion is set" do
+      visit_modal_host_page
+
       cdp_emulate_reduced_motion
       inject_test_modal
       click_button "Open Modal"

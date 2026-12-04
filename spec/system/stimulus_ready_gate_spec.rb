@@ -10,9 +10,11 @@ require "rails_helper"
 # it still fails loud instead of returning a silent false.
 RSpec.describe "Stimulus readiness gate", type: :system do
   it "gates an ordinary app path, not just an allow-list" do
-    expect(self).to receive(:wait_for_stimulus_controllers).at_least(:once).and_call_original
+    allow(self).to receive(:wait_for_stimulus_controllers).and_call_original
 
     visit new_session_path
+
+    expect(self).to have_received(:wait_for_stimulus_controllers).at_least(:once)
   end
 
   it "leaves every controller on the page connected once visit returns" do

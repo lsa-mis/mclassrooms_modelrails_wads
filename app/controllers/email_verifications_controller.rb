@@ -1,6 +1,8 @@
 class EmailVerificationsController < ApplicationController
   allow_unauthenticated_access only: [ :show, :create ]
   skip_onboarding_requirement
+  # Confirming an address isn't using the app, and the emailed link shouldn't be lost to the gate.
+  skip_before_action :require_code_of_conduct
 
   def new
     @authentication = Current.user&.authentications&.email&.first

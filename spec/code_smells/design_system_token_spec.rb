@@ -6,7 +6,7 @@ require "rails_helper"
 # issue, not just a doc nit (caught during the 2026-07-02 header-spacing
 # design-panel review: Adam Wathan, Chris Oliver).
 RSpec.describe "Design-system CSS layer discipline" do
-  let(:application_css) { File.read(Rails.root.join("app/assets/tailwind/application.css")) }
+  def layer_css = File.read(Rails.root.join("app/assets/tailwind/application.css"))
 
   # A crude but sufficient block extractor: find `@layer <name> {`, then walk
   # forward counting braces until the matching close.
@@ -29,8 +29,9 @@ RSpec.describe "Design-system CSS layer discipline" do
   end
 
   it ".page-container is declared in @layer components" do
-    components_block = layer_block(application_css, "components")
-    utilities_block = layer_block(application_css, "utilities")
+    css = layer_css
+    components_block = layer_block(css, "components")
+    utilities_block = layer_block(css, "utilities")
 
     expect(components_block).to include(".page-container"),
       "expected .page-container inside @layer components, with the rest of the " \
@@ -45,7 +46,7 @@ RSpec.describe "Design-system CSS layer discipline" do
     spacing_tokens = File.read(Rails.root.join("app/assets/tailwind/tokens/_spacing.css"))
     next unless spacing_tokens.include?("--space-section-gap")
 
-    consumers = application_css.scan(/var\(--space-section-gap\)/)
+    consumers = layer_css.scan(/var\(--space-section-gap\)/)
     expect(consumers).not_to be_empty,
       "--space-section-gap is defined in _spacing.css but has zero consumers in " \
       "application.css. A token nobody reaches for is worse than no token — it makes the " \
@@ -55,7 +56,7 @@ RSpec.describe "Design-system CSS layer discipline" do
 
   # min-h-input everywhere, vendored components included (#1105): a fork retuning
   # --form-input-height must move every input. mega_menu's nav link is exempt.
-  let(:nav_target_floor) { "app/components/ui/mega_menu_component.rb" }
+  def nav_target_floor = "app/components/ui/mega_menu_component.rb"
 
   it "spells the input-height floor as min-h-input, not as a raw value" do
     legacy = /\bmin-h-11\b|min-h-\[var\(--form-input-height\)\]/

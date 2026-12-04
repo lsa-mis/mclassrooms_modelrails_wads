@@ -7,19 +7,16 @@ require "rails_helper"
 # (modelrails_ui 0.16.0). The detector is inlined because the gem is
 # development-only and is not loaded in the test group.
 RSpec.describe "Component headers are pointers" do
-  # A `let`, not a bare constant — a describe-level constant lands on Object
-  # and can collide across parallel workers (#607); `header_block`/`pointer?`
-  # are helper defs, so `let` is the sanctioned form.
-  let(:doc_parent) do
+  # A method, not a bare constant: a describe-level constant lands on Object (#607).
+  def doc_parent
     { "accordion_item" => "accordion", "list_group_item" => "list_group",
       "menubar_menu" => "menubar", "tabs_item" => "tabs",
       "card_content" => "card", "card_description" => "card", "card_footer" => "card",
       "card_header" => "card", "card_title" => "card" }.freeze
   end
 
-  # Shared with the heading sweep below and its positive control, so both
-  # judge the same pattern.
-  let(:heading_regex) { /\A\s*# ##?\s+\S/ }
+  # Shared with the heading sweep below and its positive control, so both judge the same pattern.
+  def heading_regex = /\A\s*# ##?\s+\S/
 
   # Contiguous `#` runs within lines[from...to], as Ranges.
   def comment_blocks(lines, from, to)
@@ -115,15 +112,16 @@ RSpec.describe "Component headers are pointers" do
   end
 
   # Bundler resolves the development-only gem without loading it.
-  let(:gem_docs) do
+  def gem_docs
     spec = Bundler.definition.specs.find { |s| s.name == "modelrails_ui" }
     Pathname(spec.full_gem_path).join("docs/components")
   end
 
   it "points every vendored component at a doc in the pinned gem that says when to use it" do
+    gem_docs_dir = gem_docs
     offenders = Dir.glob(Rails.root.join("app/components/ui/*_component.rb")).filter_map do |file|
       name = File.basename(file, "_component.rb")
-      doc = gem_docs.join("#{doc_parent.fetch(name, name)}.md")
+      doc = gem_docs_dir.join("#{doc_parent.fetch(name, name)}.md")
       next "#{name}: no #{doc.basename} in the pinned gem" unless doc.exist?
 
       missing = [ "## When to use", "## When not to use" ].reject { |heading| doc.read.include?(heading) }

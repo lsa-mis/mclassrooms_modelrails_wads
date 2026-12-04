@@ -8,25 +8,23 @@ require "rails_helper"
 # render harness CANNOT exercise JS, so we assert the static scaffolding the
 # controller relies on, never the runtime behavior itself.
 RSpec.describe UI::DataTableComponent, type: :component do
-  columns = [
-    { key: :name, label: "Name", sortable: true },
-    { key: :email, label: "Email", sortable: true },
-    { key: :role, label: "Role" } # non-sortable
-  ].freeze
+  def table_columns
+    [
+      { key: :name, label: "Name", sortable: true },
+      { key: :email, label: "Email", sortable: true },
+      { key: :role, label: "Role" } # non-sortable
+    ]
+  end
 
-  rows = [
-    { name: "Ada", email: "ada@example.com", role: "Admin" },
-    { name: "Babbage", email: "chuck@example.com", role: "Member" }
-  ].freeze
-
-  # `let` bridges the describe-body locals into render_default (a def cannot
-  # see locals, and the old constant bridge landed on Object, colliding across
-  # parallel workers — #607/#608).
-  let(:data_table_columns) { columns }
-  let(:data_table_rows)    { rows }
+  def table_rows
+    [
+      { name: "Ada", email: "ada@example.com", role: "Admin" },
+      { name: "Babbage", email: "chuck@example.com", role: "Member" }
+    ]
+  end
 
   def render_default(**overrides)
-    render_inline(described_class.new(columns: data_table_columns, rows: data_table_rows, **overrides))
+    render_inline(described_class.new(columns: table_columns, rows: table_rows, **overrides))
   end
 
   # --- Keyboard-operable sort header + aria-sort -----------------------------
@@ -110,8 +108,8 @@ RSpec.describe UI::DataTableComponent, type: :component do
   it "renders default pager aria-labels" do
     render_default(per_page: 1)
 
-    expect(page).to have_css("button[aria-label='Previous page']")
-    expect(page).to have_css("button[aria-label='Next page']")
+    expect(page).to have_button("Previous page")
+    expect(page).to have_button("Next page")
   end
 
   # --- i18n: JS templates exposed as data attributes on the root -------------

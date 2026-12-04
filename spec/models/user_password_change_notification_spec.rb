@@ -7,15 +7,17 @@ require "rails_helper"
 # it (2026-08-12 reauth-defaults panel). The model callback makes the docs true
 # for every path that touches the digest — settings change, reset, removal.
 RSpec.describe User, "password-change notification", type: :model do
-  let(:user) { create(:user) }
-
   it "delivers PasswordChangedNotifier when the password changes" do
+    user = create(:user)
+
     expect {
       user.update!(password: "AnotherSecureP@ss1!", password_confirmation: "AnotherSecureP@ss1!")
     }.to change { Noticed::Event.where(type: "PasswordChangedNotifier").count }.by(1)
   end
 
   it "delivers when the password is removed (digest cleared)" do
+    user = create(:user)
+
     expect {
       user.update!(password_digest: nil)
     }.to change { Noticed::Event.where(type: "PasswordChangedNotifier").count }.by(1)
@@ -28,6 +30,8 @@ RSpec.describe User, "password-change notification", type: :model do
   end
 
   it "does not deliver on unrelated updates" do
+    user = create(:user)
+
     expect {
       user.update!(first_name: "Renamed")
     }.not_to change { Noticed::Event.where(type: "PasswordChangedNotifier").count }

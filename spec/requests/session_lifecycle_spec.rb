@@ -1,22 +1,21 @@
 require "rails_helper"
 
 RSpec.describe "Session lifecycle", type: :request do
-  let(:user) { create(:user, password: "SecureP@ssw0rd123!") }
-
-  def sign_in_and_get_session
+  def sign_in_and_get_session(user)
     sign_in(user)
     get workspaces_path
     user.sessions.order(:created_at).last
   end
 
   it "resumes an active session" do
+    user = create(:user, password: "SecureP@ssw0rd123!")
     sign_in(user)
     get workspaces_path
     expect(response).to have_http_status(:ok)
   end
 
   it "refuses an expired session and redirects to sign in with an announced reason" do
-    session = sign_in_and_get_session
+    session = sign_in_and_get_session(create(:user, password: "SecureP@ssw0rd123!"))
     session.update_columns(last_active_at: (Session.idle_timeout + 1.day).ago)
 
     get edit_settings_profile_path
@@ -26,7 +25,7 @@ RSpec.describe "Session lifecycle", type: :request do
   end
 
   it "refuses a session whose row was revoked (swept), with the same reason" do
-    session = sign_in_and_get_session
+    session = sign_in_and_get_session(create(:user, password: "SecureP@ssw0rd123!"))
     session.destroy!
 
     get edit_settings_profile_path
@@ -46,7 +45,7 @@ RSpec.describe "Session lifecycle", type: :request do
   end
 
   it "refreshes last_active_at on activity (throttled)" do
-    session = sign_in_and_get_session
+    session = sign_in_and_get_session(create(:user, password: "SecureP@ssw0rd123!"))
     session.update_columns(last_active_at: (Session.touch_throttle + 1.minute).ago)
     before = session.reload.last_active_at
 

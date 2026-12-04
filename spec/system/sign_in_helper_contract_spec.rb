@@ -17,9 +17,9 @@ require "rails_helper"
 # spec named for the contract — not intermittently, three days later, in
 # somebody else's file.
 RSpec.describe "sign_in_via_form contract", type: :system do
-  let(:user) { create(:user) }
-
   it "mints exactly one magic-link token, so nothing can supersede it mid-flow" do
+    user = create(:user)
+
     expect { sign_in_via_form(user) }
       .to change { MagicLinkToken.where(email: user.email_address).count }.by(1)
   end
@@ -28,14 +28,19 @@ RSpec.describe "sign_in_via_form contract", type: :system do
   # again and is answered courteously for its owner (already signed in). What
   # it cannot do is start a session — consume! is single-use.
   it "leaves that token consumed, so it cannot be redeemed a second time" do
+    user = create(:user)
+
     sign_in_via_form(user)
 
     tokens = MagicLinkToken.where(email: user.email_address)
     expect(tokens.count).to eq(1)
     expect(tokens.first.consumed_at).to be_present
   end
+
   describe "request_magic_link" do
     it "mints exactly one token, and the app is the party that mints it" do
+      user = create(:user)
+
       visit new_session_path
 
       expect { request_magic_link(user.email_address) }
@@ -43,6 +48,8 @@ RSpec.describe "sign_in_via_form contract", type: :system do
     end
 
     it "returns the token the app actually emailed, so the callback accepts it" do
+      user = create(:user)
+
       visit new_session_path
       token = request_magic_link(user.email_address)
 

@@ -20,6 +20,7 @@ en:
       resource: "Resources"
       user: "Users (suspensions, lockouts)"
       operatorship: "Operators"
+      access_request: "Access requests"
       # Fork-owned families (Curation::Apply rows); the sentences sit below.
       announcement: "Announcements"
       characteristic_display_rule: "Characteristic display rules"
@@ -79,6 +80,9 @@ en:
       operatorship:
         granted: "granted %{member} operator access"
         revoked: "revoked %{member}'s operator access"
+      access_request:
+        created: "received an access request"
+        updated: "answered an access request"
       # Fork-owned actions: admin curation rows (Curation::Apply, visibility
       # "admin") reached no feed until the operations feed existed; under
       # raise_on_missing_translations an unlabelled action raises there.

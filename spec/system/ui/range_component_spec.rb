@@ -15,12 +15,9 @@ require "rails_helper"
 RSpec.describe "Range component live value readout", type: :system do
   range_display_scenario = "/rails/view_components/ui/range_component/with_value_display"
 
-  # `let`, not locals: both selectors are read inside helper defs
-  # (output_text, set_range_value), which a describe-body local cannot reach.
-  # Bare constants are banned — they land on Object and collide across
-  # parallel workers (#607/#608).
-  let(:range_input_selector) { "input[type='range'][data-range-target='input']" }
-  let(:range_output_selector) { "output[data-range-target='output']" }
+  # Methods, not locals or constants: helper defs read them, and a constant lands on Object (#607).
+  def range_input_selector = "input[type='range'][data-range-target='input']"
+  def range_output_selector = "output[data-range-target='output']"
 
   # Reads the live <output> text off the page.
   def output_text

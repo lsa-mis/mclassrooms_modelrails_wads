@@ -19,15 +19,9 @@ require "turbo/broadcastable/test_helper"
 RSpec.describe "Notification broadcast frame persistence", type: :system do
   include Turbo::Broadcastable::TestHelper
 
-  let(:user) { create(:user) }
-
-  # Monotonic offset so each delivery lands in a distinct idempotency bucket
-  # (same pattern as notifications_index_spec — see project memory
-  # `project_flaky_tests_followup.md`).
-  def deliver_security_notification(recipient = user)
-    @offset ||= 0
-    @offset += 5
-    travel_to(Time.current + @offset.minutes) do
+  # Each delivery passes its own minutes_ahead so it lands in a distinct idempotency bucket.
+  def deliver_security_notification(recipient, minutes_ahead:)
+    travel_to(Time.current + minutes_ahead.minutes) do
       PasswordChangedNotifier.with(record: recipient).deliver(recipient)
     end
   end
@@ -36,7 +30,7 @@ RSpec.describe "Notification broadcast frame persistence", type: :system do
   # page exactly as Action Cable would. We read the recorded broadcasts directly
   # (ActionCable TestHelper) rather than `capture_turbo_stream_broadcasts`'s block
   # form, which depends on Minitest assertions unavailable under RSpec.
-  def broadcast_refresh_and_apply
+  def broadcast_refresh_and_apply(user)
     stream = stream_name_from([ user, :notifications ])
     clear_messages(stream)
     NotificationBroadcaster.refresh_for(
@@ -46,21 +40,21 @@ RSpec.describe "Notification broadcast frame persistence", type: :system do
     page.execute_script("window.Turbo.renderStreamMessage(arguments[0])", html)
   end
 
-  before { sign_in_via_form(user) }
-
   it "keeps refreshing the user-menu count across consecutive broadcasts" do
+    user = create(:user)
+    sign_in_via_form(user)
     user.notifications.destroy_all
     visit new_session_path
     find("#user-menu-button").click
 
-    deliver_security_notification
-    broadcast_refresh_and_apply
+    deliver_security_notification(user, minutes_ahead: 5)
+    broadcast_refresh_and_apply(user)
     within "#user-menu" do
       expect(page).to have_text(I18n.t("navigation.notifications_count", count: 1))
     end
 
-    deliver_security_notification
-    broadcast_refresh_and_apply
+    deliver_security_notification(user, minutes_ahead: 10)
+    broadcast_refresh_and_apply(user)
     # The second broadcast must land — with the `replace` bug the count froze at
     # "1 new" because the frame element was no longer addressable.
     within "#user-menu" do

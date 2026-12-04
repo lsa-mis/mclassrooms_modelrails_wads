@@ -25,7 +25,7 @@ RSpec.describe "UI::CheckboxComponent indeterminate", type: :component do
   it "does not also mark the input checked" do
     checkbox(indeterminate: true)
 
-    expect(page.find("input")[:checked]).to be_falsey
+    expect(page.find(:field, type: "checkbox")[:checked]).to be_falsey
   end
 
   it "still allows an explicitly checked box to be indeterminate-first" do

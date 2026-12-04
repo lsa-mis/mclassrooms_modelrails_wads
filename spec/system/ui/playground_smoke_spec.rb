@@ -54,7 +54,7 @@ RSpec.describe "Component playgrounds render", type: :system do
 
   it "range playground renders with a live readout" do
     visit "/rails/view_components/ui/range_component/playground"
-    expect(page).to have_css('input[type="range"]', visible: :all)
+    expect(page).to have_field(type: "range", visible: :all)
     expect(page).to have_css("output", visible: :all)
   end
 

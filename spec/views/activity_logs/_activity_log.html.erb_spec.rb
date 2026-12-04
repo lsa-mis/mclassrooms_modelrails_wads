@@ -35,31 +35,38 @@ RSpec.describe "activity_logs/_activity_log", type: :view do
     { "changes" => { "discarded_at" => [ nil, 1.minute.ago.iso8601 ] } }
   end
 
-  # `normalize_ws:` throughout this block: the subject and the object live in
-  # two sibling <span>s, so the rendered text carries the markup's newlines
-  # between them and an un-normalized match never sees the sentence.
-  describe "who the row is about" do
-    let(:workspace) { create(:workspace) }
-    let(:ada) { create(:user, first_name: "Ada", last_name: "Owner") }
-    let(:dee) { create(:user, first_name: "Dee", last_name: "Member") }
-    let(:dees_membership) { create(:membership, user: dee, workspace: workspace) }
+  def create_acting_owner
+    create(:user, first_name: "Ada", last_name: "Owner")
+  end
 
+  def create_subject_member
+    create(:user, first_name: "Dee", last_name: "Member")
+  end
+
+  # `normalize_ws:` because subject and object sit in sibling <span>s, with the
+  # markup's newlines between them.
+  describe "who the row is about" do
     it "names the actor as subject and the removed member as object" do
+      ada = create_acting_owner
+      membership = create(:membership, user: create_subject_member)
+
       html = render_row(
         action: "membership.updated",
         metadata: deactivation_metadata,
         actor: ada,
-        trackable: dees_membership
+        trackable: membership
       )
 
       expect(html).to have_text("Ada Owner deactivated Dee Member", normalize_ws: true)
     end
 
-    # render_row builds unsaved rows, so the subject above is the live actor;
-    # a persisted row reads its snapshot, which only this example exercises.
+    # render_row builds unsaved rows, which read the live actor; only this
+    # persisted row exercises the snapshot.
     it "names the actor from the row's snapshot once persisted, even after a rename" do
+      ada = create_acting_owner
+      membership = create(:membership, user: create_subject_member)
       log = create(:activity_log, action: "membership.updated", metadata: deactivation_metadata,
-                                  actor: ada, trackable: dees_membership)
+                                  actor: ada, trackable: membership)
       ada.update!(first_name: "Renamed")
 
       render partial: "activity_logs/activity_log", locals: { activity_log: log.reload }
@@ -68,11 +75,14 @@ RSpec.describe "activity_logs/_activity_log", type: :view do
     end
 
     it "reads as a departure when the actor is the member themselves" do
+      dee = create_subject_member
+      membership = create(:membership, user: dee)
+
       html = render_row(
         action: "membership.updated",
         metadata: deactivation_metadata,
         actor: dee,
-        trackable: dees_membership
+        trackable: membership
       )
 
       expect(html).to have_text("Dee Member #{I18n.t("activity.actions.membership.left")}", normalize_ws: true)
@@ -80,73 +90,84 @@ RSpec.describe "activity_logs/_activity_log", type: :view do
     end
 
     it "names the member as object on a reactivation" do
+      ada = create_acting_owner
+      membership = create(:membership, user: create_subject_member)
+
       html = render_row(
         action: "membership.updated",
         metadata: { "changes" => { "discarded_at" => [ 1.minute.ago.iso8601, nil ] } },
         actor: ada,
-        trackable: dees_membership
+        trackable: membership
       )
 
       expect(html).to have_text("Ada Owner reactivated Dee Member", normalize_ws: true)
     end
 
     it "names whose role changed" do
+      ada = create_acting_owner
+      membership = create(:membership, user: create_subject_member)
+
       html = render_row(
         action: "membership.updated",
         metadata: { "changes" => { "role" => [ "member", "admin" ] } },
         actor: ada,
-        trackable: dees_membership
+        trackable: membership
       )
 
       expect(html).to have_text("Ada Owner changed Dee Member's role", normalize_ws: true)
     end
 
-    # The membership outlives the removal it records, so the row must not be
-    # scoped away — but the row also outlives a hard-deleted membership.
+    # The membership outlives the removal it records, so the lookup must not
+    # scope it away.
     it "still names the member when their membership is discarded" do
-      dees_membership.deactivate!(removed_by: ada)
+      ada = create_acting_owner
+      membership = create(:membership, user: create_subject_member)
+      membership.deactivate!(removed_by: ada)
 
       html = render_row(
         action: "membership.updated",
         metadata: deactivation_metadata,
         actor: ada,
-        trackable: dees_membership
+        trackable: membership
       )
 
       expect(html).to have_text("Ada Owner deactivated Dee Member", normalize_ws: true)
     end
 
-    # membership.created is the one action whose subject is knowable without
-    # an actor: the row is about the person who joined. At signup the
-    # membership is created in a User after_create, where Current.user cannot
-    # exist yet, so the row used to render "System joined the workspace".
+    # Signup creates the membership before Current.user can exist; the row is
+    # still about the person who joined.
     it "names the member as subject on a nil-actor membership.created" do
-      output = Capybara.string(render_row(action: "membership.created", actor: nil, trackable: dees_membership))
+      membership = create(:membership, user: create_subject_member)
+
+      output = Capybara.string(render_row(action: "membership.created", actor: nil, trackable: membership))
 
       expect(output).to have_text("Dee Member #{I18n.t("activity.actions.membership.created")}", normalize_ws: true)
       expect(output).to have_no_text("System", normalize_ws: true)
     end
 
-    # The gate: a nil actor on any OTHER action still means a job or console
-    # did it, and "System" is the truth. Without the gate a bare
-    # actor-or-member fallback renders "Dee Member deactivated Dee Member".
+    # On any other action a nil actor means a job or console; a bare member
+    # fallback would render "Dee Member deactivated Dee Member".
     it "keeps System as subject on a nil-actor membership.updated" do
+      membership = create(:membership, user: create_subject_member)
+
       output = Capybara.string(render_row(action: "membership.updated", metadata: deactivation_metadata,
-                                          actor: nil, trackable: dees_membership))
+                                          actor: nil, trackable: membership))
 
       expect(output).to have_text("System deactivated Dee Member", normalize_ws: true)
     end
 
-    # The fallback, not a substitution: a present actor always wins, so a
-    # membership.created row whose membership was hard-deleted still names
-    # the actor rather than degrading to the neutral noun.
+    # A present actor always wins: the member is a fallback, never a substitute.
     it "still names the actor on membership.created when the membership is gone" do
+      ada = create_acting_owner
+
       output = Capybara.string(render_row(action: "membership.created", actor: ada, trackable: nil))
 
       expect(output).to have_text("Ada Owner #{I18n.t("activity.actions.membership.created")}", normalize_ws: true)
     end
 
     it "falls back to a neutral noun when the membership is gone" do
+      ada = create_acting_owner
+
       html = render_row(
         action: "membership.updated",
         metadata: deactivation_metadata,
@@ -201,19 +222,21 @@ RSpec.describe "activity_logs/_activity_log", type: :view do
   end
 
   it "renders the written string for membership.created" do
-    expect(render_row(action: "membership.created")).to have_text(I18n.t("activity.actions.membership.created"))
+    html = render_row(action: "membership.created")
+
+    expect(html).to have_text(I18n.t("activity.actions.membership.created"))
   end
 
   it "renders the written string for a non-membership action" do
-    expect(render_row(action: "project.created")).to have_text(I18n.t("activity.actions.project.created"))
+    html = render_row(action: "project.created")
+
+    expect(html).to have_text(I18n.t("activity.actions.project.created"))
   end
 
-  # The partial always emits the subject span, so every action string must be
-  # written for an actor-as-subject sentence. `invitation.updated` was the one
-  # passive string in the file and rendered as "Ada Owner invitation was
-  # updated" (#1085).
+  # The partial always emits the subject span, so every action string is written
+  # as an actor-as-subject sentence (#1085).
   it "reads invitation.updated as a sentence with the actor as subject" do
-    ada = create(:user, first_name: "Ada", last_name: "Owner")
+    ada = create_acting_owner
 
     output = Capybara.string(render_row(action: "invitation.updated", actor: ada))
 

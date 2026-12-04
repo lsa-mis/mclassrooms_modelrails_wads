@@ -12,9 +12,9 @@ require "rails_helper"
 # the obvious "fix" for a future preview-host finding is to widen the promoted
 # list, which is exactly the burial the panel warned about.
 RSpec.describe "Promoted best-practice axe rules", type: :system do
-  before { visit new_session_path }
-
   it "blocks a duplicate main landmark" do
+    visit new_session_path
+
     expect(axe_clean?).to be(true)
 
     page.execute_script(<<~JS)
@@ -30,6 +30,8 @@ RSpec.describe "Promoted best-practice axe rules", type: :system do
   end
 
   it "does not block an unpromoted best-practice rule" do
+    visit new_session_path
+
     expect(axe_clean?).to be(true)
 
     # page-has-heading-one fires on every preview host, so it stays advisory; red here means the list was widened.
@@ -42,7 +44,7 @@ RSpec.describe "Promoted best-practice axe rules", type: :system do
       });
     JS
 
-    expect(page).to have_no_css("h1", wait: 0)
+    expect(page).to have_no_selector(:element, "h1", wait: 0)
     expect(run_axe_audit.fetch("violations").map { |v| v["id"] }).not_to include("page-has-heading-one")
 
     # Restore a real page for the teardown audit rather than leaving it a

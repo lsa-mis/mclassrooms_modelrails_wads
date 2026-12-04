@@ -1,13 +1,13 @@
 require "rails_helper"
 
 RSpec.describe "Settings hub — identity context", type: :system do
-  let(:user) { create(:user) }
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-  let(:sidebar_selector) { "aside[aria-label='#{I18n.t("settings.sidebar.aria_label")}']" }
-
-  before { sign_in_via_form(user) }
+  def sidebar_selector
+    "aside[aria-label='#{I18n.t("settings.sidebar.aria_label")}']"
+  end
 
   it "renders the identity-context sidebar with all user-tier items" do
+    sign_in_via_form(create(:user))
+
     visit edit_settings_profile_path
 
     within(sidebar_selector) do
@@ -23,6 +23,8 @@ RSpec.describe "Settings hub — identity context", type: :system do
   end
 
   it "marks the current page in the sidebar with aria-current" do
+    sign_in_via_form(create(:user))
+
     visit edit_settings_profile_path
     within(sidebar_selector) do
       expect(page).to have_css(
@@ -33,6 +35,8 @@ RSpec.describe "Settings hub — identity context", type: :system do
   end
 
   it "passes axe-core at WCAG 2.2 AAA in light and dark modes" do
+    sign_in_via_form(create(:user))
+
     visit edit_settings_profile_path
 
     expect(axe_clean_in_both_themes?(axe_options)).to be(true),

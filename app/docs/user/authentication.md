@@ -1,7 +1,7 @@
 ---
 title: Signing In
 description: How to sign in and out of MClassrooms with U-M single sign-on (Google or Okta)
-keywords: sign in sign out sso single sign-on google okta weblogin u-m umich authentication account
+keywords: sign in sign out sso single sign-on google okta weblogin u-m umich authentication account expired link
 ---
 
 # Signing In
@@ -39,6 +39,10 @@ the [Administrator guide](/docs/admin/overview) for the roles.
 
 Use the account menu (top right) to sign out. Sessions are not shared across
 browsers or devices.
+
+### Link expired?
+
+A sign-in link works once, for 15 minutes, and only the newest one works. An old or used link shows "This magic link is invalid or has expired."; request a new one from the sign-in page.
 
 ## Administrator break-glass sign-in
 

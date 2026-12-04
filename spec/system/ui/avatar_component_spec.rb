@@ -14,10 +14,10 @@ require "rails_helper"
 # (`text-text-on-interactive` on `bg-interactive`, or `text-white` on
 # `bg-hue-initials`) would still fail this spec, proving AAA in BOTH themes.
 RSpec.describe "Avatar component accessibility", type: :system do
-  # `let`, NOT a top-level constant: a constant assigned inside an RSpec.describe
-  # block leaks to ::SCOPE, so multiple scoped 0b specs would clobber each other and
-  # axe would scope to the wrong selector ("No elements found for include").
-  let(:scope) { [ "#av-scope" ] }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def scope
+    [ "#av-scope" ]
+  end
 
   it "image: renders the photo avatar and passes AAA in both themes" do
     visit "/rails/view_components/ui/avatar_component/image"

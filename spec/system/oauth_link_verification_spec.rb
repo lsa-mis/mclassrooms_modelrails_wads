@@ -3,8 +3,6 @@ require "rails_helper"
 RSpec.describe "Verified OAuth account linking", type: :system do
   include ActionMailer::TestHelper
 
-  let(:user) { create(:user, email_address: "alice@home.com", first_name: "Alice") }
-
   before do
     OmniAuth.config.test_mode = true
     OmniAuth.config.mock_auth[:google_oauth2] = OmniAuth::AuthHash.new(
@@ -15,8 +13,8 @@ RSpec.describe "Verified OAuth account linking", type: :system do
     )
   end
 
-
   it "links Google with mismatched email via email verification" do
+    user = create(:user, email_address: "alice@home.com", first_name: "Alice")
     sign_in_via_form(user)
 
     # Trigger Google OAuth link via direct callback

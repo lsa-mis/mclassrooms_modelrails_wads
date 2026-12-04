@@ -9,21 +9,24 @@ RSpec.describe Membership, type: :model do
   # audit row — a row naming a granter for something the same row records as
   # ungranted. Both entry points refuse it.
   describe "exclusive grant provenance" do
-    let(:workspace) { create(:workspace, personal: false) }
-    let(:granter) { create(:user) }
-    let(:member_role) do
+    def member_role
       Role.find_or_create_by!(slug: "member", workspace_id: nil) { |r| r.name = "Member" }
     end
 
     it "refuses a Workspace#admit claiming both a granter and a self-join" do
+      workspace = create(:workspace, personal: false)
+      joiner = create(:user)
+      granter = create(:user)
+
       expect {
-        workspace.admit(create(:user), role: member_role, granted_by: granter, self_join: true)
+        workspace.admit(joiner, role: member_role, granted_by: granter, self_join: true)
       }.to raise_error(ArgumentError, /mutually exclusive/)
     end
 
     it "refuses the same combination on #reactivate!" do
-      membership = create(:membership, workspace: workspace, role: member_role)
+      membership = create(:membership, workspace: create(:workspace, personal: false), role: member_role)
       membership.deactivate!(removed_by: nil)
+      granter = create(:user)
 
       expect {
         membership.reactivate!(granted_by: granter, self_join: true)
@@ -31,49 +34,73 @@ RSpec.describe Membership, type: :model do
     end
 
     it "creates nothing when it refuses" do
+      workspace = create(:workspace, personal: false)
+      joiner = create(:user)
+      granter = create(:user)
+
       expect {
         expect {
-          workspace.admit(create(:user), role: member_role, granted_by: granter, self_join: true)
+          workspace.admit(joiner, role: member_role, granted_by: granter, self_join: true)
         }.to raise_error(ArgumentError)
       }.not_to change(workspace.memberships, :count)
     end
 
-    it "still accepts either one on its own" do
-      expect { workspace.admit(create(:user), role: member_role, granted_by: granter) }.not_to raise_error
-      expect { workspace.admit(create(:user), role: member_role, self_join: true) }.not_to raise_error
+    it "still accepts a granter on its own" do
+      workspace = create(:workspace, personal: false)
+      joiner = create(:user)
+      granter = create(:user)
+
+      expect { workspace.admit(joiner, role: member_role, granted_by: granter) }.not_to raise_error
     end
 
-    # The two entry-point guards only see callers that go through them.
-    # User#join_shared_workspace creates a membership directly, and the
-    # actor-stance fence is satisfied by EITHER marker — so a site naming both
-    # reads as "declared" and reaches the row. The rule belongs on the model,
-    # where no construction path can route around it.
+    it "still accepts a self-join on its own" do
+      workspace = create(:workspace, personal: false)
+      joiner = create(:user)
+
+      expect { workspace.admit(joiner, role: member_role, self_join: true) }.not_to raise_error
+    end
+
+    # User#join_shared_workspace creates directly, past both entry-point guards, so the
+    # rule belongs on the model. See /docs/developer/membership-lifecycle.
     context "as a model invariant" do
       it "refuses both markers on a direct create!, which no entry-point guard sees" do
+        workspace = create(:workspace, personal: false)
+        joiner = create(:user)
+        granter = create(:user)
+
         expect {
           workspace.memberships.create!(
-            user: create(:user), role: member_role, granted_by: granter, self_join: true
+            user: joiner, role: member_role, granted_by: granter, self_join: true
           )
         }.to raise_error(ActiveRecord::RecordInvalid, /mutually exclusive/)
       end
 
       it "creates nothing when the direct create! is refused" do
+        workspace = create(:workspace, personal: false)
+        joiner = create(:user)
+        granter = create(:user)
+
         expect {
           expect {
             workspace.memberships.create!(
-              user: create(:user), role: member_role, granted_by: granter, self_join: true
+              user: joiner, role: member_role, granted_by: granter, self_join: true
             )
           }.to raise_error(ActiveRecord::RecordInvalid)
         }.not_to change(workspace.memberships, :count)
       end
 
       it "refuses a self_join grade outside the declared set" do
+        workspace = create(:workspace, personal: false)
+        joiner = create(:user)
+
         expect {
-          workspace.memberships.create!(user: create(:user), role: member_role, self_join: :onboard)
+          workspace.memberships.create!(user: joiner, role: member_role, self_join: :onboard)
         }.to raise_error(ActiveRecord::RecordInvalid, /self_join/)
       end
 
       it "accepts every declared grade" do
+        workspace = create(:workspace, personal: false)
+
         [ nil, false, true, :onboarding ].each do |grade|
           membership = build(:membership, workspace: workspace, role: member_role, user: create(:user))
           membership.self_join = grade
@@ -83,16 +110,15 @@ RSpec.describe Membership, type: :model do
       end
     end
 
-    # chosen_self_join? gates the orientation notice, and it runs in an
-    # after_create_commit — i.e. on paths that skipped validation. Asking
-    # "is it the chosen grade" (inclusion) rather than "is it anything but
-    # :onboarding" (exclusion) means a grade nobody taught it about stays
-    # silent instead of mailing someone.
+    # chosen_self_join? runs after commit, on paths that skipped validation, so an unknown
+    # grade must stay silent rather than mail someone.
     it "does not treat an unrecognised grade as a chosen self-join" do
+      workspace = create(:workspace, personal: false)
       create(:membership, :owner, workspace: workspace)
       joiner = create(:user)
       membership = workspace.memberships.build(user: joiner, role: member_role)
       membership.self_join = :onboard
+
       membership.save!(validate: false)
 
       expect(

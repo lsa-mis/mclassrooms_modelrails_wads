@@ -9,20 +9,16 @@ require "rails_helper"
 # visible, opens on tap, auto-closes when a link inside is tapped, axe AAA both
 # themes both states.
 RSpec.describe "Settings hub — mobile accordion", type: :system, js: true do
-  let(:user) { create(:user) }
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
-  before do
-    sign_in_via_form(user)
-    cdp_resize(375, 667)
-  end
+  before { cdp_resize(375, 667) }
 
   it "shows the hamburger toggle below md" do
+    sign_in_via_form(create(:user))
     visit edit_settings_profile_path
     expect(page).to have_button(I18n.t("navigation.mobile_menu.open"))
   end
 
   it "opens the accordion when the hamburger is tapped" do
+    sign_in_via_form(create(:user))
     visit edit_settings_profile_path
     click_button I18n.t("navigation.mobile_menu.open")
     expect(page.find("[data-mobile-menu-target='button']"))
@@ -31,6 +27,7 @@ RSpec.describe "Settings hub — mobile accordion", type: :system, js: true do
   end
 
   it "reveals only global chrome on tap, not the section sub-nav" do
+    sign_in_via_form(create(:user))
     visit edit_settings_profile_path
     click_button I18n.t("navigation.mobile_menu.open")
     within("[data-mobile-menu-target='menu']") do
@@ -40,6 +37,7 @@ RSpec.describe "Settings hub — mobile accordion", type: :system, js: true do
   end
 
   it "auto-closes the accordion when a link inside is tapped" do
+    sign_in_via_form(create(:user))
     visit edit_settings_profile_path
     click_button I18n.t("navigation.mobile_menu.open")
     within("[data-mobile-menu-target='menu']") do
@@ -51,6 +49,8 @@ RSpec.describe "Settings hub — mobile accordion", type: :system, js: true do
   end
 
   it "passes axe AAA both themes in both accordion states" do
+    sign_in_via_form(create(:user))
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
     visit edit_settings_profile_path
 
     expect(axe_clean_in_both_themes?(axe_options)).to be(true),

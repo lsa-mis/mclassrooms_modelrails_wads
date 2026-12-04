@@ -8,12 +8,14 @@ require "rails_helper"
 # behaviour it guarded (rename, logo trigger, identity picker, AAA with the
 # picker open) is still covered after the two shapes were unified.
 RSpec.describe "Personal workspace Profile", type: :system do
-  let(:user) { create(:user) }
-  let(:workspace) { user.workspaces.kept.sole }
-
-  before { sign_in_via_form(user) }
+  def sign_in_personal_user_workspace
+    user = create(:user)
+    sign_in_via_form(user)
+    user.workspaces.kept.sole
+  end
 
   it "renames the workspace and reflects it in the sidebar switcher" do
+    workspace = sign_in_personal_user_workspace
     visit edit_workspace_path(workspace)
 
     fill_in I18n.t("workspaces.edit.name_label"), with: "My Stuff"
@@ -23,12 +25,14 @@ RSpec.describe "Personal workspace Profile", type: :system do
   end
 
   it "exposes the logo-picker trigger" do
+    workspace = sign_in_personal_user_workspace
     visit edit_workspace_path(workspace)
 
     expect(page).to have_css("button:has(#workspace_logo_branding)")
   end
 
   it "opens the identity-picker dialog from the logo trigger" do
+    workspace = sign_in_personal_user_workspace
     visit edit_workspace_path(workspace)
 
     find("button:has(#workspace_logo_branding)").click
@@ -39,6 +43,7 @@ RSpec.describe "Personal workspace Profile", type: :system do
   end
 
   it "passes the AAA axe check with the identity picker open, both themes" do
+    workspace = sign_in_personal_user_workspace
     visit edit_workspace_path(workspace)
 
     find("button:has(#workspace_logo_branding)").click

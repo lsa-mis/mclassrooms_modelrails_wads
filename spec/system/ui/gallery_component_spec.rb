@@ -14,7 +14,9 @@ require "rails_helper"
 # NOTE: the per-spec axe call runs axe's default (AA) rule set; the authoritative
 # AAA 7:1 audit is the CI-only wcag2aaa after-hook (spec/support/axe_accessibility.rb).
 RSpec.describe "Gallery component accessibility", type: :system do
-  let(:scope) { [ "[data-test='gallery']" ] }
+  # A method, not a top-level constant: a constant in describe leaks to ::SCOPE
+  # and points axe at the wrong selector.
+  def scope = [ "[data-test='gallery']" ]
 
   it "default: three focusable button triggers + the shared dialog; AAA in both themes" do
     visit "/rails/view_components/ui/gallery_component/default"

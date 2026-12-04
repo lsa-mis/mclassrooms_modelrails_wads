@@ -2,17 +2,20 @@ require "rails_helper"
 
 # Handled Rails.error reports reach nothing without a subscriber (#1209).
 RSpec.describe "Handled error reports" do
-  let(:logged) { StringIO.new }
-
   around do |example|
     previous = Rails.logger
-    Rails.logger = ActiveSupport::TaggedLogging.new(Logger.new(logged))
     example.run
   ensure
     Rails.logger = previous
   end
 
+  def capture_rails_log
+    StringIO.new.tap { |io| Rails.logger = ActiveSupport::TaggedLogging.new(Logger.new(io)) }
+  end
+
   it "reach the log, with their context and source" do
+    logged = capture_rails_log
+
     Rails.error.report(
       ArgumentError.new("boom"),
       handled: true,
@@ -28,6 +31,8 @@ RSpec.describe "Handled error reports" do
   end
 
   it "distinguishes an unhandled report" do
+    logged = capture_rails_log
+
     Rails.error.report(RuntimeError.new("fatal"), handled: false, source: "spec.error_subscriber")
 
     expect(logged.string).to match(/unhandled/i),

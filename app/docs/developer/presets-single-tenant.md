@@ -1,12 +1,12 @@
 ---
-title: Single-tenant
+title: Single-tenant (shared)
 description: Stand up and verify the Single-tenant preset — one shared workspace, no personal workspaces, tenancy UI suppressed
 keywords: single-tenant preset shared workspace internal tool owner bootstrap seed owner_setup_link invite-only
 ---
 
 [App Presets](/docs/developer/presets) › Single-tenant
 
-# Single-tenant
+# Single-tenant (`shared`)
 
 **What it is.** One shared workspace, no personal workspaces, the tenancy UI suppressed. Every authenticated user is a member of the same workspace; new signups land there automatically. The workspace switcher names that workspace and lists no other; there is no "New workspace" UI and no way for users to create additional workspaces.
 
@@ -81,7 +81,7 @@ The workspace switcher stays, naming the shared workspace: with one membership i
    | `TENANCY_OWNER_FIRST_NAME` | no | `Admin` | Display first name (default `Workspace`) |
    | `TENANCY_OWNER_LAST_NAME` | no | `User` | Display last name (default `Owner`) |
    | `SIGNUP_MODE` | yes | `invite_only` | Lock account creation to invitations |
-   | `APP_HOST` | no | `app.acme.com` | Host used in the logged workspace URL and in `tenancy:owner_setup_link`'s sign-in link (default `localhost` — set this on staging/prod) |
+   | `APP_HOST` | no | `app.acme.com` | Host used in the logged workspace URL and in `tenancy:owner_setup_link`'s sign-in link (default: the mailer's host, `RAILS_HOST` in production) |
 
 2. Run `bin/setup` (or `bin/rails db:seed` on an existing app). The seed is idempotent — safe to re-run.
 

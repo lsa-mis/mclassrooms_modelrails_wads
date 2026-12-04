@@ -15,10 +15,6 @@ require "rails_helper"
 # the pattern in spec/requests/settings_sidebar_visibility_spec.rb. Nokogiri
 # backs the assertion so we never regex against raw response.body.
 RSpec.describe "Settings sidebar account Profile aria-label", type: :request do
-  let(:user) { create(:user) }
-
-  before { sign_in(user) }
-
   def settings_sidebar
     Capybara.string(response.body)
             .find("aside[aria-label='#{I18n.t("settings.sidebar.aria_label")}']")
@@ -32,9 +28,14 @@ RSpec.describe "Settings sidebar account Profile aria-label", type: :request do
   # Settings::ProfilesController, which always renders the identity sidebar
   # items (the settings layout is account-only).
   describe "GET /account/profile/edit (identity context)" do
-    before { get edit_settings_profile_path }
+    def sign_in_and_get_profile
+      sign_in(create(:user))
+      get edit_settings_profile_path
+    end
 
     it "renders the account Profile link with a distinguishing aria-label" do
+      sign_in_and_get_profile
+
       expect(settings_sidebar).to have_link(
         I18n.t("settings.sidebar.items.profile"),
         href: edit_settings_profile_path
@@ -49,6 +50,8 @@ RSpec.describe "Settings sidebar account Profile aria-label", type: :request do
     end
 
     it "aria-label is not nil or blank" do
+      sign_in_and_get_profile
+
       profile_link = settings_sidebar.find_link(
         I18n.t("settings.sidebar.items.profile"),
         href: edit_settings_profile_path

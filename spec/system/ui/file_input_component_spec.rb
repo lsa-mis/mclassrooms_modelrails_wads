@@ -10,13 +10,30 @@ require "rails_helper"
 # Stable selectors: the component's own load-bearing data-file-input-target
 # hooks (the Stimulus contract), not selectors invented for the test.
 RSpec.describe "File input component selection display", type: :system do
-  # `let`, not constants (#607/#608) — see spec/code_smells/no_object_level_spec_constants_spec.rb.
-  let(:preview)         { "/rails/view_components/ui/file_input_component/show_selection" }
-  let(:input_selector)  { "input[data-file-input-target='input']" }
-  let(:list_selector)   { "ul[data-file-input-target='list']" }
-  let(:status_selector) { "span[data-file-input-target='status']" }
-  let(:avatar_fixture)  { Rails.root.join("spec/fixtures/files/avatar.png").to_s }
-  let(:bmp_fixture)     { Rails.root.join("spec/fixtures/files/unfuzzed.bmp").to_s }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def preview
+    "/rails/view_components/ui/file_input_component/show_selection"
+  end
+
+  def input_selector
+    "input[data-file-input-target='input']"
+  end
+
+  def list_selector
+    "ul[data-file-input-target='list']"
+  end
+
+  def status_selector
+    "span[data-file-input-target='status']"
+  end
+
+  def avatar_fixture
+    Rails.root.join("spec/fixtures/files/avatar.png").to_s
+  end
+
+  def bmp_fixture
+    Rails.root.join("spec/fixtures/files/unfuzzed.bmp").to_s
+  end
 
   # The status region is sr-only, so its text is read with `visible: :all` +
   # `text(:all)` (Capybara treats clipped-but-rendered elements as hidden).

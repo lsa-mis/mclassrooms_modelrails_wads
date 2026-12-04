@@ -24,8 +24,6 @@ RSpec.describe "Combobox component accessibility", type: :system do
   # is a finding to triage, never an expectation to edit into agreement.
   # Preview options: United States/Canada/Mexico/Brazil/Argentina.
   describe "keyboard contract" do
-    before { visit "/rails/view_components/ui/combobox_component/default" }
-
     def input
       find("[role='combobox']")
     end
@@ -40,6 +38,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "opens on focus with the first option active (activedescendant, not DOM focus)" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click
 
       expect(input["aria-expanded"]).to eq("true")
@@ -50,6 +50,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "moves the active option with ArrowDown/ArrowUp, wrapping at both ends" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click # active: United States
 
       cdp_press(:down)
@@ -66,6 +68,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "jumps to the last visible option on End and the first on Home" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click
 
       cdp_press(:end)
@@ -76,6 +80,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "selects the active option on Enter: commits the hidden value and closes" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click
       cdp_press(:down) # Canada
       cdp_press(:enter)
@@ -90,6 +96,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "closes on Escape, clearing the active option and an uncommitted query" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click
       cdp_press(:escape)
 
@@ -100,6 +108,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "restores the committed label when Escape abandons a filter query" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click
       cdp_press(:down) # Canada
       cdp_press(:enter) # commit Canada
@@ -113,6 +123,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "reopens a closed listbox on ArrowDown, activating the first option" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click
       cdp_press(:escape)
       cdp_press(:down)
@@ -122,6 +134,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "reopens a closed listbox on ArrowUp, activating the LAST option (#661)" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click
       cdp_press(:escape)
       cdp_press(:up)
@@ -131,6 +145,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "filters to matching options and re-activates the first visible match" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click
       cdp_browser.keyboard.type("br")
 
@@ -141,6 +157,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "shows the empty state and clears the active option when nothing matches" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click
       cdp_browser.keyboard.type("zz")
 
@@ -154,6 +172,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     # reopen the listbox — aria-expanded stuck false until a printable
     # keystroke. Reopen must run before the visible set is computed.
     it "reopens on ArrowUp after Escape abandons a zero-match filter, entering at the LAST option" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click
       cdp_browser.keyboard.type("zz")
       cdp_press(:escape)
@@ -164,6 +184,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "reopens on ArrowDown after Escape abandons a zero-match filter, entering at the FIRST option" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       input.click
       cdp_browser.keyboard.type("zz")
       cdp_press(:escape)
@@ -174,10 +196,11 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
   end
 
-
   # #684: options are not tab stops, and focus leaving the widget dismisses it.
   describe "tab order and dismissal (#684)" do
     it "Tab from the input leaves the widget and closes it: options are not tab stops" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       visit "/rails/view_components/ui/combobox_component/two_on_a_page"
       first_input, second_input = page.all("[role='combobox']", minimum: 2)
 
@@ -192,6 +215,8 @@ RSpec.describe "Combobox component accessibility", type: :system do
     end
 
     it "still commits a pointer selection: mousedown keeps focus on the input, click selects" do
+      visit "/rails/view_components/ui/combobox_component/default"
+
       visit "/rails/view_components/ui/combobox_component/default"
       input = find("[role='combobox']")
       input.click

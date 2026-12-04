@@ -18,30 +18,11 @@ module Sessions
       user = User.find_by(email_address: @email_address)
 
       if user
-        deliver_magic_link(user.email_address)
-      elsif signups_open?
-        deliver_magic_link(@email_address, registration: true)
+        MagicLinkDelivery.deliver(user.email_address)
+      elsif signups_open_for?(@email_address)
+        MagicLinkDelivery.deliver(@email_address, registration: true)
       end
       render :check_email
-    end
-
-    private
-
-    # Recipient throttle (SEC-9): a throttled request renders the exact same
-    # response WITHOUT touching the token table — skipping create_for_email is
-    # what keeps an attacker from superseding the link the real user is
-    # mid-click on. No leakage either way.
-    def deliver_magic_link(email, registration: false)
-      return unless EmailRecipientThrottle.allow!(email, kind: :magic_link)
-
-      token = MagicLinkToken.create_for_email(email)
-      return unless token
-
-      if registration
-        MagicLinkMailer.registration_link(email, token).deliver_later
-      else
-        MagicLinkMailer.sign_in_link(email, token).deliver_later
-      end
     end
   end
 end

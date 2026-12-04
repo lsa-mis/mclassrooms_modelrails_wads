@@ -5,7 +5,9 @@ require "rails_helper"
 # Titled iframes per provider, AAA in both themes. Their hosts resolve to nothing
 # under test (spec/support/capybara.rb, #1233); the previews stay real in Lookbook.
 RSpec.describe "Embed component accessibility", type: :system do
-  let(:scope) { [ "[data-test='embed']" ] }
+  def scope
+    [ "[data-test='embed']" ]
+  end
 
   # The derived src is asserted: the transformation the preview exists to show.
   it "youtube: a titled iframe carrying the derived embed URL; AAA in both themes" do

@@ -23,7 +23,7 @@ RSpec.describe UI::RadioGroupComponent, type: :component do
       id = "plan_#{item[:value].gsub(/\W/, "_")}"
 
       expect(page).to have_css("input[type='radio'][name='plan'][value='#{item[:value]}'][id='#{id}']")
-      expect(page).to have_css("label[for='#{id}']", text: item[:label])
+      expect(page).to have_selector(:label, item[:label], for: id)
     end
   end
 
@@ -34,8 +34,8 @@ RSpec.describe UI::RadioGroupComponent, type: :component do
     ]
     render_inline(described_class.new(name: "plan", label: "Billing plan", items: items))
 
-    expect(page).to have_css("input[type='radio'][id='plan_pro'][checked]")
-    expect(page).not_to have_css("input[type='radio'][id='plan_free'][checked]")
+    expect(page).to have_field(id: "plan_pro", type: "radio", checked: true)
+    expect(page).not_to have_field(id: "plan_free", type: "radio", checked: true)
   end
 
   it "honors a disabled item" do
@@ -45,8 +45,8 @@ RSpec.describe UI::RadioGroupComponent, type: :component do
     ]
     render_inline(described_class.new(name: "plan", label: "Billing plan", items: items))
 
-    expect(page).to have_css("input[type='radio'][id='plan_enterprise'][disabled]")
-    expect(page).not_to have_css("input[type='radio'][id='plan_free'][disabled]")
+    expect(page).to have_field(id: "plan_enterprise", type: "radio", disabled: true)
+    expect(page).not_to have_field(id: "plan_free", type: "radio", disabled: true)
   end
 
   it "sets aria-invalid on the group when invalid" do

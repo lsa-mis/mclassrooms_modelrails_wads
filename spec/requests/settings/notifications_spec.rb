@@ -46,18 +46,9 @@ RSpec.describe "Account Notifications", type: :request do
   end
 
   context "authenticated" do
-    def signed_in_user
-      create(:user).tap { |user| sign_in(user) }
-    end
-
-    # Dispatches a real notifier so the message body, recipient association,
-    # idempotency key — everything the index renders — is exactly what
-    # production builds. Using PasswordChangedNotifier (security category)
-    # for the default; tests that need account_access dispatch their own.
+    # Dispatches a real notifier (security category by default); a unique idempotency key stops repeat dispatches deduping.
     def deliver_security_notification(recipient)
-      deliver_in_distinct_idempotency_bucket do
-        PasswordChangedNotifier.with(record: recipient).deliver(recipient)
-      end
+      PasswordChangedNotifier.with(record: recipient, idempotency_key: SecureRandom.hex(8)).deliver(recipient)
       recipient.notifications.order(:id).last
     end
 
@@ -68,17 +59,8 @@ RSpec.describe "Account Notifications", type: :request do
                           invitable: workspace,
                           email: "x#{SecureRandom.hex(4)}@example.com",
                           invited_by: inviter)
-      deliver_in_distinct_idempotency_bucket do
-        WorkspaceInvitationResentNotifier.with(record: invitation).deliver(recipient)
-      end
+      WorkspaceInvitationResentNotifier.with(record: invitation, idempotency_key: SecureRandom.hex(8)).deliver(recipient)
       recipient.notifications.order(:id).last
-    end
-
-    # A same-bucket collision dedup-drops the 2nd dispatch and flaked the
-    # "renders only unread" assertion.
-    def deliver_in_distinct_idempotency_bucket(&block)
-      @notification_offset = (@notification_offset || 0) + 5
-      travel_to(Time.current + @notification_offset.minutes, &block)
     end
 
     def dom_id_fragment(notification)
@@ -87,9 +69,11 @@ RSpec.describe "Account Notifications", type: :request do
 
     describe "GET /account/notifications" do
       it "returns 200 and renders the index" do
-        user = signed_in_user
+        user = sign_in_new_user
         deliver_security_notification(user)
+
         get settings_notifications_path
+
         expect(response).to have_http_status(:ok)
         expect(response.body).to include(I18n.t("notifications.index.heading"))
       end
@@ -100,7 +84,7 @@ RSpec.describe "Account Notifications", type: :request do
       # can run. This request spec's sign_in helper never touches JS, so the
       # row genuinely stays absent — the one place this contract holds.
       it "states the default retention for a user with no preferences row" do
-        user = signed_in_user
+        user = sign_in_new_user
         expect(user.preferences).to be_nil
 
         get settings_notifications_path
@@ -128,17 +112,19 @@ RSpec.describe "Account Notifications", type: :request do
       # The preload is correct (it prevents an N+1 for the common case); the
       # device-only page is the data-dependent false positive we safelist.
       it "renders an index of only device-sign-in notifications without tripping Bullet" do
-        user = signed_in_user
+        user = sign_in_new_user
         SignInFromNewDeviceNotifier
           .with(record: user, user_agent: "Mozilla/5.0", os: "macOS")
           .deliver(user)
         expect(user.notifications.reload).to be_present
+
         get settings_notifications_path
+
         expect(response).to have_http_status(:ok)
       end
 
       it "scopes to the current user (own notifications visible, others' not)" do
-        user = signed_in_user
+        user = sign_in_new_user
         own = deliver_security_notification(user)
         other_user = create(:user)
         foreign = deliver_security_notification(other_user)
@@ -151,6 +137,7 @@ RSpec.describe "Account Notifications", type: :request do
         # index breaks rendering for legitimate recipients but coincidentally
         # still hides foreign rows.
         get settings_notifications_path
+
         expect(response.body).to include(dom_id_fragment(own))
         expect(response.body).not_to include(dom_id_fragment(foreign))
         expect(response).to have_http_status(:ok)
@@ -158,12 +145,13 @@ RSpec.describe "Account Notifications", type: :request do
 
       # The component owns the row padding (#1119).
       it "uses the shared list-row padding, with no breakpoint step of its own" do
-        user = signed_in_user
+        user = sign_in_new_user
         event = Noticed::Event.create!(type: "PasswordChangedNotifier", params: {}, record: user)
         Noticed::Notification.create!(event: event, recipient: user,
                                       type: "PasswordChangedNotifier::Notification")
 
         get settings_notifications_path
+
         rows = Capybara.string(response.body).all("li[data-notification-type]")
 
         expect(rows).not_to be_empty, "no notification rows rendered, so this asserts nothing"
@@ -175,7 +163,7 @@ RSpec.describe "Account Notifications", type: :request do
       end
 
       it "paginates with Pagy at 25 per page" do
-        user = signed_in_user
+        user = sign_in_new_user
         # Create 30 notifications via direct insert (faster than dispatch).
         event = Noticed::Event.create!(type: "PasswordChangedNotifier", params: {}, record: user)
         notifications = Array.new(30) do
@@ -185,7 +173,9 @@ RSpec.describe "Account Notifications", type: :request do
             type: "PasswordChangedNotifier::Notification"
           )
         end
+
         get settings_notifications_path
+
         rendered = notifications.count { |n| response.body.include?(dom_id_fragment(n)) }
         # Sign-in detection adds 1 user notification on the way in, so first
         # page may include 24 of our 30 + the sign-in notification — still 25
@@ -200,12 +190,13 @@ RSpec.describe "Account Notifications", type: :request do
       # attribute is not announced). The row must open with an sr-only status
       # and the timestamp must be the wrapped, localized "ago" form.
       it "conveys read state and a complete timestamp to assistive tech" do
-        user = signed_in_user
+        user = sign_in_new_user
         read_notification = deliver_security_notification(user)
         read_notification.update!(read_at: Time.current)
         unread_notification = deliver_security_notification(user)
 
         get settings_notifications_path
+
         page = Capybara.string(response.body)
 
         within_read = page.find("##{ActionView::RecordIdentifier.dom_id(read_notification)}")
@@ -220,12 +211,13 @@ RSpec.describe "Account Notifications", type: :request do
 
       context "?filter=unread" do
         it "renders only unread notifications" do
-          user = signed_in_user
+          user = sign_in_new_user
           read_notification = deliver_security_notification(user)
           read_notification.update!(read_at: Time.current)
           unread_notification = deliver_security_notification(user)
 
           get settings_notifications_path, params: { filter: "unread" }
+
           expect(response.body).to include(dom_id_fragment(unread_notification))
           expect(response.body).not_to include(dom_id_fragment(read_notification))
         end
@@ -233,11 +225,12 @@ RSpec.describe "Account Notifications", type: :request do
 
       context "?category=security" do
         it "renders only notifications for that category" do
-          user = signed_in_user
+          user = sign_in_new_user
           security_notification = deliver_security_notification(user)
           access_notification = deliver_account_access_notification(recipient: user)
 
           get settings_notifications_path, params: { category: "security" }
+
           expect(response.body).to include(dom_id_fragment(security_notification))
           expect(response.body).not_to include(dom_id_fragment(access_notification))
         end
@@ -249,9 +242,11 @@ RSpec.describe "Account Notifications", type: :request do
         # which notification each refers to. aria-label adds the message as
         # the label so each button announces its target.
         it "the Mark-as-read button includes the notification's message in its aria-label" do
-          user = signed_in_user
+          user = sign_in_new_user
           notification = deliver_security_notification(user)
+
           get settings_notifications_path
+
           expected = I18n.t(
             "notifications.index.item.mark_read_aria",
             summary: notification.message
@@ -260,10 +255,12 @@ RSpec.describe "Account Notifications", type: :request do
         end
 
         it "the Mark-as-unread button includes the notification's message when the row is read" do
-          user = signed_in_user
+          user = sign_in_new_user
           notification = deliver_security_notification(user)
           notification.update!(read_at: Time.current)
+
           get settings_notifications_path
+
           expected = I18n.t(
             "notifications.index.item.mark_unread_aria",
             summary: notification.message
@@ -275,25 +272,30 @@ RSpec.describe "Account Notifications", type: :request do
 
     describe "PATCH /account/notifications/:id" do
       it "marks the notification as read when read_at is set" do
-        user = signed_in_user
+        user = sign_in_new_user
         notification = deliver_security_notification(user)
+
         patch settings_notification_path(notification), params: { read_at: "now" }
+
         expect(notification.reload.read_at).to be_present
       end
 
       it "marks the notification as unread when read_at is blank" do
-        user = signed_in_user
+        user = sign_in_new_user
         notification = deliver_security_notification(user)
         notification.update!(read_at: Time.current)
+
         patch settings_notification_path(notification), params: { read_at: "" }
+
         expect(notification.reload.read_at).to be_nil
       end
 
       it "redirects via the ApplicationController not-found rescue for another user's notification" do
-        user = signed_in_user
+        user = sign_in_new_user
         deliver_security_notification(user)
         other_user = create(:user)
         foreign = deliver_security_notification(other_user)
+
         patch settings_notification_path(foreign), params: { read_at: "now" }
         # set_notification scopes through Current.user.notifications.find,
         # so a foreign id raises ActiveRecord::RecordNotFound — rescued by
@@ -310,8 +312,9 @@ RSpec.describe "Account Notifications", type: :request do
       # opposite-state button), so keyboard/SR users land back on the same
       # logical control instead of being thrown to <body>.
       it "the turbo_stream response autofocuses the toggle button on the replaced row" do
-        user = signed_in_user
+        user = sign_in_new_user
         notification = deliver_security_notification(user)
+
         patch settings_notification_path(notification, read_at: "now"),
           headers: { "Accept" => "text/vnd.turbo-stream.html" }
 
@@ -330,7 +333,7 @@ RSpec.describe "Account Notifications", type: :request do
     # the bulk twin of Settings::Notifications::ReadingsController.
     describe "POST /account/notification_readings" do
       it "marks ALL of the current user's unread notifications as read (250-row behavior assertion)" do
-        user = signed_in_user
+        user = sign_in_new_user
         # Build 250 unread notifications without going through the notifier
         # (faster + avoids idempotency collisions). We assert the OUTCOME —
         # all 250 rows have read_at set after the request — not the
@@ -353,7 +356,7 @@ RSpec.describe "Account Notifications", type: :request do
       end
 
       it "does not affect other users' unread notifications" do
-        signed_in_user
+        sign_in_new_user
         other_user = create(:user)
         foreign_event = Noticed::Event.create!(type: "PasswordChangedNotifier", params: {}, record: other_user)
         foreign = Noticed::Notification.create!(
@@ -368,8 +371,10 @@ RSpec.describe "Account Notifications", type: :request do
       end
 
       it "redirects with a success notice" do
-        signed_in_user
+        sign_in_new_user
+
         post settings_notification_readings_path
+
         expect(response).to redirect_to(settings_notifications_path)
         expect(flash[:notice]).to eq(I18n.t("settings.notification_readings.create.success"))
       end
@@ -381,62 +386,67 @@ RSpec.describe "Account Notifications", type: :request do
     # from the direct response; broadcasts cover every other tab.
     # See /docs/developer/notifications.
     describe "cross-tab read-state sync (v2 avatar/hamburger/menu broadcasts)" do
-      # Helper: assert that all three v2 broadcast targets fire. The v2
-      # broadcaster (lib/notification_broadcaster.rb) fans out to avatar,
-      # hamburger, and menu-count frames on every refresh.
-      def expect_v2_refresh_broadcasts(user)
-        # All surfaces use broadcast_update_to (the frame ones keep the
-        # <turbo-frame> addressable across refreshes); allow the aria-live one so
-        # the three frame expectations below are the only constraints.
+      # The v2 broadcaster (lib/notification_broadcaster.rb) fans out to avatar,
+      # hamburger and menu-count frames on every refresh, via broadcast_update_to.
+      def stub_broadcasts
         allow(Turbo::StreamsChannel).to receive(:broadcast_update_to)
-        expect(Turbo::StreamsChannel).to receive(:broadcast_update_to)
-          .with([ user, :notifications ], hash_including(target: "notifications_indicator_avatar"))
-        expect(Turbo::StreamsChannel).to receive(:broadcast_update_to)
-          .with([ user, :notifications ], hash_including(target: "notifications_indicator_hamburger"))
-        expect(Turbo::StreamsChannel).to receive(:broadcast_update_to)
-          .with([ user, :notifications ], hash_including(target: "notifications_menu_count_frame"))
+        allow(Turbo::StreamsChannel).to receive(:broadcast_replace_to)
+      end
+
+      def expect_v2_refresh_broadcasts(user)
+        %w[notifications_indicator_avatar notifications_indicator_hamburger notifications_menu_count_frame].each do |target|
+          expect(Turbo::StreamsChannel).to have_received(:broadcast_update_to)
+            .with([ user, :notifications ], hash_including(target: target))
+        end
       end
 
       it "broadcasts the v2 refresh trio on PATCH (mark single notification read)" do
-        user = signed_in_user
+        user = sign_in_new_user
         notification = deliver_security_notification(user)
-        expect_v2_refresh_broadcasts(user)
+        stub_broadcasts
 
         patch settings_notification_path(notification), params: { read_at: "now" }
+
+        expect_v2_refresh_broadcasts(user)
       end
 
       it "broadcasts the v2 refresh trio on POST notification_readings (mark all read)" do
-        user = signed_in_user
+        user = sign_in_new_user
         deliver_security_notification(user)
-        expect_v2_refresh_broadcasts(user)
+        stub_broadcasts
 
         post settings_notification_readings_path
+
+        expect_v2_refresh_broadcasts(user)
       end
 
       # #686: open-and-mark-read is a POST-only resource (reading) — the old
       # GET :open mutated, so link prefetchers and mail scanners marked
       # notifications read.
       it "broadcasts the v2 refresh trio on POST reading (notification-open from triage)" do
-        user = signed_in_user
+        user = sign_in_new_user
         notification = deliver_security_notification(user)
-        expect_v2_refresh_broadcasts(user)
+        stub_broadcasts
 
         post settings_notification_reading_path(notification)
+
+        expect_v2_refresh_broadcasts(user)
       end
 
       it "does NOT broadcast on POST reading when notification is already read (idempotent no-op)" do
-        user = signed_in_user
+        user = sign_in_new_user
         notification = deliver_security_notification(user)
         notification.update!(read_at: 1.hour.ago)
-
-        expect(Turbo::StreamsChannel).not_to receive(:broadcast_replace_to)
-        expect(Turbo::StreamsChannel).not_to receive(:broadcast_update_to)
+        stub_broadcasts
 
         post settings_notification_reading_path(notification)
+
+        expect(Turbo::StreamsChannel).not_to have_received(:broadcast_replace_to)
+        expect(Turbo::StreamsChannel).not_to have_received(:broadcast_update_to)
       end
 
       it "marks read and forwards to the notifier's URL" do
-        user = signed_in_user
+        user = sign_in_new_user
         notification = deliver_security_notification(user)
 
         post settings_notification_reading_path(notification)
@@ -446,7 +456,7 @@ RSpec.describe "Account Notifications", type: :request do
       end
 
       it "no longer routes the mutating GET /:id/open" do
-        user = signed_in_user
+        user = sign_in_new_user
         notification = deliver_security_notification(user)
 
         get "/settings/notifications/#{notification.id}/open"
@@ -460,15 +470,15 @@ RSpec.describe "Account Notifications", type: :request do
       # read-state mutation that affects unread count refreshes
       # notifications_menu_count_frame too.
       it "DOES broadcast to notifications_menu_count_frame on read-state mutations (v2)" do
-        user = signed_in_user
+        user = sign_in_new_user
         notification = deliver_security_notification(user)
 
         allow(Turbo::StreamsChannel).to receive(:broadcast_update_to)
 
-        expect(Turbo::StreamsChannel).to receive(:broadcast_update_to)
-          .with(anything, hash_including(target: "notifications_menu_count_frame"))
-
         patch settings_notification_path(notification), params: { read_at: "now" }
+
+        expect(Turbo::StreamsChannel).to have_received(:broadcast_update_to)
+          .with(anything, hash_including(target: "notifications_menu_count_frame"))
       end
 
       # SR parity with new-arrival broadcasts: ApplicationNotifier announces
@@ -477,29 +487,31 @@ RSpec.describe "Account Notifications", type: :request do
       # in Tab B would see Tab A's mark/destroy happen silently. This
       # closes that gap.
       it "broadcasts a read-state aria-live announcement on PATCH (mark read)" do
-        user = signed_in_user
+        user = sign_in_new_user
         notification = deliver_security_notification(user)
 
         allow(Turbo::StreamsChannel).to receive(:broadcast_update_to)
-        expect(Turbo::StreamsChannel).to receive(:broadcast_update_to)
+
+        patch settings_notification_path(notification), params: { read_at: "now" }
+
+        expect(Turbo::StreamsChannel).to have_received(:broadcast_update_to)
           .with([ user, :notifications ],
                 target: "notifications-live",
                 content: I18n.t("notifications.bell.read_state_announcement"))
-
-        patch settings_notification_path(notification), params: { read_at: "now" }
       end
 
       it "broadcasts a read-state aria-live announcement on POST notification_readings (mark all read)" do
-        user = signed_in_user
+        user = sign_in_new_user
         deliver_security_notification(user)
 
         allow(Turbo::StreamsChannel).to receive(:broadcast_update_to)
-        expect(Turbo::StreamsChannel).to receive(:broadcast_update_to)
+
+        post settings_notification_readings_path
+
+        expect(Turbo::StreamsChannel).to have_received(:broadcast_update_to)
           .with([ user, :notifications ],
                 target: "notifications-live",
                 content: I18n.t("notifications.bell.read_state_announcement"))
-
-        post settings_notification_readings_path
       end
     end
   end

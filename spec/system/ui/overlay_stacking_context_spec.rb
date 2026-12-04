@@ -40,53 +40,91 @@ RSpec.describe "Overlay stacking context", type: :system do
     JS
   end
 
+  def menu_panel = "[data-menu-target=menu]"
+  def menu_trigger = "[data-menu-target=trigger]"
+  def popover_panel = "[data-floating-target=panel]"
+  def popover_trigger = "[data-floating-target=trigger]"
+  def combobox_panel = "[data-combobox-target=panel]"
+  def combobox_field = "[data-controller~=combobox]"
+
+  def open_menu_in_stacking_context
+    visit "/rails/view_components/ui/dropdown_menu_component/inside_stacking_context"
+    find(menu_trigger).click
+    expect(page).to have_css(menu_panel)
+  end
+
+  def open_popover_in_stacking_context
+    visit "/rails/view_components/ui/popover_component/inside_stacking_context"
+    find(popover_trigger).click
+    expect(page).to have_css(popover_panel)
+  end
+
+  def open_menu_on_absolute_fallback
+    visit "/rails/view_components/ui/dropdown_menu_component/inside_stacking_context"
+    # Emulate a browser without anchor positioning: the panel resolves to `absolute`.
+    page.execute_script(<<~JS)
+      const css = document.createElement("style");
+      css.textContent = "[data-menu-target=menu] { position: absolute !important; top: 100% !important; left: 0 !important; }";
+      document.head.appendChild(css);
+    JS
+    find(menu_trigger).click
+    expect(page).to have_css(menu_panel)
+  end
+
+  def open_picker_in_stacking_context(component, sel)
+    visit "/rails/view_components/ui/#{component}_component/inside_stacking_context"
+    find(sel[:open]).hover
+    find(sel[:open]).click
+    expect(page).to have_css(sel[:panel], visible: :visible)
+  end
+
+  def open_combobox_in_stacking_context
+    visit "/rails/view_components/ui/combobox_component/inside_stacking_context"
+    find("[data-combobox-target=input]").click
+    expect(page).to have_css(combobox_panel)
+  end
+
   describe "a dropdown menu placed by CSS anchor positioning" do
-    let(:panel) { "[data-menu-target=menu]" }
-    let(:trigger) { "[data-menu-target=trigger]" }
-
-    before do
-      visit "/rails/view_components/ui/dropdown_menu_component/inside_stacking_context"
-      find(trigger).click
-      expect(page).to have_css(panel)
-    end
-
     it "keeps the panel above page content that outranks its stacking context" do
-      expect(occluded?(panel)).to be(false)
+      open_menu_in_stacking_context
+
+      expect(occluded?(menu_panel)).to be(false)
     end
 
     # The half the top layer would silently destroy if the panel were placed with
     # `absolute` offsets instead of anchor positioning.
     it "still anchors the panel to its trigger" do
-      expect(gap_below_trigger(panel, trigger)).to be_between(2, 8)
+      open_menu_in_stacking_context
+
+      expect(gap_below_trigger(menu_panel, menu_trigger)).to be_between(2, 8)
     end
 
     it "still sizes the panel from its own classes, not the UA popover box" do
-      width = page.evaluate_script(%{Math.round(document.querySelector("#{panel}").getBoundingClientRect().width)})
+      open_menu_in_stacking_context
+
+      width = page.evaluate_script(%{Math.round(document.querySelector("#{menu_panel}").getBoundingClientRect().width)})
 
       expect(width).to be_between(128, 400) # min-w-[8rem], shrink-wrapped to its items
     end
   end
 
   describe "a popover placed by CSS anchor positioning" do
-    let(:panel) { "[data-floating-target=panel]" }
-    let(:trigger) { "[data-floating-target=trigger]" }
-
-    before do
-      visit "/rails/view_components/ui/popover_component/inside_stacking_context"
-      find(trigger).click
-      expect(page).to have_css(panel)
-    end
-
     it "keeps the panel above page content that outranks its stacking context" do
-      expect(occluded?(panel)).to be(false)
+      open_popover_in_stacking_context
+
+      expect(occluded?(popover_panel)).to be(false)
     end
 
     it "still anchors the panel to its trigger" do
-      expect(gap_below_trigger(panel, trigger)).to be_between(4, 12) # mt-2 == 8px
+      open_popover_in_stacking_context
+
+      expect(gap_below_trigger(popover_panel, popover_trigger)).to be_between(4, 12) # mt-2 == 8px
     end
 
     it "still sizes the panel from its own classes, not the UA popover box" do
-      width = page.evaluate_script(%{Math.round(document.querySelector("#{panel}").getBoundingClientRect().width)})
+      open_popover_in_stacking_context
+
+      width = page.evaluate_script(%{Math.round(document.querySelector("#{popover_panel}").getBoundingClientRect().width)})
 
       expect(width).to eq(288) # w-72
     end
@@ -98,24 +136,11 @@ RSpec.describe "Overlay stacking context", type: :system do
   # guard is the invariant itself, not a feature name: promote only what is already
   # `position: fixed`, where the containing-block change is a no-op.
   describe "a panel on the pre-Baseline absolute fallback" do
-    let(:panel) { "[data-menu-target=menu]" }
-    let(:trigger) { "[data-menu-target=trigger]" }
-
-    before do
-      visit "/rails/view_components/ui/dropdown_menu_component/inside_stacking_context"
-      # Emulate a browser without anchor positioning: the panel resolves to `absolute`.
-      page.execute_script(<<~JS)
-        const css = document.createElement("style");
-        css.textContent = "[data-menu-target=menu] { position: absolute !important; top: 100% !important; left: 0 !important; }";
-        document.head.appendChild(css);
-      JS
-      find(trigger).click
-      expect(page).to have_css(panel)
-    end
-
     it "is not promoted to the top layer" do
+      open_menu_on_absolute_fallback
+
       promoted = page.evaluate_script(<<~JS)
-        (() => { const el = document.querySelector("#{panel}");
+        (() => { const el = document.querySelector("#{menu_panel}");
                  try { return el.matches(":popover-open") } catch (e) { return false } })()
       JS
 
@@ -123,7 +148,9 @@ RSpec.describe "Overlay stacking context", type: :system do
     end
 
     it "stays anchored to its trigger" do
-      expect(gap_below_trigger(panel, trigger)).to be_between(0, 12)
+      open_menu_on_absolute_fallback
+
+      expect(gap_below_trigger(menu_panel, menu_trigger)).to be_between(0, 12)
     end
   end
 
@@ -142,18 +169,15 @@ RSpec.describe "Overlay stacking context", type: :system do
                            anchor: "[data-controller=navigation-menu]", gap: 6 }
   }.each do |component, sel|
     describe "#{component} inside a stacking context" do
-      before do
-        visit "/rails/view_components/ui/#{component}_component/inside_stacking_context"
-        find(sel[:open]).hover
-        find(sel[:open]).click
-        expect(page).to have_css(sel[:panel], visible: :visible)
-      end
-
       it "keeps the panel above page content that outranks its stacking context" do
+        open_picker_in_stacking_context(component, sel)
+
         expect(occluded?(sel[:panel])).to be(false)
       end
 
       it "still hangs the panel off its anchor by the gap margin" do
+        open_picker_in_stacking_context(component, sel)
+
         expect(gap_below_trigger(sel[:panel], sel[:anchor])).to be_between(sel[:gap] - 2, sel[:gap] + 2)
       end
     end
@@ -164,24 +188,19 @@ RSpec.describe "Overlay stacking context", type: :system do
   # path takes its width from `anchor-size(width)`. That is the half a plain position-area
   # migration would silently get wrong.
   describe "combobox inside a stacking context" do
-    let(:panel) { "[data-combobox-target=panel]" }
-    let(:field) { "[data-controller~=combobox]" }
-
-    before do
-      visit "/rails/view_components/ui/combobox_component/inside_stacking_context"
-      find("[data-combobox-target=input]").click
-      expect(page).to have_css(panel)
-    end
-
     it "keeps the panel above page content that outranks its stacking context" do
-      expect(occluded?(panel)).to be(false)
+      open_combobox_in_stacking_context
+
+      expect(occluded?(combobox_panel)).to be(false)
     end
 
     it "still matches the width of its field" do
+      open_combobox_in_stacking_context
+
       widths = page.evaluate_script(<<~JS)
         (() => {
-          const f = document.querySelector("#{field}").getBoundingClientRect();
-          const p = document.querySelector("#{panel}").getBoundingClientRect();
+          const f = document.querySelector("#{combobox_field}").getBoundingClientRect();
+          const p = document.querySelector("#{combobox_panel}").getBoundingClientRect();
           return JSON.stringify([Math.round(f.width), Math.round(p.width)]);
         })()
       JS

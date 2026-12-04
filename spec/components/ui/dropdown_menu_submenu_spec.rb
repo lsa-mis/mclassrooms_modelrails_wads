@@ -12,15 +12,9 @@ require "rails_helper"
 # and keeps the sub-trigger in the parent's arrow-key rotation.
 RSpec.describe "UI::DropdownMenuComponent submenus", type: :component do
   # The panel renders `hidden` (closed), so every query is visible: :all.
-  def menu(&block)
+  def render_share_menu
     render_inline(UI::DropdownMenuComponent.new) do |c|
       c.with_trigger { "Actions" }
-      block.call(c)
-    end
-  end
-
-  before do
-    menu do |c|
       c.with_item { "Edit" }
       c.with_item(submenu: "Share") do |sub|
         sub.with_item { "Email" }
@@ -30,6 +24,8 @@ RSpec.describe "UI::DropdownMenuComponent submenus", type: :component do
   end
 
   it "renders the sub-trigger as a menuitem of the parent menu" do
+    render_share_menu
+
     trigger = page.find("[data-submenu-target=trigger]", visible: :all)
 
     expect(trigger["role"]).to eq("menuitem")
@@ -37,6 +33,8 @@ RSpec.describe "UI::DropdownMenuComponent submenus", type: :component do
   end
 
   it "announces that the sub-trigger opens a menu, initially closed" do
+    render_share_menu
+
     trigger = page.find("[data-submenu-target=trigger]", visible: :all)
 
     expect(trigger["aria-haspopup"]).to eq("menu")
@@ -45,6 +43,8 @@ RSpec.describe "UI::DropdownMenuComponent submenus", type: :component do
   end
 
   it "nests a real menu whose items belong to the submenu, not the parent" do
+    render_share_menu
+
     panel = page.find("[data-submenu-target=panel]", visible: :all)
 
     expect(panel["role"]).to eq("menu")
@@ -53,10 +53,14 @@ RSpec.describe "UI::DropdownMenuComponent submenus", type: :component do
   end
 
   it "keeps the parent's own items in its rotation alongside the sub-trigger" do
+    render_share_menu
+
     expect(page).to have_css("[data-menu-target=item]", count: 2, visible: :all)
   end
 
   it "supports links inside a submenu" do
+    render_share_menu
+
     expect(page).to have_css("a[role=menuitem][href='/x']", text: "Copy link", visible: :all)
   end
 end

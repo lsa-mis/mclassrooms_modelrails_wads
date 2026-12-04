@@ -4,22 +4,41 @@ require "rails_helper"
 
 # A WebAuthn ceremony is two creates on two nouns (#1007): the challenge, then the credential it earns.
 RSpec.describe "Passkeys registration ceremony", type: :request do
-  let(:user) { create(:user) }
-  let(:client) { WebAuthn::FakeClient.new(Passkeys.origin) }
+  def signed_in_enrolling_user
+    user = create(:user)
+    sign_in(user)
+    user
+  end
+
+  def fake_client = WebAuthn::FakeClient.new(Passkeys.origin)
+
+  def post_credential(credential)
+    post passkeys_registration_credential_path,
+         params: credential.merge(nickname: "My Key").to_json,
+         headers: { "CONTENT_TYPE" => "application/json" }
+  end
+
+  def credential_for_new_challenge(client)
+    post passkeys_registration_challenge_path
+    challenge = WebauthnChallenge.where(purpose: "registration").last.challenge
+    client.create(challenge: challenge)
+  end
 
   describe "unauthenticated access" do
     it "redirects POST /passkeys/registration/options to sign in" do
       post passkeys_registration_challenge_path
+
       expect(response).to redirect_to(new_session_path)
     end
   end
 
   context "authenticated" do
-    before { sign_in(user) }
-
     describe "POST /passkeys/registration/challenge" do
       it "returns creation options with a challenge" do
+        signed_in_enrolling_user
+
         post passkeys_registration_challenge_path
+
         expect(response).to have_http_status(:ok)
         body = response.parsed_body
         expect(body["challenge"]).to be_present
@@ -40,6 +59,7 @@ RSpec.describe "Passkeys registration ceremony", type: :request do
       end
 
       it "still requires a fresh factor for enrollment when reauth_enabled is false" do
+        user = signed_in_enrolling_user
         user.sessions.last.update!(reauthenticated_at: 20.minutes.ago)
 
         post passkeys_registration_challenge_path, headers: { "ACCEPT" => "application/json" }
@@ -49,7 +69,10 @@ RSpec.describe "Passkeys registration ceremony", type: :request do
       end
 
       it "allows enrollment within the reauth window even with the flag off" do
+        signed_in_enrolling_user
+
         post passkeys_registration_challenge_path
+
         expect(response).to have_http_status(:ok)
       end
 
@@ -57,74 +80,62 @@ RSpec.describe "Passkeys registration ceremony", type: :request do
       # modifier `rescue nil` was swallowing EVERY error class — a typo in
       # that method would vanish silently. Anything else must surface.
       it "does not swallow unexpected errors while storing the return path" do
+        user = signed_in_enrolling_user
         user.sessions.last.update!(reauthenticated_at: 20.minutes.ago)
-        allow_any_instance_of(Passkeys::Registration::ChallengesController)
-          .to receive(:url_from).and_raise(NoMethodError, "boom")
+        referer = "http://www.example.com/settings/profile"
+        allow(URI).to receive(:parse).and_wrap_original do |parse, uri, *rest|
+          raise NoMethodError, "boom" if uri == referer
+
+          parse.call(uri, *rest)
+        end
 
         expect {
-          post passkeys_registration_challenge_path, headers: { "ACCEPT" => "application/json" }
+          post passkeys_registration_challenge_path, headers: { "ACCEPT" => "application/json", "REFERER" => referer }
         }.to raise_error(NoMethodError, /boom/)
       end
     end
 
     describe "POST /passkeys/registration/credential" do
       it "notifies the account that a passkey was added" do
-        post passkeys_registration_challenge_path
-        challenge = WebauthnChallenge.where(purpose: "registration").last.challenge
-        credential = client.create(challenge: challenge)
+        signed_in_enrolling_user
+        credential = credential_for_new_challenge(fake_client)
 
         expect {
-          post passkeys_registration_credential_path,
-               params: credential.merge(nickname: "My Key").to_json,
-               headers: { "CONTENT_TYPE" => "application/json" }
+          post_credential(credential)
         }.to change { Noticed::Event.where(type: "PasskeyAddedNotifier").count }.by(1)
       end
 
       it "does not notify when verification fails (replayed credential)" do
-        post passkeys_registration_challenge_path
-        challenge = WebauthnChallenge.where(purpose: "registration").last.challenge
-        credential = client.create(challenge: challenge)
-        post passkeys_registration_credential_path,
-             params: credential.merge(nickname: "My Key").to_json,
-             headers: { "CONTENT_TYPE" => "application/json" }
+        signed_in_enrolling_user
+        credential = credential_for_new_challenge(fake_client)
+        post_credential(credential)
 
         expect {
-          post passkeys_registration_credential_path,
-               params: credential.merge(nickname: "My Key").to_json,
-               headers: { "CONTENT_TYPE" => "application/json" }
+          post_credential(credential)
         }.not_to change { Noticed::Event.where(type: "PasskeyAddedNotifier").count }
+
         expect(response).to have_http_status(:unprocessable_content)
       end
 
       it "creates a passkey and returns 201" do
-        post passkeys_registration_challenge_path
-        challenge = WebauthnChallenge.where(purpose: "registration").last.challenge
-        credential = client.create(challenge: challenge)
+        user = signed_in_enrolling_user
+        credential = credential_for_new_challenge(fake_client)
 
         expect {
-          post passkeys_registration_credential_path,
-               params: credential.merge(nickname: "My Key").to_json,
-               headers: { "CONTENT_TYPE" => "application/json" }
+          post_credential(credential)
         }.to change { user.webauthn_credentials.count }.by(1)
 
         expect(response).to have_http_status(:created)
       end
 
       it "returns 422 for a replayed credential (consumed challenge)" do
-        post passkeys_registration_challenge_path
-        challenge = WebauthnChallenge.where(purpose: "registration").last.challenge
-        credential = client.create(challenge: challenge)
-
-        # First verify succeeds
-        post passkeys_registration_credential_path,
-             params: credential.merge(nickname: "My Key").to_json,
-             headers: { "CONTENT_TYPE" => "application/json" }
+        signed_in_enrolling_user
+        credential = credential_for_new_challenge(fake_client)
+        post_credential(credential)
         expect(response).to have_http_status(:created)
 
-        # Replay with same credential payload (challenge already consumed) → 422
-        post passkeys_registration_credential_path,
-             params: credential.merge(nickname: "My Key").to_json,
-             headers: { "CONTENT_TYPE" => "application/json" }
+        post_credential(credential)
+
         expect(response).to have_http_status(:unprocessable_content)
         expect(response.parsed_body["error"]).to be_present
       end
@@ -132,6 +143,7 @@ RSpec.describe "Passkeys registration ceremony", type: :request do
       it "returns 422 for a malformed/unverifiable credential payload" do
         # Exercises the Passkeys::Error / ArgumentError → 422 path for any
         # ceremony failure (bad base64, invalid attestation, etc.)
+        signed_in_enrolling_user
         post passkeys_registration_challenge_path
 
         post passkeys_registration_credential_path,
@@ -144,15 +156,14 @@ RSpec.describe "Passkeys registration ceremony", type: :request do
       end
 
       it "returns 422 for a CredentialAlreadyRegistered error" do
+        user = signed_in_enrolling_user
+        client = fake_client
         # Register the credential once via the direct ceremony so the DB row exists
-        reg = Passkeys::RegisterCeremony.options(user: user)
-        cred_payload = client.create(challenge: reg.challenge)
-        Passkeys::RegisterCeremony.verify(user: user, credential_params: cred_payload, nickname: "existing")
-
+        register_passkey_for(user, client, nickname: "existing")
         # Now stub the ceremony to simulate the duplicate error path through the endpoint
         allow(Passkeys::RegisterCeremony).to receive(:verify).and_raise(Passkeys::CredentialAlreadyRegistered)
-
         post passkeys_registration_challenge_path
+
         post passkeys_registration_credential_path,
              params: { nickname: "dup" }.to_json,
              headers: { "CONTENT_TYPE" => "application/json" }

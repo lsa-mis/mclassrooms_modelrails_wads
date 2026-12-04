@@ -40,17 +40,19 @@ brackets.
    ([Presets](presets)). Leave it blank to decide later.
 4. **Support address?** Where users write for help. Leave it blank to set it
    later.
-5. **Create the GitHub repo and push next to it?** [Y], asked when the GitHub
+5. **Domain?** Where the app will live, the hostname people will type. It
+   becomes `RAILS_HOST` in `config/deploy.yml`. Leave it blank to set it later.
+6. **Create the GitHub repo and push next to it?** [Y], asked when the GitHub
    CLI is signed in. Yes brings two more: **GitHub owner** (you, or one of your
    organizations) and **Public or private?** [public]. On GitHub's free plan,
    private also asks **Make it public instead?**, because a free private repo
    can't have branch rules. A checkout that already has an `origin` of your
    own, such as a clone of a GitHub fork, gets **Push next to origin and
    protect it?** [Y] instead.
-6. **Does a second person approve PRs?** [N]. Yes makes every PR wait for one
+7. **Does a second person approve PRs?** [N]. Yes makes every PR wait for one
    approval.
-7. **Run bin/setup now?** [Y]. That's step 2.
-8. **Start the app and open the quickstart?** [Y], asked once `bin/setup`
+8. **Run bin/setup now?** [Y]. That's step 2.
+9. **Start the app and open the quickstart?** [Y], asked once `bin/setup`
    succeeds. Yes starts `bin/dev` and opens this page in your browser.
 
 It moves `next` to the template's latest release, renames the app in one
@@ -76,7 +78,7 @@ the tests in a second one. If you left the support address
 blank, one spec fails until you set it in `config/locales/en/pages.en.yml`.
 On the shared preset, the seed made an owner, `owner@<your_app>.test`: its
 sign-in link is waiting at [/letter_opener](/letter_opener).
-Details: [Getting Started](getting-started).
+Details: [Local Development](local-development).
 
 ## 3. Work by pull request
 
@@ -131,6 +133,9 @@ says and run it again: it skips what's already done.
 - **Mail:** `bin/mail-setup` asks for your mail provider and its login,
   creates the production credentials if they don't exist yet, and updates
   `config/deploy.yml`. It's skipped once production has a mail login.
+  Postmark reviews a new account before it mails anyone outside your own
+  domain, so until it's approved, sign in with an address at that domain
+  ([Postmark, the worked default](deployment#postmark-the-worked-default)).
 - **Encryption keys:** `bin/encryption-setup` adds them to the production
   credentials without printing them.
 - **fnox:** `bin/fnox-setup` creates `~/.config/fnox/age.txt` if it isn't there yet,
@@ -142,10 +147,18 @@ says and run it again: it skips what's already done.
 
 Then verify your sending domain with the provider, as its DNS instructions say.
 
-Commit `config/credentials/production.yml.enc` and `fnox.toml`. Save
-`config/credentials/production.key` and `~/.config/fnox/age.txt` in a password
-manager now. Neither goes in git. Without `production.key` nobody can decrypt
-the credentials, and without `age.txt` nobody can read what fnox stores.
+Commit these two files. They are encrypted, so they are safe in git:
+
+- `config/credentials/production.yml.enc`
+- `fnox.toml`
+
+Save these two key files in a password manager now, and never commit them.
+Each one unlocks one of the files above:
+
+- `config/credentials/production.key` decrypts `production.yml.enc`. Lose it
+  and the credentials are unrecoverable.
+- `~/.config/fnox/age.txt` decrypts what fnox stores in `fnox.toml`. Lose it
+  and you can't read the stored `RAILS_MASTER_KEY`.
 
 **Check:** before that commit, `git status -u` lists
 `config/credentials/production.yml.enc` and `fnox.toml`, and neither key. This
@@ -180,8 +193,8 @@ provider gives you another user.
 - [ ] Security updates that install themselves
 - [ ] Docker from Docker's own repository
 - [ ] The host key, checked once
-- [ ] A folder for backups, `/srv/backups`, owned by uid 1000 (the app's user
-  inside its container)
+- [ ] A folder for backups, `/srv/backups/<your_app>`, owned by uid 1000 (the
+  app's user inside its container)
 
 **Your own hardware.** The same six items, and then every item in
 [Hardware you run yourself](deployment#hardware-you-run-yourself). Those are
@@ -189,9 +202,12 @@ required, not extra: no provider console or firewall stands behind a machine
 on your own network.
 
 **A host that already runs an app deployed this way.** It passed the lockdown
-when that app arrived, so skip it. Log in as that app's `ssh.user`. That app
-owns `/srv/backups`, so give this one a folder of its own (`-t` lets `sudo`
-ask for a password if it needs one):
+when that app arrived, so skip it. Log in as that app's `ssh.user`.
+
+Every server, new or shared, then needs the backup folder. `config/deploy.yml`
+already mounts `/srv/backups/<your_app>` (your app's snake name) and sets
+`BACKUP_PATH`; make the folder, owned by the app's user (`-t` lets `sudo` ask
+for a password if it needs one):
 
 ```bash
 ssh -t <user>@<server> sudo install -d -o 1000 -g 1000 /srv/backups/<your_app>
@@ -212,23 +228,32 @@ that means for this check.
 
 ## 6. Configure the deploy and go live
 
-Edit `config/deploy.yml`:
+Run `bin/deploy-setup`. It asks these questions, offering what
+`config/deploy.yml` already says as each default, and writes the answers there:
 
-- `servers:` → `web:` → `hosts:`: the server's address, exactly one.
-- `builder.arch`: the server's, `amd64` or `arm64`.
-  `ssh <user>@<server> uname -m` prints `x86_64` for amd64, `aarch64` for arm64.
-- `ssh:`: uncomment it, with `user:`, when `<user>` isn't root.
-- `RAILS_HOST`: your domain.
-- `BACKUP_PATH: /backups`, and the `/srv/backups:/backups` line under
-  `volumes:`, so the backup folder reaches the app.
-- `proxy:`: uncomment it, with `ssl: true` and `host:` your domain.
-- On the shared preset: `TENANCY_OWNER_EMAIL` (you) and
+- **Server address?** The one host under `servers:` → `web:` → `hosts:`.
+- **Keep the server address out of the repository?** Yes by default when the
+  repository is public: the address goes into fnox, and `config/deploy.yml`
+  reads it from there
+  ([Keep the deploy host out of a public repository](deployment#keep-the-deploy-host-out-of-a-public-repository)).
+- **SSH user?** `root` by default; any other user uncomments `ssh:`.
+- The server's arch, `amd64` or `arm64`, for `builder.arch`: it asks the server
+  over SSH, and asks you only when SSH can't reach it.
+- **Does something in front of the server handle HTTPS?** No turns on
+  kamal-proxy's SSL. Yes asks for kamal-proxy's two ports instead (below).
+- **Domain?** `proxy:`'s `host:` and `RAILS_HOST`; the default is the domain
+  you gave `bin/fork`, if any.
+- On the shared preset, **Owner's email?** `TENANCY_OWNER_EMAIL`, and it sets
   `TENANCY_WORKSPACE_CREATION: disabled`.
+
+It ends by running `bin/rails deploy:check`. If your `config/deploy.yml` no
+longer has a line it expects, it names the setting to change by hand.
 
 Then whichever of these fit:
 
 **Something in front handles HTTPS**, such as another web server or a tunnel.
-kamal-proxy runs without SSL, on other ports, so `proxy:` reads:
+kamal-proxy runs without SSL, on other ports, so `bin/deploy-setup` writes this
+`proxy:`:
 
 ```yaml
 proxy:
@@ -254,18 +279,15 @@ yourdomain.com {
 }
 ```
 
-**A host that already runs an app.** The volume line is
-`/srv/backups/<your_app>:/backups`, the folder step 5 made.
-
-**A public repository.** Anyone can read `config/deploy.yml`, so keep the
-server's address in fnox instead, and replace the `servers:` block as
-[Keep the deploy host out of a public repository](deployment#keep-the-deploy-host-out-of-a-public-repository)
-shows. Then `bin/kamal config | grep -A1 :hosts:` prints your server's address.
+**The address kept in fnox.** Commit `fnox.toml`. Then
+`bin/kamal config | grep -A1 :hosts:` prints your server's address, not
+`deploy-host.invalid`.
 
 Then, in this order:
 
-1. `bin/rails deploy:check` says "Nothing here stops a deploy." Kamal runs the
-   same check before every build, and stops a deploy that would fail.
+1. `bin/rails deploy:check` says "Nothing here stops a deploy." Run it again
+   after any edit. Kamal runs the same check before every build, and stops a
+   deploy that would fail.
 2. Point your domain at the public address that receives your visitors'
    requests: the server's, or the front's when it runs on another machine.
    Behind a home router, that's the router's. Wait until
@@ -315,7 +337,7 @@ are optional, and each one is a switch you turn on when you want it:
 [Changing the defaults](changing-the-defaults#how-changes-ship) says where.
 
 **Check:** the release appears under your repo's Releases. Details:
-[Releasing](releasing) and [Deployment: Deploy from CI](deployment#6-deploy-from-ci).
+[How your code reaches users](how-code-ships), [Releasing](releasing) and [Deployment: Deploy from CI](deployment#6-deploy-from-ci).
 
 ## 9. Take template updates
 

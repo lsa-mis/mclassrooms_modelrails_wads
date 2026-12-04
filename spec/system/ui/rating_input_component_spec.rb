@@ -14,10 +14,10 @@ require "rails_helper"
 # data-rating-target attrs; star buttons in DOM order = display order), not
 # selectors invented for the test.
 RSpec.describe "Rating input component accessibility and behavior", type: :system do
-  # `let`, not constants (#607/#608) — see spec/code_smells/no_object_level_spec_constants_spec.rb.
-  let(:rating_preview)         { "/rails/view_components/ui/rating_input_component" }
-  let(:rating_star_selector)   { "button[data-rating-target='star']" }
-  let(:rating_hidden_selector) { "input[type='hidden'][data-rating-target='input']" }
+  # Methods, not constants (#607/#608) — see spec/code_smells/no_object_level_spec_constants_spec.rb.
+  def rating_preview = "/rails/view_components/ui/rating_input_component"
+  def rating_star_selector = "button[data-rating-target='star']"
+  def rating_hidden_selector = "input[type='hidden'][data-rating-target='input']"
 
   # Read each star <button>'s filled-state off the live page by
   # inspecting its class list (the controller toggles `text-warning-icon` on the

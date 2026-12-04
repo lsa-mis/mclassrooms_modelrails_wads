@@ -3,15 +3,6 @@ require "tmpdir"
 require "fileutils"
 
 RSpec.describe RequiredProductionConfigCatalog do
-  let(:header) { "# Describes what production needs. Values go in credentials, deploy.yml or fnox; never here." }
-  let(:local_entry) do
-    {
-      "home" => "credentials", "required" => "optional", "secret" => true,
-      "purpose" => "Charges cards", "where" => "Stripe dashboard", "set_with" => "credentials:edit",
-      "step" => 4, "example" => "<from Stripe → Developers → API keys>"
-    }
-  end
-
   def with_fork_root(local: nil, raw_local: nil)
     Dir.mktmpdir do |dir|
       FileUtils.mkdir_p(File.join(dir, "config"))
@@ -38,7 +29,7 @@ RSpec.describe RequiredProductionConfigCatalog do
   end
 
   it "appends a fork's local entries" do
-    with_fork_root(local: { "stripe.secret_key" => local_entry }) do |root|
+    with_fork_root(local: { "stripe.secret_key" => stripe_catalog_entry }) do |root|
       last = described_class.load(root: root).entries.last
 
       expect(last.key).to eq("stripe.secret_key")
@@ -47,63 +38,68 @@ RSpec.describe RequiredProductionConfigCatalog do
   end
 
   it "rejects an unknown field, naming file and key" do
-    with_fork_root(local: { "stripe.secret_key" => local_entry.merge("value" => "sk_live_1") }) do |root|
+    with_fork_root(local: { "stripe.secret_key" => stripe_catalog_entry(value: "sk_live_1") }) do |root|
       expect { described_class.load(root: root) }
         .to raise_error(described_class::Invalid, /required_production_config\.local\.yml.*stripe\.secret_key.*value/)
     end
   end
 
   it "rejects a secret credential whose example isn't a placeholder" do
-    with_fork_root(local: { "stripe.secret_key" => local_entry.merge("example" => "sk_live_51H") }) do |root|
+    with_fork_root(local: { "stripe.secret_key" => stripe_catalog_entry(example: "sk_live_51H") }) do |root|
       expect { described_class.load(root: root) }.to raise_error(described_class::Invalid, /stripe\.secret_key/)
     end
   end
 
   it "rejects a non-secret credential whose example isn't a placeholder" do
-    with_fork_root(local: { "stripe.account" => local_entry.merge("secret" => false, "example" => "acct_123") }) do |root|
+    with_fork_root(local: { "stripe.account" => stripe_catalog_entry(secret: false, example: "acct_123") }) do |root|
       expect { described_class.load(root: root) }.to raise_error(described_class::Invalid, /stripe\.account/)
     end
   end
 
   it "rejects a local entry that redefines a template key" do
-    with_fork_root(local: { "RAILS_HOST" => local_entry.merge("home" => "env") }) do |root|
+    with_fork_root(local: { "RAILS_HOST" => stripe_catalog_entry(home: "env") }) do |root|
       expect { described_class.load(root: root) }.to raise_error(described_class::Invalid, /RAILS_HOST/)
     end
   end
 
   it "rejects owner_rule in a local entry" do
-    with_fork_root(local: { "stripe.secret_key" => local_entry.merge("owner_rule" => "host") }) do |root|
+    with_fork_root(local: { "stripe.secret_key" => stripe_catalog_entry(owner_rule: "host") }) do |root|
       expect { described_class.load(root: root) }.to raise_error(described_class::Invalid, /stripe\.secret_key.*owner_rule/)
     end
   end
 
   it "rejects a value outside the schema's vocabulary" do
-    with_fork_root(local: { "stripe.secret_key" => local_entry.merge("home" => "vault") }) do |root|
+    with_fork_root(local: { "stripe.secret_key" => stripe_catalog_entry(home: "vault") }) do |root|
       expect { described_class.load(root: root) }.to raise_error(described_class::Invalid, /stripe\.secret_key.*home/)
     end
   end
 
   it "accepts the conditional forms of required" do
-    conditional = local_entry.merge("required" => { "when_env_set" => "STRIPE_ON" })
+    conditional = stripe_catalog_entry(required: { "when_env_set" => "STRIPE_ON" })
 
     with_fork_root(local: { "stripe.secret_key" => conditional }) do |root|
       expect(described_class.load(root: root).entries.last.required).to eq({ "when_env_set" => "STRIPE_ON" })
     end
   end
 
-  it "accepts a credential as the condition, and rejects one that isn't a dotted path" do
-    gated = local_entry.merge("required" => { "when_credential_set" => "stripe.account_id" })
+  it "accepts a credential as the condition" do
+    gated = stripe_catalog_entry(required: { "when_credential_set" => "stripe.account_id" })
 
     with_fork_root(local: { "stripe.secret_key" => gated }) do |root|
       expect(described_class.load(root: root).entries.last.required).to eq({ "when_credential_set" => "stripe.account_id" })
     end
-    with_fork_root(local: { "stripe.secret_key" => gated.merge("required" => { "when_credential_set" => "STRIPE" }) }) do |root|
+  end
+
+  it "rejects a credential condition that isn't a dotted path" do
+    gated = stripe_catalog_entry(required: { "when_credential_set" => "STRIPE" })
+
+    with_fork_root(local: { "stripe.secret_key" => gated }) do |root|
       expect { described_class.load(root: root) }.to raise_error(described_class::Invalid, /stripe\.secret_key.*required/)
     end
   end
 
   it "rejects a key that isn't text, naming the file" do
-    with_fork_root(raw_local: { "inputs" => { 42 => local_entry.merge("home" => "dns") } }.to_yaml) do |root|
+    with_fork_root(raw_local: { "inputs" => { 42 => stripe_catalog_entry(home: "dns") } }.to_yaml) do |root|
       expect { described_class.load(root: root) }.to raise_error(described_class::Invalid, /required_production_config\.local\.yml: 42/)
     end
   end
@@ -140,6 +136,8 @@ RSpec.describe RequiredProductionConfigCatalog do
   end
 
   it "starts the template file with the header line" do
+    header = "# Describes what production needs. Values go in credentials, deploy.yml or fnox; never here."
+
     expect(File.foreach(Rails.root.join("config/required_production_config.yml")).first.chomp).to eq(header)
   end
 
@@ -154,7 +152,12 @@ RSpec.describe RequiredProductionConfigCatalog do
       entry.status(env: env, credentials: credentials, preset: preset, key_resolves: key_resolves)
     end
 
-    let(:smtp_password) { entry(home: "credentials", key: "smtp.password", example: "<from Postmark>") }
+    def smtp_password_entry = entry(home: "credentials", key: "smtp.password", example: "<from Postmark>")
+
+    def client_secret_entry
+      entry(home: "credentials", key: "oauth.google.client_secret", example: "<from Google>",
+            required: { "when_credential_set" => "oauth.google.client_id" })
+    end
 
     it "is set when a required env value is present" do
       expect(status(entry, env: { "HOST" => "example.com" })).to eq(:set)
@@ -168,30 +171,48 @@ RSpec.describe RequiredProductionConfigCatalog do
       expect(status(entry(required: "optional"))).to eq(:optional_unset)
     end
 
-    it "follows when_env_set on the other variable" do
+    it "is optional_unset under when_env_set while the other variable is unset" do
       conditional = entry(key: "BUCKET_REGION", required: { "when_env_set" => "OBJECT_STORAGE_BUCKET" })
 
       expect(status(conditional)).to eq(:optional_unset)
+    end
+
+    it "is missing under when_env_set once the other variable is set" do
+      conditional = entry(key: "BUCKET_REGION", required: { "when_env_set" => "OBJECT_STORAGE_BUCKET" })
+
       expect(status(conditional, env: { "OBJECT_STORAGE_BUCKET" => "b" })).to eq(:missing)
     end
 
-    it "follows when_env_unset on the other variable" do
+    it "is missing under when_env_unset while the other variable is unset" do
       conditional = entry(key: "BACKUP_PATH", required: { "when_env_unset" => "OBJECT_STORAGE_BUCKET" })
 
       expect(status(conditional)).to eq(:missing)
+    end
+
+    it "is optional_unset under when_env_unset once the other variable is set" do
+      conditional = entry(key: "BACKUP_PATH", required: { "when_env_unset" => "OBJECT_STORAGE_BUCKET" })
+
       expect(status(conditional, env: { "OBJECT_STORAGE_BUCKET" => "b" })).to eq(:optional_unset)
     end
 
-    it "follows the preset for when_preset" do
+    it "is missing under when_preset when the preset matches" do
       shared = entry(required: { "when_preset" => "shared" })
 
       expect(status(shared, preset: "shared")).to eq(:missing)
+    end
+
+    it "is optional_unset under when_preset when there is no preset" do
+      shared = entry(required: { "when_preset" => "shared" })
+
       expect(status(shared, preset: nil)).to eq(:optional_unset)
     end
 
-    it "calls a credential equal to its example, or REPLACE_ME, a placeholder" do
-      expect(status(smtp_password, credentials: { smtp: { password: "<from Postmark>" } })).to eq(:placeholder)
-      expect(status(smtp_password, credentials: { smtp: { password: "REPLACE_ME" } })).to eq(:placeholder)
+    it "calls a credential equal to its example a placeholder" do
+      expect(status(smtp_password_entry, credentials: { smtp: { password: "<from Postmark>" } })).to eq(:placeholder)
+    end
+
+    it "calls a REPLACE_ME credential a placeholder" do
+      expect(status(smtp_password_entry, credentials: { smtp: { password: "REPLACE_ME" } })).to eq(:placeholder)
     end
 
     it "calls an optional credential that is present and a placeholder a placeholder" do
@@ -201,46 +222,62 @@ RSpec.describe RequiredProductionConfigCatalog do
     end
 
     it "is set for a real credential" do
-      expect(status(smtp_password, credentials: { smtp: { password: "s3cret" } })).to eq(:set)
+      expect(status(smtp_password_entry, credentials: { smtp: { password: "s3cret" } })).to eq(:set)
     end
 
     it "is unknown for credentials that could not be opened" do
-      expect(status(smtp_password, credentials: nil)).to eq(:unknown)
+      expect(status(smtp_password_entry, credentials: nil)).to eq(:unknown)
     end
 
-    it "is uncheckable for dns and dashboard entries" do
+    it "is uncheckable for dns entries" do
       expect(status(entry(home: "dns", key: "MX"))).to eq(:uncheckable)
+    end
+
+    it "is uncheckable for dashboard entries" do
       expect(status(entry(home: "dashboard", key: "ZONE"))).to eq(:uncheckable)
     end
 
-    it "follows key_resolves for a kamal_secret" do
+    it "is set for a kamal_secret that resolves" do
       secret = entry(home: "kamal_secret", key: "KAMAL_REGISTRY_PASSWORD")
 
       expect(status(secret, key_resolves: true)).to eq(:set)
+    end
+
+    it "is missing for a kamal_secret that does not resolve" do
+      secret = entry(home: "kamal_secret", key: "KAMAL_REGISTRY_PASSWORD")
+
       expect(status(secret, key_resolves: false)).to eq(:missing)
     end
 
-    it "is missing, without raising, when an intermediate credential is not a mapping" do
-      expect(status(smtp_password, credentials: { smtp: "x" })).to eq(:missing)
-      expect(status(smtp_password, credentials: { smtp: [ 1, 2 ] })).to eq(:missing)
+    it "is missing, without raising, when an intermediate credential is a string" do
+      expect(status(smtp_password_entry, credentials: { smtp: "x" })).to eq(:missing)
+    end
+
+    it "is missing, without raising, when an intermediate credential is a list" do
+      expect(status(smtp_password_entry, credentials: { smtp: [ 1, 2 ] })).to eq(:missing)
     end
 
     describe "a secret its client id switches on" do
-      let(:secret) { entry(home: "credentials", key: "oauth.google.client_secret", example: "<from Google>",
-                           required: { "when_credential_set" => "oauth.google.client_id" }) }
+      it "is missing once the id is set" do
+        expect(status(client_secret_entry, credentials: { oauth: { google: { client_id: "real-id" } } })).to eq(:missing)
+      end
 
-      it "is missing once the id is set, and optional without it" do
-        expect(status(secret, credentials: { oauth: { google: { client_id: "real-id" } } })).to eq(:missing)
-        expect(status(secret, credentials: {})).to eq(:optional_unset)
+      it "is optional without the id" do
+        expect(status(client_secret_entry, credentials: {})).to eq(:optional_unset)
       end
 
       it "reads optional, not a placeholder, while the id is absent" do
-        expect(status(secret, credentials: { oauth: { google: { client_secret: "REPLACE_ME" } } })).to eq(:optional_unset)
-        expect(status(secret, credentials: { oauth: { google: { client_id: "real-id", client_secret: "REPLACE_ME" } } })).to eq(:placeholder)
+        expect(status(client_secret_entry, credentials: { oauth: { google: { client_secret: "REPLACE_ME" } } })).to eq(:optional_unset)
+      end
+
+      it "reads a placeholder once the id is set" do
+        credentials = { oauth: { google: { client_id: "real-id", client_secret: "REPLACE_ME" } } }
+
+        expect(status(client_secret_entry, credentials: credentials)).to eq(:placeholder)
       end
 
       it "doesn't raise when oauth is not a mapping" do
-        expect(status(secret, credentials: { oauth: "x" })).to eq(:optional_unset)
+        expect(status(client_secret_entry, credentials: { oauth: "x" })).to eq(:optional_unset)
       end
     end
 

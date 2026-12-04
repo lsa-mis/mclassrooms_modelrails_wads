@@ -3,11 +3,10 @@ require "rails_helper"
 # A malformed email reaches the server's error summary, not a native bubble
 # (#1117). A system spec, because the defect is what a browser does first.
 RSpec.describe "Form validation path", type: :system do
-  let(:operator) { create(:user, :with_zero_workspaces).tap { |u| Operatorship.grant!(user: u) } }
-
-  before { sign_in_via_form(operator) }
-
   it "sends a malformed email to the server, which answers with its own error summary" do
+    operator = create(:user, :with_zero_workspaces).tap { |u| Operatorship.grant!(user: u) }
+    sign_in_via_form(operator)
+
     visit new_operations_workspace_path
 
     fill_in I18n.t("operations.workspaces.new.name"), with: "New Co"

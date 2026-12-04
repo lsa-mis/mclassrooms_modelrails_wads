@@ -1,0 +1,11 @@
+en:
+  access_request_mailer:
+    digest:
+      subject:
+        one: "1 person asked for access"
+        other: "%{count} people asked for access"
+      heading: "New access requests"
+      body:
+        one: "1 person has asked to be let in since the last email."
+        other: "%{count} people have asked to be let in since the last email."
+      action: "Review requests"

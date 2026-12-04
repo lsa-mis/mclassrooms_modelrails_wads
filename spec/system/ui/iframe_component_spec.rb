@@ -15,10 +15,9 @@ require "rails_helper"
 # exclude, so the `dont_no_title` sample's AAA tokens (`text-text-body` on
 # `bg-surface-sunken`) are proven in BOTH themes too.
 RSpec.describe "Iframe component accessibility", type: :system do
-  # `let`, NOT a top-level constant: a constant assigned inside an RSpec.describe
-  # block leaks to ::SCOPE, so multiple scoped 0b specs would clobber each other and
-  # axe would scope to the wrong selector ("No elements found for include").
-  let(:scope) { [ "#if-scope" ] }
+  # A method, not a top-level constant: a constant in describe leaks to ::SCOPE
+  # and points axe at the wrong selector.
+  def scope = [ "#if-scope" ]
 
   it "default: renders a titled iframe and passes AAA in both themes" do
     visit "/rails/view_components/ui/iframe_component/default"

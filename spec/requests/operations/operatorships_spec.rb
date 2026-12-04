@@ -1,16 +1,21 @@
 require "rails_helper"
 
 RSpec.describe "Operations operatorships", type: :request do
-  let(:operator) { create(:user, first_name: "Opal", last_name: "Operator").tap { |u| Operatorship.grant!(user: u) } }
-
-  before { sign_in(operator) }
+  def sign_in_opal
+    operator = create(:user, first_name: "Opal", last_name: "Operator")
+    Operatorship.grant!(user: operator)
+    sign_in(operator)
+    operator
+  end
 
   it "lists kept operators with who granted them" do
+    sign_in_opal
     granter = create(:user, first_name: "Gil", last_name: "Granter")
     second = create(:user, first_name: "Sam", last_name: "Second")
     Operatorship.grant!(user: second, granted_by: granter)
 
     get operations_operatorships_path
+
     html = Capybara.string(response.body)
     expect(html).to have_text("Opal Operator")
     expect(html).to have_text("Sam Second")
@@ -20,21 +25,17 @@ RSpec.describe "Operations operatorships", type: :request do
     expect(html).to have_text(second.email_address)
   end
 
-  # The roster's whole job is who-granted-what-when, so N identically-named
-  # "Revoke" buttons need distinct accessible names — the same precedent
-  # (settings/sessions, settings/passkeys) this view already cites for its
-  # button classes carries an aria-label too. Capybara's
-  # has_button? aria-label matching needs Capybara.enable_aria_label, which
-  # this suite doesn't set (see spec/system/docs_spec.rb) — Nokogiri directly,
-  # matching spec/requests/settings/passkeys_spec.rb's own aria-label assertion.
+  # Identically labelled "Revoke" buttons need distinct accessible names.
   it "gives each Revoke button a name distinguishing which operator it revokes" do
+    sign_in_opal
     second = create(:user, first_name: "Sam", last_name: "Second")
     Operatorship.grant!(user: second)
 
     get operations_operatorships_path
-    doc = Nokogiri::HTML(response.body)
-    expect(doc.at_css('[aria-label="Revoke Opal Operator\'s operator access"]')).to be_present
-    expect(doc.at_css('[aria-label="Revoke Sam Second\'s operator access"]')).to be_present
+
+    html = Capybara.string(response.body)
+    expect(html).to have_button("Revoke Opal Operator's operator access")
+    expect(html).to have_button("Revoke Sam Second's operator access")
   end
 
   # The machine-readable <time datetime="...iso8601"> mirrors
@@ -45,9 +46,10 @@ RSpec.describe "Operations operatorships", type: :request do
   # Both assertions matter: datetime alone would pass even with the visible
   # text reading "about 6 months ago".
   it "renders the grant date in a machine-readable <time> element, with the date visible as its content" do
-    operatorship = Operatorship.kept.find_by!(user: operator)
+    operatorship = Operatorship.kept.find_by!(user: sign_in_opal)
 
     get operations_operatorships_path
+
     html = Capybara.string(response.body)
     expect(html).to have_css("time[datetime=\"#{operatorship.created_at.iso8601}\"]",
       text: I18n.l(operatorship.created_at.to_date))
@@ -55,16 +57,22 @@ RSpec.describe "Operations operatorships", type: :request do
 
   describe "POST /operations/operatorships" do
     it "grants by email with the current operator as granter" do
+      operator = sign_in_opal
       user = create(:user)
+
       expect {
         post operations_operatorships_path, params: { email: user.email_address }
       }.to change { user.reload.operator? }.to(true)
+
       expect(user.operatorships.kept.sole.granted_by).to eq(operator)
       expect(flash[:notice]).to eq(I18n.t("operations.operatorships.create.success"))
     end
 
     it "reports an unknown email" do
+      sign_in_opal
+
       post operations_operatorships_path, params: { email: "nobody@example.com" }
+
       expect(response).to redirect_to(operations_operatorships_path)
       expect(flash[:alert]).to eq(I18n.t("operations.operatorships.create.not_found"))
     end
@@ -73,12 +81,16 @@ RSpec.describe "Operations operatorships", type: :request do
     # blame an email that was never entered. Own branch, own
     # posture-neutral copy — doesn't say whether an account exists.
     it "does not blame the email for a blank submission" do
+      sign_in_opal
+
       post operations_operatorships_path, params: { email: "" }
+
       expect(response).to redirect_to(operations_operatorships_path)
       expect(flash[:alert]).to eq(I18n.t("operations.operatorships.create.blank"))
     end
 
     it "says so when the user is already an operator" do
+      sign_in_opal
       user = create(:user)
       Operatorship.grant!(user: user)
 
@@ -98,6 +110,7 @@ RSpec.describe "Operations operatorships", type: :request do
     # yet an operator" and both attempt the grant, so the second one's
     # ActiveRecord::RecordNotUnique is what this proves gets handled.
     it "handles a double submit for the same email without raising" do
+      sign_in_opal
       user = create(:user)
       allow(user).to receive(:operator?).and_return(false)
       allow(User).to receive(:find_by).with(email_address: user.email_address).and_return(user)
@@ -113,9 +126,12 @@ RSpec.describe "Operations operatorships", type: :request do
 
   describe "DELETE /operations/operatorships/:id" do
     it "revokes another operator" do
+      sign_in_opal
       other = create(:user)
       operatorship = Operatorship.grant!(user: other)
+
       delete operations_operatorship_path(operatorship)
+
       expect(other.reload).not_to be_operator
       expect(operatorship.reload).to be_discarded
       expect(flash[:notice]).to eq(I18n.t("operations.operatorships.destroy.success"))
@@ -125,9 +141,12 @@ RSpec.describe "Operations operatorships", type: :request do
     # require_operator's 404 (they're no longer one) with the flash never
     # rendered — a blank page indistinguishable from a crash.
     it "refuses to let an operator revoke their own access, and the page is still reachable after" do
+      operator = sign_in_opal
       Operatorship.grant!(user: create(:user)) # not the last operator: isolates self-revoke from that refusal
       own = operator.operatorships.kept.sole
+
       delete operations_operatorship_path(own)
+
       expect(operator.reload).to be_operator
       expect(own.reload).to be_kept
       expect(flash[:alert]).to eq(I18n.t("operations.operatorships.destroy.self_revoke"))
@@ -138,8 +157,11 @@ RSpec.describe "Operations operatorships", type: :request do
     end
 
     it "refuses to revoke the last operator" do
+      operator = sign_in_opal
       own = operator.operatorships.kept.sole
+
       delete operations_operatorship_path(own)
+
       expect(operator.reload).to be_operator
       expect(flash[:alert]).to eq(I18n.t("operations.operatorships.destroy.last_operator"))
     end
@@ -149,6 +171,7 @@ RSpec.describe "Operations operatorships", type: :request do
     # guard instead of 404ing before it can answer — the unscoped find lets
     # the second request find the already-discarded row instead of raising.
     it "does not raise on a double submit for the same operatorship" do
+      sign_in_opal
       other = create(:user)
       operatorship = Operatorship.grant!(user: other)
 

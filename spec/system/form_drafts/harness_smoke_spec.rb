@@ -1,10 +1,8 @@
 require "rails_helper"
 
 RSpec.describe "Draft harness", type: :system do
-  let(:user) { create(:user) }
-
   it "renders both draft-enabled forms and exposes the pure helpers" do
-    sign_in_via_form(user)
+    sign_in_via_form(create(:user))
     visit "/draft_harness"
 
     # The harness must render inside the authenticated layout so the
@@ -21,7 +19,7 @@ RSpec.describe "Draft harness", type: :system do
   end
 
   it "re-renders the form with [role=alert] on POST without pass param" do
-    sign_in_via_form(user)
+    sign_in_via_form(create(:user))
     visit "/draft_harness"
 
     click_button "Save"
@@ -32,7 +30,7 @@ RSpec.describe "Draft harness", type: :system do
   end
 
   it "redirects with success notice on POST with pass param" do
-    sign_in_via_form(user)
+    sign_in_via_form(create(:user))
     visit "/draft_harness"
 
     # Inject pass=1 hidden field into the form

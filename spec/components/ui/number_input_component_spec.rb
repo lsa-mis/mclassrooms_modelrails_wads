@@ -6,7 +6,7 @@ RSpec.describe UI::NumberInputComponent, type: :component do
   it "renders a number input" do
     render_inline(described_class.new(name: "qty"))
 
-    expect(page).to have_css("input[type='number']")
+    expect(page).to have_field(type: "number")
   end
 
   it "passes native numeric attrs straight through" do

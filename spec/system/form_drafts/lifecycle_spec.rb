@@ -1,10 +1,10 @@
 require "rails_helper"
 
 RSpec.describe "Form draft submit lifecycle", type: :system do
-  let(:user) { create(:user) }
-  before { sign_in_via_form(user) }
-
   it "clears the draft on successful submit — including the trailing debounce (zombie regression)" do
+    user = create(:user)
+    sign_in_via_form(user)
+
     visit "/draft_harness"
     fill_in "Title", with: "Ship it"
     wait_for_draft("harness-main")
@@ -24,6 +24,9 @@ RSpec.describe "Form draft submit lifecycle", type: :system do
   end
 
   it "keeps the draft on 422 but suppresses the redundant notice on the re-render" do
+    user = create(:user)
+    sign_in_via_form(user)
+
     visit "/draft_harness"
     fill_in "Title", with: "Invalid attempt"
     wait_for_draft("harness-main")
@@ -50,6 +53,8 @@ RSpec.describe "Form draft submit lifecycle", type: :system do
   end
 
   it "re-offers the draft on a LATER visit after a 422 (suppression is one-shot)" do
+    sign_in_via_form(create(:user))
+
     visit "/draft_harness"
     fill_in "Title", with: "Keep me"
     wait_for_draft("harness-main")

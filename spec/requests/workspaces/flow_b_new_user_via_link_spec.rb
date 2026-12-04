@@ -9,8 +9,7 @@ require "rails_helper"
 #   3. MagicLinkCallbacksController#create → accept_pending_join_link! via Signupable
 #   4. User is a member immediately (magic-link signup is atomic, no deferred verify)
 RSpec.describe "Flow B: new user signs up via workspace join link", type: :request do
-  before do
-    # Tight posture for Flow B: invite_only instance with open_link permitted.
+  def configure_invite_only_with_open_links
     allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
     permit_open_join_links
   end
@@ -24,6 +23,7 @@ RSpec.describe "Flow B: new user signs up via workspace join link", type: :reque
   end
 
   it "stashes the join token, opens the signup gate, admits the user on magic-link signup" do
+    configure_invite_only_with_open_links
     workspace, link = open_link_workspace_with_join_link
 
     # 1. Unauthenticated visitor POSTs the join link → stash + redirect to sign-in.
@@ -59,12 +59,10 @@ RSpec.describe "Flow B: new user signs up via workspace join link", type: :reque
   # is handled by the rescue that already handles the other three, instead of
   # 500ing a signup because nobody remembered to extend the list.
   context "when #admit raises an admission outcome this code predates" do
-    before do
+    it "rolls the signup back and re-offers sign-in rather than erroring out" do
+      configure_invite_only_with_open_links
       stub_const("Workspace::FifthOutcome", Class.new(Workspace::AdmissionError))
       allow_any_instance_of(Workspace).to receive(:admit).and_raise(Workspace::FifthOutcome)
-    end
-
-    it "rolls the signup back and re-offers sign-in rather than erroring out" do
       workspace, link = open_link_workspace_with_join_link
       post workspace_join_path(workspace, token: link.plaintext_token)
       token = MagicLinkToken.create_for_email("newcomer@example.com")

@@ -7,40 +7,49 @@ require "rails_helper"
 # invokes it). Without CSS every axe-contrast and layout-dependent interaction
 # spec fails for reasons that look nothing like a missing asset.
 RSpec.describe CompiledAssetsGuard do
-  let(:workdir) { Pathname.new(Dir.mktmpdir) }
-  let(:stylesheet) { workdir.join("tailwind.css") }
-
-  after { FileUtils.remove_entry(workdir) }
+  def in_workdir
+    Dir.mktmpdir { |dir| yield Pathname.new(dir).join("tailwind.css") }
+  end
 
   describe ".verify!" do
     it "passes silently when the stylesheet exists with content" do
-      stylesheet.write(".btn{color:red}")
+      in_workdir do |stylesheet|
+        stylesheet.write(".btn{color:red}")
 
-      expect { described_class.verify!(stylesheet) }.not_to raise_error
+        expect { described_class.verify!(stylesheet) }.not_to raise_error
+      end
     end
 
     it "raises when the stylesheet is absent" do
-      expect { described_class.verify!(stylesheet) }
-        .to raise_error(described_class::MissingCompiledAssetsError)
+      in_workdir do |stylesheet|
+        expect { described_class.verify!(stylesheet) }
+          .to raise_error(described_class::MissingCompiledAssetsError)
+      end
     end
 
     # A clobber can leave a zero-byte file behind, which passes an exist? check
     # but renders every page unstyled exactly as a missing file would.
     it "raises when the stylesheet exists but is empty" do
-      stylesheet.write("")
+      in_workdir do |stylesheet|
+        stylesheet.write("")
 
-      expect { described_class.verify!(stylesheet) }
-        .to raise_error(described_class::MissingCompiledAssetsError)
+        expect { described_class.verify!(stylesheet) }
+          .to raise_error(described_class::MissingCompiledAssetsError)
+      end
     end
 
     it "names the build command so the failure is self-resolving" do
-      expect { described_class.verify!(stylesheet) }
-        .to raise_error(/bin\/rails tailwindcss:build/)
+      in_workdir do |stylesheet|
+        expect { described_class.verify!(stylesheet) }
+          .to raise_error(/bin\/rails tailwindcss:build/)
+      end
     end
 
     it "names the missing path so the failure is diagnosable" do
-      expect { described_class.verify!(stylesheet) }
-        .to raise_error(/#{Regexp.escape(stylesheet.to_s)}/)
+      in_workdir do |stylesheet|
+        expect { described_class.verify!(stylesheet) }
+          .to raise_error(/#{Regexp.escape(stylesheet.to_s)}/)
+      end
     end
   end
 

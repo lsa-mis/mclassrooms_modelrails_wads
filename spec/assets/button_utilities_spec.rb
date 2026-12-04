@@ -21,10 +21,6 @@ RSpec.describe "button utilities in compiled Tailwind" do
     Rails.root.join("app/assets/builds/tailwind.css")
   end
 
-  def css
-    @css ||= build_css_path.read
-  end
-
   # Every btn-* class token referenced by app markup. The lookbehind keeps
   # foreign namespaces (e.g. biscuit-btn--*) out of the btn-* family.
   def used_tokens
@@ -35,8 +31,8 @@ RSpec.describe "button utilities in compiled Tailwind" do
 
   # Class names that appear in actual rule selectors (escape-aware): take the
   # selector text preceding each `{`, drop at-rules, unescape `\x` sequences.
-  def compiled_selector_classes
-    @compiled_selector_classes ||= css
+  def compiled_selector_classes(css)
+    css
       .scan(/([^{};]+)\{/)
       .flatten
       .reject { |selector| selector.lstrip.start_with?("@") }
@@ -49,7 +45,7 @@ RSpec.describe "button utilities in compiled Tailwind" do
   # Union of the declaration bodies of every rule whose selector list mentions
   # `.<class_name>` (the minified build splits one utility across several
   # blocks: base, :focus-visible, color layer, sizing layer).
-  def declarations_for(class_name)
+  def declarations_for(css, class_name)
     css.scan(/[^{};]*\.#{Regexp.escape(class_name)}(?![\w-])[^{};]*\{([^{}]*)\}/)
       .flatten.join(";")
   end
@@ -94,35 +90,43 @@ RSpec.describe "button utilities in compiled Tailwind" do
 
   it "finds no phantom signal-utility tokens in views or components" do
     used = signal_tokens_by_file
-    expect(used.keys).to include("text-danger") # positive control: extractor
-    expect(compiled_selector_classes).to include("text-danger") # positive control: parser
+    compiled = compiled_selector_classes(build_css_path.read)
 
     phantoms = used.reject do |token, _files|
-      compiled_selector_classes.any? { |c| c == token || c.end_with?(":#{token}") }
+      compiled.any? { |c| c == token || c.end_with?(":#{token}") }
     end
+
+    expect(used.keys).to include("text-danger") # positive control: extractor
+    expect(compiled).to include("text-danger") # positive control: parser
     expect(phantoms).to be_empty,
       "signal-family classes used in markup but absent from the compiled build:\n" +
         phantoms.map { |token, files| "  #{token} (#{files.join(', ')})" }.join("\n")
   end
 
   it "finds no phantom btn-* tokens in views or components" do
-    expect(used_tokens).to include("btn-secondary") # positive control: extractor
-    expect(compiled_selector_classes).to include("btn-secondary") # positive control: parser
+    used = used_tokens
+    compiled = compiled_selector_classes(build_css_path.read)
 
-    phantoms = used_tokens.reject { |token| compiled_selector_classes.include?(token) }
+    phantoms = used.reject { |token| compiled.include?(token) }
+
+    expect(used).to include("btn-secondary") # positive control: extractor
+    expect(compiled).to include("btn-secondary") # positive control: parser
     expect(phantoms).to be_empty,
       "btn-* classes used in markup but absent from the compiled build: #{phantoms.join(', ')}"
   end
 
   it "compiles .btn-outline-primary with the interactive token" do
-    expect(declarations_for("btn-outline-primary")).to include("--color-interactive")
+    css = build_css_path.read
+
+    expect(declarations_for(css, "btn-outline-primary")).to include("--color-interactive")
   end
 
   it "keeps the 44px AAA min-width floor on the filled family and outline sibling" do
-    expect(declarations_for("btn-touch-target")).to include("min-width:var(--form-input-height)") # positive control
+    css = build_css_path.read
 
+    expect(declarations_for(css, "btn-touch-target")).to include("min-width:var(--form-input-height)") # positive control
     %w[btn-primary btn-secondary btn-danger btn-outline-primary].each do |name|
-      expect(declarations_for(name)).to include("min-width:var(--form-input-height)"),
+      expect(declarations_for(css, name)).to include("min-width:var(--form-input-height)"),
         ".#{name} lost the min-width target floor"
     end
   end

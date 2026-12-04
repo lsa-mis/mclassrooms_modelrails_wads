@@ -25,6 +25,8 @@ The floor is a whole-suite number everywhere. A bare `bundle exec rspec` is held
 
 Worker count comes from `PARALLEL_TEST_PROCESSORS` or the machine's core count.
 
+For a readable list of every example, add `--format documentation` to a focused run: `bundle exec rspec spec/path/to_spec.rb --format documentation`. The merged coverage report lands in `coverage/index.html`.
+
 ### Change lanes
 
 A change to a locale file, a docs page or a workflow other than CI's own usually breaks only the specs that read those files, so running the whole suite for it is mostly wasted. `lib/change_lanes.rb` sorts a branch's changed paths into lanes, and `bin/test-plan` turns the lanes into a list of specs:
@@ -35,7 +37,7 @@ A change to a locale file, a docs page or a workflow other than CI's own usually
 | `docs` | `app/docs/**/*.md`, a Markdown file at the repository root, `changelog.d/*.md` | `spec/docs/`, the docs request and system specs, and the specs that cite `app/docs` pages |
 | `workflows` | `.github/**` except `ci.yml` and `.github/actions/`, plus `lefthook.yml` | `spec/ci/`, the template invariants, and the specs that read workflow files |
 
-Everything else is `full`. The lanes fail closed: one path outside every lane makes the whole change `full`, and so do an empty diff, any push in CI, and any pull request into `main` or a `release/` branch (those deploy on merge without waiting for CI).
+Everything else is `full`. When in doubt, the lanes run the full suite: one path outside every lane makes the whole change `full`, and so do an empty diff, any push in CI, and any pull request into `main` or a `release/` branch (those deploy on merge without waiting for CI).
 
 **What a lane does not run.** Model, request, view and system specs that assert copy are not in the locale lane. `spec/models/role_spec.rb` checks a validation message, and request specs check flash text. A locale-only pull request into `next` that changes such a string passes its lane, merges, and turns `next` red on the full run that follows, and a red `next` blocks the next release cut. When you change copy a spec might assert, search `spec/` for the old text first, or run `bin/parallel-rspec`. `config/vocabulary.local.yml` is YAML but renames nouns across the whole suite, so it is `full`; so is a change to `ci.yml` or `.github/actions/`, so the changed workflow proves itself on the full suite.
 
@@ -49,11 +51,13 @@ bin/test-plan --base origin/main
 
 On a lane change `--run` runs that lane's specs. On a `full` change it runs the specs named after each changed file (`app/models/user.rb` → `spec/models/user_spec.rb`, a controller → its request specs, `bin/branch-changes` → `spec/bin/branch_changes_spec.rb`) plus every code smell. That's a fast local check, not the whole suite. CI runs the whole suite before merge on every `full` pull request, and after merge on every push to `next` and `main`, so whatever the plan misses is caught before a release is cut. The plan counts uncommitted and untracked files too, so you can run it before you commit. When your change reaches past what its file names say (a shared helper, a concern, a base class, configuration), run `bin/parallel-rspec` yourself.
 
+**A changelog-only commit after a green one.** A release commits nothing but changelog text on top of code CI has already passed: the changelog PR, the push to `next` it makes, the release PR into `main`, the push to `main` and the merge-back. Before the lanes, CI's `changes` job runs `bin/test-plan --green-skip` on every pull request and push. It compares the checked-out commit with each of its parents (for a pull request, GitHub's merge commit, whose parents are the base branch and the PR's head). When the diff from a parent is empty or touches only `CHANGELOG.md` (edited, not deleted) and `changelog.d/*.md` fragments (not `changelog.d/README.md`), it asks GitHub for a successful `ci.yml` run of a push at exactly that parent. If that parent's push run is still queued or running (a release's changelog PR merges a couple of minutes after the PR before it, while that PR's push run is still going), it polls every 20 seconds for up to 8 minutes in all (`GREEN_SKIP_WAIT_SECONDS` in `ci.yml`); if no run for a parent on `next` or `main` has appeared yet, it waits up to 60 seconds for one (any other parent, such as a pull request's head, never gets a push run, so it doesn't wait). If it finds a passing run, no specs run: neither the shards nor `lane_specs`, and `test` passes; `static` still runs. A pull request's own run doesn't count, because it tested a merge commit, not the parent. The job log and run summary name the parent it compared with, the run that passed and how long it waited. Anything else runs the tests as above: a code change, a parent's run that failed or was cancelled, one still unfinished when the wait runs out, none appearing within the grace, or a lookup that fails.
+
 `spec/code_smells/change_lane_specs_are_complete_spec.rb` keeps the lanes honest. It fails when a spec's source names a lane's files (`config/locales`, `.github/`, `lefthook.yml`, `app/docs`) and that lane doesn't run it. When it names your new spec, add the spec to that lane's list in `lib/change_lanes.rb`.
 
 ### CI sharding
 
-CI runs the shards on every `full` change and on every push to `next` and `main`; a pull request into `next` that touches only [change lanes](#change-lanes) runs its lanes' specs in one `lane_specs` job instead, and the required `test` check passes on whichever ran. CI splits the suite across a shard matrix (#495, PR #615) — 8 shards of 4 workers by default, the free public-runner shape. A fork sets the `CI_SHARDS` and `CI_WORKERS` repository variables in its Actions settings to change that without editing a tracked file; private repositories are billed per job, rounded up to the minute, so fewer, longer shards cost less there. With `CI_SHARD_INDEX` and `CI_SHARD_TOTAL` set, `bin/parallel-rspec` takes only its shard's slice of the spec files — greedy-packed by recorded per-file runtimes, with file size as the fallback weight — and skips the merged-coverage floor (each shard sees only a fraction of the suite; the `test` CI job collates every shard's resultset and enforces the floor there). Example-count parity still runs per shard against the shard's own enumeration, and each shard records its file list so CI can assert the union of shards equals the full spec set — the shard splitter gets the same distrust as the worker splitter.
+CI runs the shards on every `full` change and on every push to `next` and `main`; a pull request into `next` that touches only [change lanes](#change-lanes) runs its lanes' specs in one `lane_specs` job instead, a commit that differs only in the changelog from a parent CI passed on runs neither, and the required `test` check passes on whichever ran. CI splits the suite across a shard matrix (#495, PR #615) — 8 shards of 4 workers by default, the free public-runner shape. A fork sets the `CI_SHARDS` and `CI_WORKERS` repository variables in its Actions settings to change that without editing a tracked file; private repositories are billed per job, rounded up to the minute, so fewer, longer shards cost less there. With `CI_SHARD_INDEX` and `CI_SHARD_TOTAL` set, `bin/parallel-rspec` takes only its shard's slice of the spec files — greedy-packed by recorded per-file runtimes, with file size as the fallback weight — and skips the merged-coverage floor (each shard sees only a fraction of the suite; the `test` CI job collates every shard's resultset and enforces the floor there). Example-count parity still runs per shard against the shard's own enumeration, and each shard records its file list so CI can assert the union of shards equals the full spec set — the shard splitter is checked the same way as the worker splitter, so a spec file it drops fails the run.
 
 ### The runtime log lifecycle
 
@@ -66,6 +70,37 @@ CI runs the shards on every `full` change and on every push to `next` and `main`
 A cache miss is harmless: the split falls back to file size — still correct, just less balanced.
 
 ## Conventions and guards
+
+### Spec conventions: setup lives in the example, and when guards are warranted
+
+Two conventions keep the suite readable as it grows:
+
+**No `let` or `let!`.** An example builds what it needs itself, in local
+variables named for their role (`target = add_member(role: :admin)`). When
+several examples need the same thing, extract a helper method and call it
+where the record is needed, so each example still shows its own cast. This
+is thoughtbot's rule ("Avoid `let` (or `let!`) in RSpec. Prefer extracting
+helper methods, but do not re-implement the functionality of `let`."), and
+it replaced a milder "let diet" (#440) in November 2026. `let` hides an
+example's inputs at the top of a context; it grows into a shared fixture
+that every new context bends; and `let!` builds its record for every
+example, including the ones that never read it.
+
+Two moves look like fixes and aren't: a memoizing helper
+(`@workspace ||= create(:workspace)`) is `let` under another name, and
+moving setup into a new `before` block hides it the same way. A `let` or
+`let!` still in the suite comes out when its example is next edited. There is deliberately **no lint or count ratchet**: a
+counter is easy to game, and it teaches satisfying a number rather than
+design judgment. The convention is enforced in review.
+
+**When a guard spec IS warranted.** Everything in `spec/code_smells/` earns
+its place by naming, in its header, the shipped bug class it catches —
+tenancy leaks, unasserted flashes, worker-colliding constants, live-class
+migrations. That is the line: a guard fences *behavior that already bit
+someone*; a preference with no incident behind it stays a documented
+convention like the one above. Before writing a new guard, fill in the
+blank "this guard exists because ___ shipped" — if you can't, write docs
+instead.
 
 #### What a `SEED=` replay does and does not reproduce
 
@@ -147,6 +182,22 @@ loading twice appends a second copy of every task's body, so an aborting
 task raises `SystemExit` mid-example on its second pass — and RSpec still
 prints "0 failures" for the run it just cut short. The exit code is the
 verdict, not the summary line.
+
+### Specs that read config/deploy.yml run in a fork too
+
+Every fork edits `config/deploy.yml`: `bin/fork` renames the app and sets
+`RAILS_HOST`, and `bin/deploy-setup` fills in the server. A spec that expects
+the template's untouched file passes here and fails in every fork's CI. So a
+spec checks the script's behaviour against a copy it controls (such as
+`spec/fixtures/files/template_deploy.yml`), and only a check on the template's
+own file is tagged `:template_only`.
+
+`bin/fork-shaped-specs` proves it. It clones the committed tree, runs
+`bin/fork` and `bin/deploy-setup` on the clone the way the quickstart does,
+then runs every spec file that names `deploy.yml` there. CI's
+`fork_shaped_specs` job runs it on every change except a changelog-only one,
+and `test` fails when it fails. Run it locally after changing such a spec;
+commit first, because it clones what is committed. In a fork it does nothing.
 
 ### Reviewed lists behind the guards
 
@@ -244,4 +295,4 @@ The hole is easy to fall into: `assets:clobber` (which `bin/setup` runs delibera
 
 - **[Accessibility](/docs/developer/accessibility)** — how the axe-core AAA checks fit into system specs.
 - **[Architecture](/docs/developer/architecture)** — the tenancy and authorization invariants many of the guard specs enforce.
-- **[Getting started](/docs/developer/getting-started)** — environment setup, including the pieces (`bin/setup`, compiled assets) the guards above assume.
+- **[Local Development](/docs/developer/local-development)** — environment setup, including the pieces (`bin/setup`, compiled assets) the guards above assume.

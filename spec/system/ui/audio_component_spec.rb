@@ -10,9 +10,10 @@ require "rails_helper"
 # default (AA) rule set; the authoritative AAA 7:1 audit is the CI-only
 # wcag2aaa after-hook (spec/support/axe_accessibility.rb).
 RSpec.describe "Audio component accessibility", type: :system do
-  # `let`, not a top-level constant (a constant inside describe leaks to ::SCOPE
-  # and collides across scoped 0b specs).
-  let(:scope) { [ "[data-test='audio']" ] }
+  # Methods, not constants: describe-level constants land on Object (#607/#608).
+  def scope
+    [ "[data-test='audio']" ]
+  end
 
   it "default: native audio controls pass AAA in both themes" do
     visit "/rails/view_components/ui/audio_component/default"
