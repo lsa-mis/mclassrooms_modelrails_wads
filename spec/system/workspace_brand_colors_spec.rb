@@ -1,12 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Workspace pages wear the brand", type: :system do
-  let(:user) { create(:user) }
-  let(:workspace) { create(:workspace, name: "Acme") }
-  let!(:membership) { create(:membership, :owner, user: user, workspace: workspace) }
-
-  before { sign_in_via_form(user) }
-
   def interactive_background
     page.evaluate_script(<<~JS)
       (() => {
@@ -26,6 +20,10 @@ RSpec.describe "Workspace pages wear the brand", type: :system do
   end
 
   it "paints a default-hue workspace's buttons in the brand's interactive color" do
+    user = create(:user)
+    workspace = create(:workspace, name: "Acme")
+    membership = create(:membership, :owner, user: user, workspace: workspace)
+      sign_in_via_form(user)
     visit edit_workspace_path(workspace)
 
     expect(save_identity_background).to eq(interactive_background)
@@ -33,6 +31,10 @@ RSpec.describe "Workspace pages wear the brand", type: :system do
   end
 
   it "paints a custom-hue workspace's buttons in its own hue" do
+    user = create(:user)
+    workspace = create(:workspace, name: "Acme")
+    membership = create(:membership, :owner, user: user, workspace: workspace)
+      sign_in_via_form(user)
     workspace.update!(primary_color: 145)
     visit edit_workspace_path(workspace)
 

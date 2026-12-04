@@ -1,30 +1,19 @@
 require "rails_helper"
 
 RSpec.describe "PATCH /rooms/:id — editor-scoped room edit", type: :request do
-  let(:workspace) { create(:workspace, slug: "rooms-update-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace) }
-  let(:unit) { create(:unit, workspace: workspace) }
-  let(:other_unit) { create(:unit, workspace: workspace) }
-  let!(:room_in_unit) do
-    create(:room, building: building, workspace: workspace, unit: unit,
-           facility_code: "MLB1001", nickname: "Old Name")
-  end
-  let!(:room_other_unit) do
-    create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
-  end
-
   describe "as the room's assigned-unit editor" do
-    let(:editor) { editor_for(unit) }
-
-    before { sign_in(editor) }
-
     it "updates the curated field, silently drops the media param, and audits only the curated change" do
+      workspace = create(:workspace, slug: "rooms-update-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MLB1001", nickname: "Old Name")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      editor = editor_for(unit)
+        sign_in(editor)
       expect {
         patch room_path(room_in_unit), params: {
           room: { nickname: "Aud 3", seating_chart: fixture_file_upload("avatar.png", "image/png") }
@@ -43,6 +32,17 @@ RSpec.describe "PATCH /rooms/:id — editor-scoped room edit", type: :request do
     end
 
     it "is refused the seating chart resource, since media is admin-only" do
+      workspace = create(:workspace, slug: "rooms-update-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MLB1001", nickname: "Old Name")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      editor = editor_for(unit)
+        sign_in(editor)
       expect {
         patch room_seating_chart_path(room_in_unit), params: {
           room: { seating_chart: fixture_file_upload("avatar.png", "image/png") }
@@ -54,6 +54,17 @@ RSpec.describe "PATCH /rooms/:id — editor-scoped room edit", type: :request do
     end
 
     it "denies PATCH on a room outside the editor's assigned unit, with no changes and no ActivityLog" do
+      workspace = create(:workspace, slug: "rooms-update-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MLB1001", nickname: "Old Name")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      editor = editor_for(unit)
+        sign_in(editor)
       expect {
         patch room_path(room_other_unit), params: { room: { nickname: "Hijacked" } }
       }.not_to change(ActivityLog, :count)
@@ -64,6 +75,17 @@ RSpec.describe "PATCH /rooms/:id — editor-scoped room edit", type: :request do
     end
 
     it "renders the curated fields and the media-admin-only hint, but not the media inputs" do
+      workspace = create(:workspace, slug: "rooms-update-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MLB1001", nickname: "Old Name")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      editor = editor_for(unit)
+        sign_in(editor)
       get edit_room_path(room_in_unit)
 
       expect(response).to have_http_status(:ok)
@@ -76,11 +98,18 @@ RSpec.describe "PATCH /rooms/:id — editor-scoped room edit", type: :request do
   end
 
   describe "as an admin" do
-    let(:admin) { membership_with("admin") }
-
-    before { sign_in(admin) }
-
     it "saves the room's own fields through the room, and a seating chart through its own resource" do
+      workspace = create(:workspace, slug: "rooms-update-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MLB1001", nickname: "Old Name")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      admin = membership_with("admin")
+        sign_in(admin)
       patch room_path(room_in_unit), params: {
         room: { nickname: "Aud 3", seating_chart: fixture_file_upload("avatar.png", "image/png") }
       }
@@ -98,6 +127,17 @@ RSpec.describe "PATCH /rooms/:id — editor-scoped room edit", type: :request do
     end
 
     it "renders both the curated fields and the media sections, not the editor hint" do
+      workspace = create(:workspace, slug: "rooms-update-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MLB1001", nickname: "Old Name")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      admin = membership_with("admin")
+        sign_in(admin)
       get edit_room_path(room_in_unit)
 
       expect(response).to have_http_status(:ok)

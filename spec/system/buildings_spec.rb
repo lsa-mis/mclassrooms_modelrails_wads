@@ -12,35 +12,24 @@ RSpec.describe "Buildings", type: :system do
   # axe's 3 AAA-only rules and never exercises baseline rules (label,
   # button-name, image-alt, etc.), tagged wcag2a/wcag2aa. See
   # find_a_room_spec.rb.
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } } }
-
-  let!(:workspace) { create(:workspace, slug: "directory", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:building) { create(:building, name: "Mason Hall", workspace: workspace, abbreviation: "MH") }
-  let!(:floor) { create(:floor, building: building, workspace: workspace, label: "2") }
-  let!(:classroom) do
-    create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MAS1200")
-  end
-
-  let!(:hidden_building) { create(:building, :hidden, workspace: workspace, name: "Old Annex") }
-  let!(:hidden_classroom) { create(:room, building: hidden_building, workspace: workspace) }
-
   # Re-role via Membership rather than a factory trait (no :admin trait on
   # :user — see find_a_room_spec.rb's CORRECTION B comment for why).
-  let(:admin) do
-    user = create(:user)
-    Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
-    user
-  end
-
-  before { sign_in_via_form(admin) }
-
   it "searches, toggles hidden buildings, and opens a building show page, accessibly in both themes" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, name: "Mason Hall", workspace: workspace, abbreviation: "MH")
+    floor = create(:floor, building: building, workspace: workspace, label: "2")
+    classroom = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MAS1200")
+    hidden_building = create(:building, :hidden, workspace: workspace, name: "Old Annex")
+    hidden_classroom = create(:room, building: hidden_building, workspace: workspace)
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit buildings_path
 
     expect(page).to have_selector("h1", text: I18n.t("buildings.index.title"))
@@ -88,6 +77,21 @@ RSpec.describe "Buildings", type: :system do
   # the same full-branch-coverage reasoning spec/system/rooms/edit_spec.rb
   # uses for the room edit page.
   it "renames the nickname, uploads a floor plan for a floor with none, and is accessible with an existing PDF plan present, in both themes" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, name: "Mason Hall", workspace: workspace, abbreviation: "MH")
+    floor = create(:floor, building: building, workspace: workspace, label: "2")
+    classroom = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MAS1200")
+    hidden_building = create(:building, :hidden, workspace: workspace, name: "Old Annex")
+    hidden_classroom = create(:room, building: hidden_building, workspace: workspace)
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     floor_with_pdf_plan = create(:floor, building: building, workspace: workspace, label: "3")
     floor_with_pdf_plan.plan.attach(io: file_fixture("seating_chart.pdf").open,
                                      filename: "floor-3.pdf", content_type: "application/pdf")
@@ -122,6 +126,20 @@ RSpec.describe "Buildings", type: :system do
   end
 
   it "hides a building and unhides it from its page" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, name: "Mason Hall", workspace: workspace, abbreviation: "MH")
+    floor = create(:floor, building: building, workspace: workspace, label: "2")
+    classroom = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MAS1200")
+    hidden_building = create(:building, :hidden, workspace: workspace, name: "Old Annex")
+    hidden_classroom = create(:room, building: hidden_building, workspace: workspace)
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit building_path(building)
 
     accept_confirm(I18n.t("buildings.hide.confirmation")) do

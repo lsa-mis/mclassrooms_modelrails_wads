@@ -10,14 +10,10 @@ require "rails_helper"
 # also un-hides the home_page announcement slot they previously could never
 # reach; the view swaps sign-in CTAs for Find-a-Room ones when authenticated.
 RSpec.describe "GET / landing page", type: :request do
-  let(:workspace) { create(:workspace, slug: "pages-home-workspace", personal: false) }
-
-  before do
+  it "renders for anonymous visitors with sign-in CTAs" do
+    workspace = create(:workspace, slug: "pages-home-workspace", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  it "renders for anonymous visitors with sign-in CTAs" do
     get root_path
 
     expect(response).to have_http_status(:ok)
@@ -25,6 +21,9 @@ RSpec.describe "GET / landing page", type: :request do
   end
 
   it "renders for a signed-in viewer — no redirect — with CTAs into the product" do
+    workspace = create(:workspace, slug: "pages-home-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
     sign_in(membership_with("viewer"))
 
     get root_path
@@ -36,6 +35,9 @@ RSpec.describe "GET / landing page", type: :request do
   end
 
   it "renders for a signed-in admin, same page as everyone" do
+    workspace = create(:workspace, slug: "pages-home-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
     sign_in(membership_with("admin"))
 
     get root_path

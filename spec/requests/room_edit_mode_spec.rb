@@ -1,24 +1,16 @@
 require "rails_helper"
 
 RSpec.describe "Room page view and edit modes", type: :request do
-  let(:workspace) { create(:workspace, slug: "room-edit-mode-spec", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace, name: "Mason Hall") }
-  let(:unit) { create(:unit, workspace: workspace) }
-  let!(:room) do
-    create(:room, building: building, workspace: workspace, unit: unit,
-           facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
-  end
-  let(:admin) { membership_with("admin") }
-  let(:editor) { editor_for(unit) }
-
   describe "viewing (GET /rooms/:id)" do
     it "shows an editor the same page a viewer sees, plus the Edit room link" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      editor = editor_for(unit)
       sign_in(editor)
       get room_path(room)
 
@@ -30,6 +22,13 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "gives a viewer no Edit room link" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
       sign_in(membership_with("viewer"))
       get room_path(room)
 
@@ -37,6 +36,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "marks a hidden room for an admin with the hidden overlay instead of a banner" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      admin = membership_with("admin")
       room.update!(hidden_at: Time.current, hidden_by: admin)
       sign_in(admin)
       get room_path(room)
@@ -49,6 +56,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
 
   describe "editing (GET /rooms/:id/edit)" do
     it "renders the room page in edit mode with the curated fields bound to one form" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      editor = editor_for(unit)
       sign_in(editor)
       get edit_room_path(room)
 
@@ -69,6 +84,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "labels the synced seat count as coming from Facilities" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      editor = editor_for(unit)
       sign_in(editor)
       get edit_room_path(room)
 
@@ -77,6 +100,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "gives the editor the note composer and the admin-managed media hint, but no media controls" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      editor = editor_for(unit)
       attach_panorama!(room)
       sign_in(editor)
       get edit_room_path(room)
@@ -88,6 +119,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "gives an admin the panorama and seating chart editors as dialogs, each with its own form" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      admin = membership_with("admin")
       attach_panorama!(room)
       sign_in(admin)
       get edit_room_path(room)
@@ -99,6 +138,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "tells an admin that a room outside the Facilities feed isn't listed, whatever the switch says" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      admin = membership_with("admin")
       room.update!(in_feed: false)
       sign_in(admin)
       get edit_room_path(room)
@@ -108,6 +155,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "docks a labelled media strip to the top of the stage for an admin" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      admin = membership_with("admin")
       attach_panorama!(room)
       create(:media_asset, owner: room, workspace: workspace, position: 1)
       sign_in(admin)
@@ -126,6 +181,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "docks the strip to the empty band, with add buttons, when the room has no media" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      admin = membership_with("admin")
       sign_in(admin)
       get edit_room_path(room)
 
@@ -136,6 +199,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "gives an editor the same strip, holding the admin-managed note instead of buttons" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      editor = editor_for(unit)
       attach_panorama!(room)
       sign_in(editor)
       get edit_room_path(room)
@@ -147,6 +218,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "leaves the view page without a media strip" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      admin = membership_with("admin")
       attach_panorama!(room)
       sign_in(admin)
       get room_path(room)
@@ -156,6 +235,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "gives an admin the add-media affordances on a room with no media" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      admin = membership_with("admin")
       sign_in(admin)
       get edit_room_path(room)
 
@@ -170,6 +257,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "re-renders the room page in edit mode and reopens the seating chart dialog when its upload fails" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      admin = membership_with("admin")
       sign_in(admin)
       patch room_seating_chart_path(room), params: { room: { seating_chart: stray_upload } }
 
@@ -180,6 +275,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "reports a stale gallery row inside the reopened photos sheet" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      admin = membership_with("admin")
       sign_in(admin)
       patch room_gallery_path(room), params: { room: { gallery_attributes: { "0" => { id: "999999", position: "1" } } } }
 
@@ -189,6 +292,14 @@ RSpec.describe "Room page view and edit modes", type: :request do
     end
 
     it "reopens the panorama dialog when a panorama upload fails" do
+      workspace = create(:workspace, slug: "room-edit-mode-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      unit = create(:unit, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, unit: unit,
+             facility_code: "MAS1401", instructional_seat_count: 45, ada_seat_count: 2)
+      admin = membership_with("admin")
       sign_in(admin)
       patch room_panorama_path(room), params: { room: { panorama: stray_upload } }
 

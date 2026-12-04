@@ -1,20 +1,14 @@
 require "rails_helper"
 
 RSpec.describe "Saving a room media dialog in place", type: :request do
-  let(:workspace) { create(:workspace, slug: "room-media-inplace-spec", personal: false) }
-
-  before do
+  it "closes the panorama dialog, refreshes the media in place and says it saved" do
+    workspace = create(:workspace, slug: "room-media-inplace-spec", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace) }
-  let!(:room) { create(:room, building: building, workspace: workspace, facility_code: "MAS1401") }
-  let(:turbo) { { "Accept" => "text/vnd.turbo-stream.html, text/html" } }
-
-  before { sign_in(membership_with("admin")) }
-
-  it "closes the panorama dialog, refreshes the media in place and says it saved" do
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, facility_code: "MAS1401")
+    turbo = { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      sign_in(membership_with("admin"))
     attach_panorama!(room)
 
     patch room_panorama_path(room), params: { room: { panorama_alt: "Tiered lecture hall" } }, headers: turbo
@@ -33,6 +27,13 @@ RSpec.describe "Saving a room media dialog in place", type: :request do
   end
 
   it "renders the seating chart dialog closed in the refreshed documents card" do
+    workspace = create(:workspace, slug: "room-media-inplace-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, facility_code: "MAS1401")
+    turbo = { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      sign_in(membership_with("admin"))
     patch room_seating_chart_path(room), params: { room: { seating_chart: fixture_file_upload("seating_chart.pdf", "application/pdf") } },
                            headers: turbo
 
@@ -43,6 +44,13 @@ RSpec.describe "Saving a room media dialog in place", type: :request do
   end
 
   it "closes the photos dialog and rebuilds it with what was saved" do
+    workspace = create(:workspace, slug: "room-media-inplace-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, facility_code: "MAS1401")
+    turbo = { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      sign_in(membership_with("admin"))
     photo = create(:media_asset, owner: room, workspace: workspace, position: 1)
 
     patch room_gallery_path(room), params: { room: { gallery_attributes: {
@@ -57,6 +65,12 @@ RSpec.describe "Saving a room media dialog in place", type: :request do
   end
 
   it "returns to the edit page, not view mode, when the save isn't a Turbo request" do
+    workspace = create(:workspace, slug: "room-media-inplace-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, facility_code: "MAS1401")
+      sign_in(membership_with("admin"))
     attach_panorama!(room)
 
     patch room_panorama_path(room), params: { room: { panorama_alt: "Tiered lecture hall" } }
@@ -66,6 +80,13 @@ RSpec.describe "Saving a room media dialog in place", type: :request do
   end
 
   it "still returns to view mode after saving the room's own fields" do
+    workspace = create(:workspace, slug: "room-media-inplace-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, facility_code: "MAS1401")
+    turbo = { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      sign_in(membership_with("admin"))
     patch room_path(room), params: { room: { nickname: "The Big One" } }, headers: turbo
 
     expect(response).to redirect_to(room_path(room))
@@ -73,6 +94,13 @@ RSpec.describe "Saving a room media dialog in place", type: :request do
   end
 
   it "keeps a rejected media save on the edit page with its error" do
+    workspace = create(:workspace, slug: "room-media-inplace-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, facility_code: "MAS1401")
+    turbo = { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      sign_in(membership_with("admin"))
     patch room_panorama_path(room), params: { room: { panorama: fixture_file_upload("seating_chart.pdf", "application/pdf") } },
                            headers: turbo
 

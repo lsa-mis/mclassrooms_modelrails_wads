@@ -11,51 +11,31 @@ RSpec.describe "Filters glossary", type: :system do
   #
   # Full conformance set (A + AA + AAA) — see find_a_room_spec.rb's comment
   # for why wcag2aaa alone is not enough.
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } } }
-
-  let!(:workspace) { create(:workspace, slug: "directory", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:building) { create(:building, workspace: workspace) }
-  let!(:room) { create(:room, building: building, workspace: workspace) }
-
   # Normalization-stable short_codes (lowercase, no punctuation) for the two
   # entries that need a CharacteristicDisplayRule to actually apply: only the
   # phase-2 sync normalizes RoomCharacteristic.short_code, not the model
   # itself, while CharacteristicDisplayRule force-normalizes on save — so an
   # already-normalized literal is required on BOTH sides for the short_code
   # join to hit.
-  let!(:whiteboard) do
-    create(:room_characteristic, room: room, short_code: "whiteboard", description: "Media: Whiteboard",
-           long_description: "A standard wall-mounted whiteboard.")
-  end
-  let!(:internal_only) do
-    create(:room_characteristic, room: room, short_code: "internalonly", description: "Media: Internal Only",
-           long_description: "Not shown in the filter form, tracked for internal reference only.")
-  end
-  let!(:internal_only_rule) do
-    create(:characteristic_display_rule, workspace: workspace, short_code: "internalonly", filterable: false)
-  end
-  let!(:projector) do
-    create(:room_characteristic, room: room, short_code: "projector", description: "Media: Projector",
-           long_description: "A ceiling-mounted projector with HDMI input.")
-  end
-  let!(:team_pods) do
-    create(:room_characteristic, room: room, short_code: "tbl", description: "Seating: Team Pods",
-           long_description: "Modular table pods designed for team-based learning activities.")
-  end
-  let!(:team_learning_rule) do
-    create(:characteristic_display_rule, workspace: workspace, short_code: "tbl", team_learning: true)
-  end
-
-  let(:user) { create(:user) }
-  before { sign_in_via_form(user) }
-
   it "groups characteristics by category, alphabetizes entries, honors team_learning, includes filterable:false, and shows long descriptions" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace)
+    whiteboard = create(:room_characteristic, room: room, short_code: "whiteboard", description: "Media: Whiteboard",
+           long_description: "A standard wall-mounted whiteboard.")
+    internal_only = create(:room_characteristic, room: room, short_code: "internalonly", description: "Media: Internal Only",
+           long_description: "Not shown in the filter form, tracked for internal reference only.")
+    internal_only_rule = create(:characteristic_display_rule, workspace: workspace, short_code: "internalonly", filterable: false)
+    projector = create(:room_characteristic, room: room, short_code: "projector", description: "Media: Projector",
+           long_description: "A ceiling-mounted projector with HDMI input.")
+    team_pods = create(:room_characteristic, room: room, short_code: "tbl", description: "Seating: Team Pods",
+           long_description: "Modular table pods designed for team-based learning activities.")
+    team_learning_rule = create(:characteristic_display_rule, workspace: workspace, short_code: "tbl", team_learning: true)
+    user = create(:user)
+      sign_in_via_form(user)
     visit filters_glossary_path
 
     expect(page).to have_css("h2", text: "Media")

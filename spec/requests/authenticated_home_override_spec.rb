@@ -9,13 +9,6 @@ require "rails_helper"
 # spec/requests/authenticated_landing_spec.rb and stays intact: the test env
 # runs the :personal posture, where this override falls back to root.
 RSpec.describe "Post-sign-in destination (fork seam override)", type: :request do
-  let(:workspace) { create(:workspace, slug: "auth-home-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
   # A real authentication request (not the sign_in helper's session shortcut)
   # so the redirect exercises after_authentication_url end-to-end.
   def password_sign_in(user)
@@ -23,12 +16,18 @@ RSpec.describe "Post-sign-in destination (fork seam override)", type: :request d
   end
 
   it "drops a viewer into Find a Room" do
+    workspace = create(:workspace, slug: "auth-home-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
     password_sign_in(membership_with("viewer"))
 
     expect(response).to redirect_to(find_a_room_url)
   end
 
   it "keeps an admin on the landing page" do
+    workspace = create(:workspace, slug: "auth-home-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
     password_sign_in(membership_with("admin"))
 
     expect(response).to redirect_to(root_url)
@@ -38,6 +37,9 @@ RSpec.describe "Post-sign-in destination (fork seam override)", type: :request d
   # sends the user to the landing instead of chaining a redirect through
   # /find-a-room and back.
   it "falls back to the landing when the shared workspace is suspended" do
+    workspace = create(:workspace, slug: "auth-home-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
     viewer = membership_with("viewer")
     workspace.update!(suspended_at: Time.current)
 
@@ -47,6 +49,9 @@ RSpec.describe "Post-sign-in destination (fork seam override)", type: :request d
   end
 
   it "still honors a saved return_to over the product default" do
+    workspace = create(:workspace, slug: "auth-home-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
     viewer = membership_with("viewer")
     get edit_settings_profile_path
     expect(response).to redirect_to(new_session_path)

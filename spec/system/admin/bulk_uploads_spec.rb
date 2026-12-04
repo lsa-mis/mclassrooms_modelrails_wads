@@ -15,27 +15,19 @@ RSpec.describe "Admin bulk uploads", type: :system do
   # axe's 3 AAA-only rules and never exercises baseline rules (label,
   # button-name, image-alt, etc.), tagged wcag2a/wcag2aa. See
   # find_a_room_spec.rb.
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } } }
-
-  let!(:workspace) { create(:workspace, slug: "directory", personal: false) }
-
-  before do
+  it "drops files, reviews the matched/unmatched split, commits, and is accessible in both themes" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "directory", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:building) { create(:building, workspace: workspace, name: "Mary Lou Building") }
-  let!(:room) { create(:room, building: building, workspace: workspace, facility_code: "MLB1200") }
-
-  let(:admin) do
-    user = create(:user)
-    Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
-    user
-  end
-
-  before { sign_in_via_form(admin) }
-
-  it "drops files, reviews the matched/unmatched split, commits, and is accessible in both themes" do
+    building = create(:building, workspace: workspace, name: "Mary Lou Building")
+    room = create(:room, building: building, workspace: workspace, facility_code: "MLB1200")
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit new_admin_bulk_upload_path
 
     expect(page).to have_selector("h1", text: I18n.t("admin.bulk_uploads.new.title"))

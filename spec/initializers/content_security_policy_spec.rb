@@ -116,15 +116,15 @@ end
 # (and all other controllers) do nothing. This was invisible to the suite
 # because CSP runs report-only in test.
 RSpec.describe "CSP nonce generator" do
-  let(:generator) { Rails.application.config.content_security_policy_nonce_generator }
-
   it "returns a non-blank nonce even when the request has no session id yet" do
+    generator = Rails.application.config.content_security_policy_nonce_generator
     request = double("request", session: double("session", id: nil))
 
     expect(generator.call(request)).to be_present
   end
 
   it "reuses the session id as the nonce once a session exists" do
+    generator = Rails.application.config.content_security_policy_nonce_generator
     request = double("request", session: double("session", id: "sess-abc123"))
 
     expect(generator.call(request)).to eq("sess-abc123")

@@ -2,9 +2,8 @@ require "rails_helper"
 
 RSpec.describe UmApiCredentials do
   describe ".install!" do
-    let(:env) { {} }
-
     it "bridges the legacy buildings_* credential keys into UM_API_* ENV, with URL defaults" do
+      env = {}
       creds = { buildings_client_id: "cid", buildings_client_secret: "csecret" }
 
       described_class.install!(credentials: creds, env: env)
@@ -16,6 +15,7 @@ RSpec.describe UmApiCredentials do
     end
 
     it "prefers scope-neutral client_id/client_secret over the legacy buildings_* keys" do
+      env = {}
       creds = { client_id: "new", buildings_client_id: "old",
                 client_secret: "ns", buildings_client_secret: "os" }
 
@@ -26,6 +26,7 @@ RSpec.describe UmApiCredentials do
     end
 
     it "never overrides an explicit ENV value (a dev .env / Kamal secret wins)" do
+      env = {}
       env["UM_API_CLIENT_ID"] = "from_env"
       env["UM_API_BASE_URL"] = "https://override.example"
 
@@ -36,6 +37,7 @@ RSpec.describe UmApiCredentials do
     end
 
     it "uses token_url/base_url from credentials when they are provided" do
+      env = {}
       creds = { buildings_client_id: "x", buildings_client_secret: "y",
                 token_url: "https://t.example/token", base_url: "https://b.example/api" }
 
@@ -46,11 +48,13 @@ RSpec.describe UmApiCredentials do
     end
 
     it "no-ops when no um_api credentials are configured" do
+      env = {}
       expect { described_class.install!(credentials: nil, env: env) }.not_to raise_error
       expect(env).to be_empty
     end
 
     it "does not set a client key whose credential value is blank" do
+      env = {}
       described_class.install!(credentials: { buildings_client_id: "" }, env: env)
 
       expect(env).not_to have_key("UM_API_CLIENT_ID")

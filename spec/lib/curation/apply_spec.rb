@@ -7,13 +7,11 @@ require "rails_helper"
 # examples below are the shared reference spec both phases hold to, copied
 # verbatim from planning/plans/phase-5-curation-roles.md Task 2.
 RSpec.describe Curation::Apply do
-  let(:workspace) { create(:workspace) }
-  let(:actor) { create(:user) }
-  let(:room) { create(:room, nickname: "Old") }
-
-  before { Current.workspace = workspace }
-
   it "applies the change and writes the audit row with a before_after payload" do
+    workspace = create(:workspace)
+    actor = create(:user)
+    room = create(:room, nickname: "Old")
+      Current.workspace = workspace
     result = described_class.call(record: room, actor: actor, action: "room.updated",
                                   attributes: { nickname: "Aud 3" })
     expect(result).to be_success
@@ -25,6 +23,10 @@ RSpec.describe Curation::Apply do
   end
 
   it "rolls back the audit row when the record write fails" do
+    workspace = create(:workspace)
+    actor = create(:user)
+    room = create(:room, nickname: "Old")
+      Current.workspace = workspace
     allow(room).to receive(:save!).and_raise(ActiveRecord::RecordInvalid.new(room))
     # `actor` (a User) onboards a personal workspace + owner Membership on
     # creation (default :personal tenancy posture) — both Trackable, so
@@ -42,6 +44,10 @@ RSpec.describe Curation::Apply do
   end
 
   it "rolls back the record change when the audit write fails" do
+    workspace = create(:workspace)
+    actor = create(:user)
+    room = create(:room, nickname: "Old")
+      Current.workspace = workspace
     allow(ActivityLog).to receive(:create!)
       .and_raise(ActiveRecord::RecordInvalid.new(ActivityLog.new))
     result = described_class.call(record: room, actor: actor, action: "room.updated",
@@ -51,6 +57,9 @@ RSpec.describe Curation::Apply do
   end
 
   it "supports a block for destroys and snapshots the full record as 'before'" do
+    workspace = create(:workspace)
+    actor = create(:user)
+      Current.workspace = workspace
     note = create(:note)
     result = described_class.call(record: note, actor: actor, action: "note.destroyed") { |r| r.destroy! }
     expect(note).to be_destroyed
@@ -65,6 +74,10 @@ RSpec.describe Curation::Apply do
     # Force room/actor materialization before measuring — see the note above
     # test 2 on why an unforced `actor` first-reference inside the counting
     # block would pollute the delta with its own onboarding ActivityLog rows.
+    workspace = create(:workspace)
+    actor = create(:user)
+    room = create(:room, nickname: "Old")
+      Current.workspace = workspace
     room
     actor
     expect {
@@ -85,6 +98,10 @@ RSpec.describe Curation::Apply do
   # observed empty shape and, defensively, that the persisted column contains
   # none of the fixture's raw bytes.
   it "does not record blob bytes when assigning an attachment" do
+    workspace = create(:workspace)
+    actor = create(:user)
+    room = create(:room, nickname: "Old")
+      Current.workspace = workspace
     fixture = Rails.root.join("spec/fixtures/files/avatar.png")
     blob = ActiveStorage::Blob.create_and_upload!(
       io: File.open(fixture), filename: "avatar.png", content_type: "image/png"
@@ -107,6 +124,8 @@ RSpec.describe Curation::Apply do
   # Curation::Apply is the sole audit writer for these models — none of them
   # may also include Trackable, or every mutation would double-log.
   it "keeps every curation model free of Trackable (Apply is their sole audit writer)" do
+    workspace = create(:workspace)
+      Current.workspace = workspace
     curation_models = [ Room, Building, Note, Announcement, EditorAssignment, Floor, MediaAsset ]
     tracked = curation_models.select { |klass| klass.include?(Trackable) }
     expect(tracked).to be_empty

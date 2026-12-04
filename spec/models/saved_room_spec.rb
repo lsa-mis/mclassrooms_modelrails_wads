@@ -3,12 +3,11 @@ require "rails_helper"
 # Saved rooms (shortlist): a user bookmarks rooms from the directory to
 # return to later. Pure join — user ↔ room, workspace-scoped via Tenanted.
 RSpec.describe SavedRoom do
-  let(:workspace) { create(:workspace) }
-  let(:building)  { create(:building, workspace: workspace) }
-  let(:room)      { create(:room, building: building, workspace: workspace) }
-  let(:user)      { create(:user) }
-
   it "saves a room once per user" do
+    workspace = create(:workspace)
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace)
+    user = create(:user)
     described_class.create!(user: user, room: room, workspace: workspace)
     dup = described_class.new(user: user, room: room, workspace: workspace)
 
@@ -17,6 +16,10 @@ RSpec.describe SavedRoom do
   end
 
   it "allows different users to save the same room" do
+    workspace = create(:workspace)
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace)
+    user = create(:user)
     described_class.create!(user: user, room: room, workspace: workspace)
     other = create(:user)
 
@@ -24,6 +27,10 @@ RSpec.describe SavedRoom do
   end
 
   it "is destroyed with its room" do
+    workspace = create(:workspace)
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace)
+    user = create(:user)
     saved = described_class.create!(user: user, room: room, workspace: workspace)
     room.destroy!
 
