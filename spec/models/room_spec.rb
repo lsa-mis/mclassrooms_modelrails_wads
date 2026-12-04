@@ -1,8 +1,7 @@
 require "rails_helper"
 
 RSpec.describe Room, type: :model do
-  let(:record) { create(:room) }
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :room
 
   it "requires a unique rmrecnbr" do
     expect(build(:room, rmrecnbr: create(:room).rmrecnbr)).not_to be_valid

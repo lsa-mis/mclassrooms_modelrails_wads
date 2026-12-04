@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe SyncRun, type: :model do
-  let(:record) { create(:sync_run) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :sync_run
 
   describe "status enum" do
     it "defaults to running" do

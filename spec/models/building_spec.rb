@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe Building, type: :model do
-  let(:record) { create(:building) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :building
 
   describe "validations" do
     it "requires bldrecnbr" do

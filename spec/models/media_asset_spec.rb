@@ -3,9 +3,7 @@ require "rails_helper"
 RSpec.describe MediaAsset do
   let(:workspace) { create(:workspace) }
   let(:room) { create(:room, workspace: workspace) }
-  let(:record) { create(:media_asset) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :media_asset
 
   it "belongs to any owner polymorphically and is tenanted" do
     asset = create(:media_asset, owner: room, workspace: workspace)

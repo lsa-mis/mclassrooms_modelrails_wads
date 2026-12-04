@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe Unit, type: :model do
-  let(:record) { create(:unit) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :unit
 
   describe "validations" do
     it "requires department_group" do
@@ -30,7 +28,8 @@ RSpec.describe Unit, type: :model do
 
   describe "#display_name" do
     it "returns the UnitDisplayName override when one exists for the department_group" do
-      unit = create(:unit, workspace: record.workspace, department_group: "DEPT_GROUP_OVERRIDE", description: "Raw description")
+      workspace = create(:workspace)
+      unit = create(:unit, workspace: workspace, department_group: "DEPT_GROUP_OVERRIDE", description: "Raw description")
       create(:unit_display_name, workspace: unit.workspace, department_group: "DEPT_GROUP_OVERRIDE", display_name: "Nice Name")
 
       expect(unit.display_name).to eq("Nice Name")

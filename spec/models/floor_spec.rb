@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe Floor, type: :model do
-  let(:record) { create(:floor) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :floor
 
   describe "validations" do
     it "requires a label" do

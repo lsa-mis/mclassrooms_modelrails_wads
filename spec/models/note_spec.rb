@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe Note, type: :model do
-  let(:record) { create(:note) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :note
 
   describe "polymorphic notable" do
     it "can belong to a Room" do

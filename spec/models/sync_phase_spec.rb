@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe SyncPhase, type: :model do
-  let(:record) { create(:sync_phase) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :sync_phase
 
   describe "associations" do
     it "requires a sync_run" do

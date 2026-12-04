@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe AvailabilityBlock, type: :model do
-  let(:record) { create(:availability_block) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :availability_block
 
   describe "schema (D11 — details-free structural guarantee)" do
     it "has no columns beyond the infrastructure needed to show busy/free state" do

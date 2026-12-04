@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe Announcement, type: :model do
-  let(:record) { create(:announcement) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :announcement
 
   describe "validations" do
     it "requires a slot" do
