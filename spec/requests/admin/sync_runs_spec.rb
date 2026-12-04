@@ -1,15 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "Admin sync runs", type: :request do
-  let(:workspace) { create(:workspace, slug: "sync-runs-workspace", personal: false) }
-  let(:unit) { create(:unit, workspace:) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  def run_with_phases(status:, started_at:, phases: {})
+  def run_with_phases(workspace:, status:, started_at:, phases: {})
     create(:sync_run, workspace:, status:, started_at:, finished_at: (started_at + 20.minutes unless status == :running)).tap do |run|
       phases.each { |key, phase_status| create(:sync_phase, sync_run: run, key:, status: phase_status, counters: { "created" => 3, "api_calls" => 12 }) }
     end
@@ -17,9 +9,13 @@ RSpec.describe "Admin sync runs", type: :request do
 
   describe "GET /admin/sync_runs" do
     it "shows an editor the latest run, the fourteen most recent runs, and the inventory, with no controls" do
+      workspace = create(:workspace, slug: "sync-runs-workspace", personal: false)
+      unit = create(:unit, workspace:)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
       sign_in(editor_for(unit))
-      16.times { |i| run_with_phases(status: :succeeded, started_at: (i + 1).days.ago) }
-      run_with_phases(status: :failed, started_at: 1.hour.ago)
+      16.times { |i| run_with_phases(workspace:, status: :succeeded, started_at: (i + 1).days.ago) }
+      run_with_phases(workspace:, status: :failed, started_at: 1.hour.ago)
       create(:room, building: create(:building, workspace:), workspace:)
 
       get admin_sync_runs_path
@@ -34,6 +30,7 @@ RSpec.describe "Admin sync runs", type: :request do
     end
 
     it "points an operator who is also an admin to the controls" do
+      workspace = stub_shared_workspace("sync-runs-workspace")
       admin = membership_with("admin")
       Operatorship.grant!(user: admin)
       sign_in(admin)
@@ -44,6 +41,7 @@ RSpec.describe "Admin sync runs", type: :request do
     end
 
     it "says so when no sync has run yet" do
+      workspace = stub_shared_workspace("sync-runs-workspace")
       sign_in(membership_with("admin"))
 
       get admin_sync_runs_path
@@ -52,6 +50,7 @@ RSpec.describe "Admin sync runs", type: :request do
     end
 
     it "refuses a viewer" do
+      workspace = stub_shared_workspace("sync-runs-workspace")
       sign_in(membership_with("viewer"))
 
       get admin_sync_runs_path
@@ -63,8 +62,9 @@ RSpec.describe "Admin sync runs", type: :request do
 
   describe "GET /admin/sync_runs/:id" do
     it "shows one card per phase in pipeline order" do
+      workspace = stub_shared_workspace("sync-runs-workspace")
       sign_in(membership_with("admin"))
-      run = run_with_phases(status: :failed, started_at: 1.hour.ago,
+      run = run_with_phases(workspace:, status: :failed, started_at: 1.hour.ago,
                             phases: { "rooms" => :failed, "campuses" => :succeeded, "buildings" => :succeeded })
 
       get admin_sync_run_path(run)
@@ -74,6 +74,7 @@ RSpec.describe "Admin sync runs", type: :request do
     end
 
     it "does not show another workspace's run" do
+      workspace = stub_shared_workspace("sync-runs-workspace")
       sign_in(membership_with("admin"))
 
       get admin_sync_run_path(create(:sync_run))

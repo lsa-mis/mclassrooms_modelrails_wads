@@ -1,12 +1,6 @@
 require "rails_helper"
 
-# MiClassrooms Phase 4 Task 8 (Brief §5.3, §14.1): the admin Buildings
-# section — index (FTS5 search over name/nickname/abbreviation, hidden
-# toggle, pagination) and show (floors + read-only notes), both admin-only
-# end to end (BuildingPolicy). Mirrors spec/requests/rooms_spec.rb's tenancy
-# setup: shared-posture stub + workspace-scoped fixtures + sign_in, and reuses
-# the "an admin-only action" shared example (spec/support/shared_examples/
-# admin_only_action.rb) introduced by Task 7's room-edit spec.
+# Buildings requests: viewer-visible page, admin controls gated within it.
 RSpec.describe "GET /buildings", type: :request do
   let(:workspace) { create(:workspace, slug: "buildings-spec-workspace", personal: false) }
 
@@ -255,11 +249,9 @@ RSpec.describe "GET /buildings/:id", type: :request do
     end
 
     describe "on a HIDDEN building" do
-      it_behaves_like "an admin-only action" do
-        let(:building) { create(:building, :hidden, workspace: workspace, name: "Hidden Hall") }
-        let(:actor) { membership_with("viewer") }
-        let(:http_method) { :get }
-        let(:request_path) { building_path(building) }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        hidden = create(:building, :hidden, workspace: workspace, name: "Hidden Hall")
+        expect_admin_only_denial(membership_with("viewer"), :get, building_path(hidden))
       end
     end
   end
@@ -416,10 +408,9 @@ RSpec.describe "GET /buildings/:id/edit", type: :request do
   let!(:classroom) { create(:room, building: building, workspace: workspace) }
 
   describe "as a non-admin viewer" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :get }
-      let(:request_path) { edit_building_path(building) }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :get, edit_building_path(building))
     end
   end
 
@@ -455,11 +446,9 @@ RSpec.describe "PATCH /buildings/:id", type: :request do
   let!(:classroom) { create(:room, building: building, workspace: workspace) }
 
   describe "as a non-admin viewer" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :patch }
-      let(:request_path) { building_path(building) }
-      let(:request_params) { { building: { nickname: "Should not apply" } } }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :patch, building_path(building), { building: { nickname: "Should not apply" } })
     end
   end
 

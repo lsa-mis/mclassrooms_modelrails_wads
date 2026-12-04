@@ -1,10 +1,6 @@
 require "rails_helper"
 
-# MiClassrooms Phase 5 Task 5 (Brief §14.1): building hide/unhide — admin-only
-# both ways (BuildingPolicy#hide?/#unhide? are both `grant.admin?`, unlike
-# Room's one-way editor posture). Mirrors spec/requests/buildings_spec.rb's
-# tenancy setup (shared-posture stub + workspace-scoped fixtures + sign_in)
-# and reuses the "an admin-only action" shared example for the denial case.
+# Hiding and unhiding a building; admin-only.
 RSpec.describe "Building visibility (hide/unhide)", type: :request do
   let(:workspace) { create(:workspace, slug: "building-visibility-spec-workspace", personal: false) }
 
@@ -69,10 +65,9 @@ RSpec.describe "Building visibility (hide/unhide)", type: :request do
   end
 
   describe "as a non-admin viewer" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :post }
-      let(:request_path) { building_hiding_path(building) }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :post, building_hiding_path(building))
     end
 
     it "denies unhide too, and writes no ActivityLog" do

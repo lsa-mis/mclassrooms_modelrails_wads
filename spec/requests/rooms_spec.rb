@@ -812,10 +812,9 @@ RSpec.describe "GET /rooms/:id/edit", type: :request do
   let!(:room) { create(:room, building: building, workspace: workspace, facility_code: "MLB1001") }
 
   describe "as a non-admin viewer" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :get }
-      let(:request_path) { edit_room_path(room) }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :get, edit_room_path(room))
     end
   end
 
@@ -867,11 +866,9 @@ RSpec.describe "PATCH /rooms/:id", type: :request do
   end
 
   describe "as a non-admin viewer" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :patch }
-      let(:request_path) { room_path(room) }
-      let(:request_params) { { room: { nickname: "Should not apply" } } }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :patch, room_path(room), { room: { nickname: "Should not apply" } })
     end
   end
 
