@@ -13,29 +13,21 @@ require "rails_helper"
 # helpers.
 RSpec.describe "Notes", type: :request do
   include ActionView::RecordIdentifier
-  let(:workspace) { create(:workspace, slug: "notes-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
   def note_params_for(notable, **overrides)
     { notable_type: notable.class.name, notable_id: notable.id, body: "A note body", alert: "0" }.merge(overrides)
   end
 
-  let(:building) { create(:building, workspace: workspace) }
-  let(:unit) { create(:unit, workspace: workspace) }
-  let(:other_unit) { create(:unit, workspace: workspace) }
-  let!(:room_in_unit) { create(:room, building: building, workspace: workspace, unit: unit) }
-  let!(:room_other_unit) { create(:room, building: building, workspace: workspace, unit: other_unit) }
-
   describe "POST /notes" do
     context "as an admin" do
-      let(:admin) { membership_with("admin") }
-      before { sign_in(admin) }
-
       it "creates a note on a room, audits note.created via Curation::Apply, and resets the form without inserting the note" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        admin = membership_with("admin")
+          sign_in(admin)
         expect {
           post notes_path, params: { note: note_params_for(room_in_unit) }, as: :turbo_stream
         }.to change(ActivityLog, :count).by(1).and change(Note, :count).by(1)
@@ -54,6 +46,14 @@ RSpec.describe "Notes", type: :request do
       end
 
       it "creates a note on a building (admin-only, interpretation 2)" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        admin = membership_with("admin")
+          sign_in(admin)
         expect {
           post notes_path, params: { note: note_params_for(building) }, as: :turbo_stream
         }.to change(ActivityLog, :count).by(1)
@@ -63,6 +63,14 @@ RSpec.describe "Notes", type: :request do
       end
 
       it "creates a reply to a root note" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        admin = membership_with("admin")
+          sign_in(admin)
         root = create(:note, notable: room_in_unit, workspace: workspace)
 
         expect {
@@ -74,6 +82,14 @@ RSpec.describe "Notes", type: :request do
       end
 
       it "rejects a reply-to-a-reply with 422 (Note#parent_must_be_root)" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        admin = membership_with("admin")
+          sign_in(admin)
         root = create(:note, notable: room_in_unit, workspace: workspace)
         reply = create(:note, notable: room_in_unit, workspace: workspace, parent: root)
 
@@ -85,6 +101,14 @@ RSpec.describe "Notes", type: :request do
       end
 
       it "re-renders the create form in place with the body error and the alert choice kept" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        admin = membership_with("admin")
+          sign_in(admin)
         expect {
           post notes_path, params: { note: note_params_for(room_in_unit, body: "", alert: "1") }, as: :turbo_stream
         }.not_to change(Note, :count)
@@ -98,10 +122,15 @@ RSpec.describe "Notes", type: :request do
     end
 
     context "as the room's assigned-unit editor" do
-      let(:editor) { editor_for(unit) }
-      before { sign_in(editor) }
-
       it "creates a note on their own unit's room" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        editor = editor_for(unit)
+          sign_in(editor)
         expect {
           post notes_path, params: { note: note_params_for(room_in_unit) }, as: :turbo_stream
         }.to change(ActivityLog, :count).by(1)
@@ -111,6 +140,14 @@ RSpec.describe "Notes", type: :request do
       end
 
       it "is denied creating a note on a building" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        editor = editor_for(unit)
+          sign_in(editor)
         expect {
           post notes_path, params: { note: note_params_for(building) }
         }.not_to change(ActivityLog, :count)
@@ -119,6 +156,14 @@ RSpec.describe "Notes", type: :request do
       end
 
       it "is denied creating a note on another unit's room" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        editor = editor_for(unit)
+          sign_in(editor)
         expect {
           post notes_path, params: { note: note_params_for(room_other_unit) }
         }.not_to change(ActivityLog, :count)
@@ -128,10 +173,15 @@ RSpec.describe "Notes", type: :request do
     end
 
     context "as a viewer" do
-      let(:viewer) { membership_with("viewer") }
-      before { sign_in(viewer) }
-
       it "is denied creating a note" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        viewer = membership_with("viewer")
+          sign_in(viewer)
         expect {
           post notes_path, params: { note: note_params_for(room_in_unit) }
         }.not_to change(ActivityLog, :count)
@@ -154,10 +204,15 @@ RSpec.describe "Notes", type: :request do
   # on the div only now, and the reset stream `update`s the div's inner
   # content instead of replacing the div itself.
   describe "GET /rooms/:id/edit (inline authoring form ids)" do
-    let(:editor) { editor_for(unit) }
-    before { sign_in(editor) }
-
     it "renders the create-note form's DOM id exactly once" do
+      workspace = stub_shared_workspace("notes-spec-workspace")
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+      editor = editor_for(unit)
+        sign_in(editor)
       get edit_room_path(room_in_unit)
 
       expect(response).to have_http_status(:ok)
@@ -167,6 +222,14 @@ RSpec.describe "Notes", type: :request do
     end
 
     it "resets the create form via turbo_stream.update (not .replace), so the wrapper survives for a second submit" do
+      workspace = stub_shared_workspace("notes-spec-workspace")
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+      editor = editor_for(unit)
+        sign_in(editor)
       new_note_id = ActionView::RecordIdentifier.dom_id(room_in_unit, :new_note)
 
       post notes_path, params: { note: note_params_for(room_in_unit) }, as: :turbo_stream
@@ -196,6 +259,14 @@ RSpec.describe "Notes", type: :request do
     # AAA). This spec fails pre-fix (all 3 ids collapse to 1 unique value)
     # and passes once each context's field id is made unique.
     it "gives the create, edit, and reply forms distinct Lexxy body-field ids (I-1)" do
+      workspace = stub_shared_workspace("notes-spec-workspace")
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+      editor = editor_for(unit)
+        sign_in(editor)
       create(:note, notable: room_in_unit, workspace: workspace)
 
       get edit_room_path(room_in_unit)
@@ -211,13 +282,17 @@ RSpec.describe "Notes", type: :request do
   end
 
   describe "PATCH /notes/:id" do
-    let!(:note) { create(:note, notable: room_in_unit, workspace: workspace) }
-
     context "as an admin" do
-      let(:admin) { membership_with("admin") }
-      before { sign_in(admin) }
-
       it "updates the note, audits note.updated, and responds with a toast only (no note markup)" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        note = create(:note, notable: room_in_unit, workspace: workspace)
+        admin = membership_with("admin")
+          sign_in(admin)
         expect {
           patch note_path(note), params: { note: { body: "Updated by admin" } }, as: :turbo_stream
         }.to change(ActivityLog, :count).by(1)
@@ -233,6 +308,15 @@ RSpec.describe "Notes", type: :request do
       end
 
       it "re-renders the edit form in place with the body error when the update is invalid" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        note = create(:note, notable: room_in_unit, workspace: workspace)
+        admin = membership_with("admin")
+          sign_in(admin)
         expect {
           patch note_path(note), params: { note: { body: "" } }, as: :turbo_stream
         }.not_to change(ActivityLog, :count)
@@ -245,10 +329,16 @@ RSpec.describe "Notes", type: :request do
     end
 
     context "as the room's assigned-unit editor" do
-      let(:editor) { editor_for(unit) }
-      before { sign_in(editor) }
-
       it "updates the note" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        note = create(:note, notable: room_in_unit, workspace: workspace)
+        editor = editor_for(unit)
+          sign_in(editor)
         expect {
           patch note_path(note), params: { note: { body: "Updated by editor" } }, as: :turbo_stream
         }.to change(ActivityLog, :count).by(1)
@@ -259,10 +349,16 @@ RSpec.describe "Notes", type: :request do
     end
 
     context "as the other unit's editor" do
-      let(:other_editor) { editor_for(other_unit) }
-      before { sign_in(other_editor) }
-
       it "is denied updating the note" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        note = create(:note, notable: room_in_unit, workspace: workspace)
+        other_editor = editor_for(other_unit)
+          sign_in(other_editor)
         expect {
           patch note_path(note), params: { note: { body: "Hijacked" } }
         }.not_to change(ActivityLog, :count)
@@ -273,10 +369,16 @@ RSpec.describe "Notes", type: :request do
     end
 
     context "as a viewer" do
-      let(:viewer) { membership_with("viewer") }
-      before { sign_in(viewer) }
-
       it "is denied updating the note" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        note = create(:note, notable: room_in_unit, workspace: workspace)
+        viewer = membership_with("viewer")
+          sign_in(viewer)
         expect {
           patch note_path(note), params: { note: { body: "Hijacked" } }
         }.not_to change(ActivityLog, :count)
@@ -287,13 +389,17 @@ RSpec.describe "Notes", type: :request do
   end
 
   describe "DELETE /notes/:id" do
-    let!(:note) { create(:note, notable: room_in_unit, workspace: workspace) }
-
     context "as an admin" do
-      let(:admin) { membership_with("admin") }
-      before { sign_in(admin) }
-
       it "destroys the note via the block form, cascading to its replies, with exactly one ActivityLog" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        note = create(:note, notable: room_in_unit, workspace: workspace)
+        admin = membership_with("admin")
+          sign_in(admin)
         reply = create(:note, notable: room_in_unit, workspace: workspace, parent: note)
 
         expect {
@@ -310,10 +416,16 @@ RSpec.describe "Notes", type: :request do
     end
 
     context "as the room's assigned-unit editor" do
-      let(:editor) { editor_for(unit) }
-      before { sign_in(editor) }
-
       it "destroys the note" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        note = create(:note, notable: room_in_unit, workspace: workspace)
+        editor = editor_for(unit)
+          sign_in(editor)
         expect {
           delete note_path(note), as: :turbo_stream
         }.to change(ActivityLog, :count).by(1).and change(Note, :count).by(-1)
@@ -323,10 +435,16 @@ RSpec.describe "Notes", type: :request do
     end
 
     context "as the other unit's editor" do
-      let(:other_editor) { editor_for(other_unit) }
-      before { sign_in(other_editor) }
-
       it "is denied destroying the note" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        note = create(:note, notable: room_in_unit, workspace: workspace)
+        other_editor = editor_for(other_unit)
+          sign_in(other_editor)
         expect {
           delete note_path(note)
         }.not_to change(Note, :count)
@@ -336,10 +454,16 @@ RSpec.describe "Notes", type: :request do
     end
 
     context "as a viewer" do
-      let(:viewer) { membership_with("viewer") }
-      before { sign_in(viewer) }
-
       it "is denied destroying the note" do
+        workspace = stub_shared_workspace("notes-spec-workspace")
+        building = create(:building, workspace: workspace)
+        unit = create(:unit, workspace: workspace)
+        other_unit = create(:unit, workspace: workspace)
+        room_in_unit = create(:room, building: building, workspace: workspace, unit: unit)
+        room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit)
+        note = create(:note, notable: room_in_unit, workspace: workspace)
+        viewer = membership_with("viewer")
+          sign_in(viewer)
         expect {
           delete note_path(note)
         }.not_to change(Note, :count)
