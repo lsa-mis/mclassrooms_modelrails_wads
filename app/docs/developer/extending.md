@@ -309,7 +309,6 @@ A fork whose mark replaces the name's first letter (the block M in "MClassrooms"
 
 Use `h-*` on the child, not `size-*`: a wordmark is wider than tall, and a square box letterboxes it. The favicon and PWA icons in `public/` are the same artwork again, in the sizes [listed below](#favicon-and-pwa-icons); `public/icon.svg` paints its own tile and fill rather than `currentColor`, because a favicon renders outside the document, where neither the link's color nor the app's `.dark` class reaches it.
 
-
 ## Favicon and PWA Icons
 
 The app ships with a multi-format favicon setup in `public/`:
