@@ -19,26 +19,17 @@ require "rails_helper"
 # direction — the switcher and "All workspaces" still render under the
 # default :personal posture — so that side isn't re-asserted here.
 RSpec.describe "Navigation IA (MClassrooms signed-in shell)", type: :system do
-  let(:shared_workspace) { create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false) }
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
-  before do
-    shared_workspace
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
-    allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
-  end
-
   describe "signed-in viewer" do
-    let(:user) { create(:user) }
-
-    before do
+    it "shows the brand and account menu" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
       sign_in_via_form(user)
       visit root_path
-    end
-
-    it "shows the brand and account menu" do
       within("header nav") do
         expect(page).to have_link(I18n.t("application.name"), href: root_path)
       end
@@ -46,20 +37,56 @@ RSpec.describe "Navigation IA (MClassrooms signed-in shell)", type: :system do
     end
 
     it "still shows About via the footer" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
+      sign_in_via_form(user)
+      visit root_path
       within("footer") do
         expect(page).to have_link(I18n.t("footer.about"))
       end
     end
 
     it "does NOT show the workspace switcher" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
+      sign_in_via_form(user)
+      visit root_path
       expect(page).to have_no_css("#workspace-switcher-button", visible: :all)
     end
 
     it "does NOT show the All workspaces link (the switcher's see-all companion)" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
+      sign_in_via_form(user)
+      visit root_path
       expect(page).to have_no_link(I18n.t("navigation.all_workspaces"))
     end
 
     it "does NOT show the Admin nav region" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
+      sign_in_via_form(user)
+      visit root_path
       expect(page).to have_no_css(
         "nav[aria-label=#{I18n.t("navigation.admin.aria_label").inspect}]", visible: :all
       )
@@ -72,22 +99,34 @@ RSpec.describe "Navigation IA (MClassrooms signed-in shell)", type: :system do
     end
 
     it "passes axe AAA on the signed-in shell (light + dark)" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
+      sign_in_via_form(user)
+      visit root_path
       expect(axe_clean_in_both_themes?(axe_options)).to be(true),
         "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
     end
   end
 
   describe "signed-in admin" do
-    let(:user) { create(:user) }
-
-    before do
+    it "shows the Admin nav region as a labeled navigation landmark" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
       sign_in_via_form(user)
       membership = user.memberships.find_by!(workspace: shared_workspace)
       membership.update!(role: Role.system_default!("admin"))
       visit root_path
-    end
-
-    it "shows the Admin nav region as a labeled navigation landmark" do
       expect(page).to have_css(
         "nav[aria-label=#{I18n.t("navigation.admin.aria_label").inspect}]", visible: :all
       )
@@ -95,6 +134,17 @@ RSpec.describe "Navigation IA (MClassrooms signed-in shell)", type: :system do
     end
 
     it "reveals the populated Admin panel on click (product navigation phase)" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
+      sign_in_via_form(user)
+      membership = user.memberships.find_by!(workspace: shared_workspace)
+      membership.update!(role: Role.system_default!("admin"))
+      visit root_path
       click_button I18n.t("navigation.admin.label")
       expect(page).to have_link(I18n.t("navigation.admin.buildings"), href: buildings_path)
       expect(page).to have_link(I18n.t("navigation.admin.announcements"), href: admin_announcements_path)
@@ -106,11 +156,34 @@ RSpec.describe "Navigation IA (MClassrooms signed-in shell)", type: :system do
     end
 
     it "still hides the workspace switcher and All workspaces link" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
+      sign_in_via_form(user)
+      membership = user.memberships.find_by!(workspace: shared_workspace)
+      membership.update!(role: Role.system_default!("admin"))
+      visit root_path
       expect(page).to have_no_css("#workspace-switcher-button", visible: :all)
       expect(page).to have_no_link(I18n.t("navigation.all_workspaces"))
     end
 
     it "passes axe AAA with the Admin region present (light + dark)" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
+      sign_in_via_form(user)
+      membership = user.memberships.find_by!(workspace: shared_workspace)
+      membership.update!(role: Role.system_default!("admin"))
+      visit root_path
       expect(axe_clean_in_both_themes?(axe_options)).to be(true),
         "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
     end
@@ -124,26 +197,31 @@ RSpec.describe "Navigation IA (MClassrooms signed-in shell)", type: :system do
     # suppress it. Proves the TenancyConfig.shared? gate at the render call
     # site (shared/_header, shared/_user_menu) is what's doing the hiding,
     # not incidental single-membership math.
-    let(:user) { create(:user) }
-    let!(:other_workspace_membership) do
-      create(:membership, :owner, user: user, workspace: create(:workspace, personal: false))
-    end
-
-    before do
+    it "still hides the workspace switcher and All workspaces link" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
+      other_workspace_membership = create(:membership, :owner, user: user, workspace: create(:workspace, personal: false))
       sign_in_via_form(user)
       visit root_path
-    end
-
-    it "still hides the workspace switcher and All workspaces link" do
       expect(page).to have_no_css("#workspace-switcher-button", visible: :all)
       expect(page).to have_no_link(I18n.t("navigation.all_workspaces"))
     end
   end
 
   describe "workspace creation stays disabled end-to-end" do
-    let(:user) { create(:user) }
-
     it "the workspaces index shows no New workspace link when visited directly" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      allow(Rails.configuration.x.tenancy).to receive(:workspace_creation).and_return(:disabled)
+      user = create(:user)
       sign_in_via_form(user)
       visit workspaces_path
       expect(page).to have_content(I18n.t("workspaces.index.title"))

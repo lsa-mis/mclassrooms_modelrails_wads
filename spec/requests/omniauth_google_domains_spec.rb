@@ -111,29 +111,30 @@ RSpec.describe "Google OAuth domain allowlist", type: :request do
     # allowlist (e.g. the org's policy tightened after they originally signed
     # up) — not just brand-new signups.
     context "with a returning user (existing Authentication) whose domain is no longer allowed" do
-      let!(:user) { create(:user, email_address: "returner@gmail.com") }
-      let!(:authentication) do
-        user.authentications.create!(provider: "google", uid: "returning-disallowed-uid", verified_at: Time.current)
-      end
-
       before do
         OmniAuth.config.mock_auth[:google_oauth2] =
           google_auth_hash("returner@gmail.com", uid: "returning-disallowed-uid")
       end
 
       it "does not sign them in" do
+        user = create(:user, email_address: "returner@gmail.com")
+        authentication = user.authentications.create!(provider: "google", uid: "returning-disallowed-uid", verified_at: Time.current)
         expect {
           get "/auth/google_oauth2/callback"
         }.not_to change(Session, :count)
       end
 
       it "creates no additional User or Authentication" do
+        user = create(:user, email_address: "returner@gmail.com")
+        authentication = user.authentications.create!(provider: "google", uid: "returning-disallowed-uid", verified_at: Time.current)
         expect {
           get "/auth/google_oauth2/callback"
         }.to change(User, :count).by(0).and change(Authentication, :count).by(0)
       end
 
       it "redirects to sign-in with the domain-not-allowed alert" do
+        user = create(:user, email_address: "returner@gmail.com")
+        authentication = user.authentications.create!(provider: "google", uid: "returning-disallowed-uid", verified_at: Time.current)
         get "/auth/google_oauth2/callback"
         expect(response).to redirect_to(new_session_path)
         expect(flash[:alert]).to eq(I18n.t("omniauth_callbacks.create.google_domain_not_allowed"))
@@ -147,20 +148,19 @@ RSpec.describe "Google OAuth domain allowlist", type: :request do
     # unauthenticated paths above (not settings_connected_accounts_path),
     # because the domain check fires before Current.user is even consulted.
     context "with a signed-in user attempting to link a Google account with a disallowed domain" do
-      let(:user) { create(:user) }
-
-      before do
+      it "does not link the provider to the signed-in user" do
+        user = create(:user)
         sign_in(user)
         OmniAuth.config.mock_auth[:google_oauth2] = google_auth_hash("linker@gmail.com", uid: "link-attempt-uid")
-      end
-
-      it "does not link the provider to the signed-in user" do
         expect {
           get "/auth/google_oauth2/callback"
         }.not_to change { user.authentications.count }
       end
 
       it "redirects to sign-in (not connected accounts) with the domain-not-allowed alert" do
+        user = create(:user)
+        sign_in(user)
+        OmniAuth.config.mock_auth[:google_oauth2] = google_auth_hash("linker@gmail.com", uid: "link-attempt-uid")
         get "/auth/google_oauth2/callback"
         expect(response).to redirect_to(new_session_path)
         expect(flash[:alert]).to eq(I18n.t("omniauth_callbacks.create.google_domain_not_allowed"))
@@ -264,17 +264,14 @@ RSpec.describe "Google OAuth domain allowlist", type: :request do
       end
 
       context "an EXISTING Google user (Branch 1 — the bypass gap only affects NEW-user provisioning)" do
-        let!(:user) { create(:user, email_address: "returner@example.com") }
-        let!(:authentication) do
-          user.authentications.create!(provider: "google", uid: "returning-uid", verified_at: Time.current)
-        end
-
         before do
           OmniAuth.config.mock_auth[:google_oauth2] =
             google_auth_hash("returner@example.com", uid: "returning-uid")
         end
 
         it "still signs in without creating a new user" do
+          user = create(:user, email_address: "returner@example.com")
+          authentication = user.authentications.create!(provider: "google", uid: "returning-uid", verified_at: Time.current)
           expect {
             get "/auth/google_oauth2/callback"
           }.not_to change(User, :count)
