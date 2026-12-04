@@ -1,15 +1,30 @@
 require "rails_helper"
 
 RSpec.describe "Room page view and edit modes", type: :system do
-  it "keeps note controls out of an editor's view mode and brings them back in edit mode" do
-    workspace = create(:workspace, slug: "room-modes-workspace", personal: false)
+  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } } }
+
+  let!(:workspace) { create(:workspace, slug: "room-modes-workspace", personal: false) }
+
+  before do
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-    building = create(:building, name: "Mason Hall", workspace: workspace)
-    unit = create(:unit, workspace: workspace)
-    room = create(:room, building: building, workspace: workspace, unit: unit,
+  end
+
+  let!(:building) { create(:building, name: "Mason Hall", workspace: workspace) }
+  let!(:unit) { create(:unit, workspace: workspace) }
+  let!(:room) do
+    create(:room, building: building, workspace: workspace, unit: unit,
            room_number: "1200", facility_code: "MAS1200")
-    editor = create(:user).tap { |user| create(:editor_assignment, user: user, unit: unit) }
+  end
+
+  let(:editor) { create(:user).tap { |user| create(:editor_assignment, user: user, unit: unit) } }
+  let(:admin) do
+    create(:user).tap do |user|
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+    end
+  end
+
+  it "keeps note controls out of an editor's view mode and brings them back in edit mode" do
     note = create(:note, notable: room, workspace: workspace, author: editor, body: "Lectern mic is in the drawer")
     sign_in_via_form(editor)
 
@@ -34,17 +49,6 @@ RSpec.describe "Room page view and edit modes", type: :system do
   end
 
   it "docks the media strip to the empty band for an admin, accessibly in both themes" do
-    axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
-    workspace = create(:workspace, slug: "room-modes-workspace", personal: false)
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-    building = create(:building, name: "Mason Hall", workspace: workspace)
-    unit = create(:unit, workspace: workspace)
-    room = create(:room, building: building, workspace: workspace, unit: unit,
-           room_number: "1200", facility_code: "MAS1200")
-    admin = create(:user).tap do |user|
-      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
-    end
     sign_in_via_form(admin)
     visit edit_room_path(room)
 
@@ -57,17 +61,6 @@ RSpec.describe "Room page view and edit modes", type: :system do
   end
 
   it "shows an admin the hidden overlay and lists and hides the room from the switch in place, accessibly in both themes" do
-    axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
-    workspace = create(:workspace, slug: "room-modes-workspace", personal: false)
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-    building = create(:building, name: "Mason Hall", workspace: workspace)
-    unit = create(:unit, workspace: workspace)
-    room = create(:room, building: building, workspace: workspace, unit: unit,
-           room_number: "1200", facility_code: "MAS1200")
-    admin = create(:user).tap do |user|
-      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
-    end
     room.update!(hidden_at: Time.current, hidden_by: admin)
     sign_in_via_form(admin)
 
@@ -100,16 +93,6 @@ RSpec.describe "Room page view and edit modes", type: :system do
     expect(page).to have_unchecked_field(I18n.t("rooms.edit.listed_label"), visible: :all)
     expect(page.evaluate_script("document.activeElement.id")).to eq("room_listed")
     expect(room.reload).to be_hidden
-  end
-  workspace = create(:workspace, slug: "room-modes-workspace", personal: false)
-  allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-  allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  building = create(:building, name: "Mason Hall", workspace: workspace)
-  unit = create(:unit, workspace: workspace)
-  room = create(:room, building: building, workspace: workspace, unit: unit,
-         room_number: "1200", facility_code: "MAS1200")
-  admin = create(:user).tap do |user|
-    Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
   end
   it "holds the switch while a visibility change is pending, so a quick second toggle can't send the stale action" do
     release = Queue.new
