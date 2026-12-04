@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe SyncRunPolicy do
-  include_context "role matrix"
-
-  let(:sync_run) { create(:sync_run) }
+  extras = { sync_run: ->(cast) { create(:sync_run) } }
 
   # Brief §14.1 (Task 4 table). Columns: admin, editor-in-unit,
   # editor-other-unit, viewer.
@@ -13,7 +11,7 @@ RSpec.describe SyncRunPolicy do
   ]
 
   it "answers no workspace-tier action verbs" do
-    expect(described_class.new(admin_user, sync_run)).not_to respond_to(:resume?, :refresh?)
+    expect(described_class.new(role_matrix.admin_user, create(:sync_run))).not_to respond_to(:resume?, :refresh?)
   end
 
   sync_run_users = %i[admin_user editor_user other_editor_user viewer_user]
@@ -21,7 +19,8 @@ RSpec.describe SyncRunPolicy do
   sync_run_matrix.each do |action, record_name, *expected|
     sync_run_users.each_with_index do |user_name, i|
       it "#{action} on #{record_name} is #{expected[i]} for #{user_name}" do
-        policy = described_class.new(send(user_name), send(record_name))
+        cast = role_matrix
+        policy = described_class.new(cast.public_send(user_name), matrix_record(cast, record_name, extras))
         expect(policy.public_send(action)).to be expected[i]
       end
     end
