@@ -34,41 +34,13 @@ require "rails_helper"
 # spec/models/note_spec.rb's "Broadcastable" describe block — not duplicated
 # here.
 RSpec.describe "Notes live updates", type: :system do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
-  let!(:workspace) { create(:workspace, slug: "notes-live-updates-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:building) { create(:building, workspace: workspace) }
-  let!(:unit) { create(:unit, workspace: workspace) }
-  let!(:room) do
-    create(:room, building: building, workspace: workspace, unit: unit,
-           room_number: "1200", facility_code: "MLB1200")
-  end
-
   # An editor on the room's own unit — NotePolicy#writable? admits an admin,
   # or (Room notes only) the room's assigned-unit editor while it's visible.
-  let(:editor) do
-    user = create(:user)
-    create(:editor_assignment, user: user, unit: unit)
-    user
-  end
-
   # A plain member with no create permission — session B. Auto-joins the
   # shared workspace as a viewer (MiClassrooms' shared_join_role), same as
   # `editor` before its EditorAssignment.
-  let(:observer) { create(:user) }
-
   # See the file header: keeps the notes section (and its turbo_stream_from
   # subscription) rendering for `observer` before session A creates anything.
-  let!(:seed_note) do
-    create(:note, notable: room, workspace: workspace, author: editor, body: "Existing note")
-  end
-
   # Fills Lexxy's contenteditable region directly. Lexxy (app/views/notes/
   # _form.html.erb's `form.rich_text_area :body`) renders a `<lexxy-editor>`
   # custom element whose actual editable surface is a NESTED
@@ -83,6 +55,20 @@ RSpec.describe "Notes live updates", type: :system do
   end
 
   it "room page with the note create form open is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "notes-live-updates-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    unit = create(:unit, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, unit: unit,
+           room_number: "1200", facility_code: "MLB1200")
+    editor = begin
+      user = create(:user)
+      create(:editor_assignment, user: user, unit: unit)
+      user
+    end
+    seed_note = create(:note, notable: room, workspace: workspace, author: editor, body: "Existing note")
     sign_in_via_form(editor)
     visit edit_room_path(room)
 
@@ -92,6 +78,20 @@ RSpec.describe "Notes live updates", type: :system do
   end
 
   it "live-prepends an alert note and a reply, then live-removes the reply, into a SECOND session watching the same page" do
+    workspace = create(:workspace, slug: "notes-live-updates-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    unit = create(:unit, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, unit: unit,
+           room_number: "1200", facility_code: "MLB1200")
+    editor = begin
+      user = create(:user)
+      create(:editor_assignment, user: user, unit: unit)
+      user
+    end
+    observer = create(:user)
+    seed_note = create(:note, notable: room, workspace: workspace, author: editor, body: "Existing note")
     using_session(:observer_session) do
       sign_in_via_form(observer)
       visit room_path(room)

@@ -1,12 +1,6 @@
 require "rails_helper"
 
 RSpec.describe Sync::RunPipeline do
-  let(:workspace) { create(:workspace) }
-  let(:client) { instance_double(UmApi::Client) }
-  let(:operator_log) { Sync::OperatorLog.new(logger: Logger.new(StringIO.new)) }
-
-  before { Current.workspace = workspace }
-
   # Stubs `phase_class.call` to succeed or fail, stamping a real SyncPhase
   # row along the way (mirroring what Sync::BasePhase#call would actually
   # persist) so specs can assert on `run.sync_phases` state, not just the
@@ -34,6 +28,10 @@ RSpec.describe Sync::RunPipeline do
 
   describe "the happy path — every core phase succeeds" do
     it "runs all six core phases in the fixed order, without pausing between them, and marks the run succeeded" do
+      workspace = create(:workspace)
+      client = instance_double(UmApi::Client)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
       call_log = []
       stub_all_core_succeeding(call_log: call_log)
 
@@ -47,6 +45,10 @@ RSpec.describe Sync::RunPipeline do
     end
 
     it "builds and shares exactly ONE UmApi::Client across every phase call" do
+      workspace = create(:workspace)
+      client = instance_double(UmApi::Client)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
       seen_clients = []
       described_class::CORE_PHASES.each do |phase_class|
         allow(phase_class).to receive(:call) do |run:, client:|
@@ -64,6 +66,9 @@ RSpec.describe Sync::RunPipeline do
     end
 
     it "defaults to a real UmApi::Client when none is injected" do
+      workspace = create(:workspace)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
       stub_all_core_succeeding
       fake_client = instance_double(UmApi::Client)
       allow(UmApi::Client).to receive(:new).and_return(fake_client)
@@ -74,6 +79,10 @@ RSpec.describe Sync::RunPipeline do
     end
 
     it "creates the run under Current.workspace with the requested dry_run flag" do
+      workspace = create(:workspace)
+      client = instance_double(UmApi::Client)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
       stub_all_core_succeeding
 
       run = described_class.call(dry_run: true, client: client, operator_log: operator_log)
@@ -85,6 +94,10 @@ RSpec.describe Sync::RunPipeline do
 
   describe "stop-on-first-core-failure (Brief §6.1)" do
     it "stops at the failing phase, skips the rest, and marks the run failed — leaving a complete row for every phase" do
+      workspace = create(:workspace)
+      client = instance_double(UmApi::Client)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
       call_log = []
       stub_phase(described_class::CORE_PHASES[0], status: :succeeded, call_log: call_log)
       stub_phase(described_class::CORE_PHASES[1], status: :succeeded, call_log: call_log)
@@ -119,6 +132,10 @@ RSpec.describe Sync::RunPipeline do
       # Simulate a prior attempt that failed at phase 3 (rooms): 1-2
       # succeeded, 3 failed, 4-6 skipped — exactly the row shapes the
       # stop-on-failure spec above produces.
+      workspace = create(:workspace)
+      client = instance_double(UmApi::Client)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
       failed_run = create(:sync_run, workspace: workspace, status: :failed, dry_run: false)
       create(:sync_phase, sync_run: failed_run, workspace: workspace, key: "campuses", status: :succeeded)
       create(:sync_phase, sync_run: failed_run, workspace: workspace, key: "buildings", status: :succeeded)
@@ -157,6 +174,10 @@ RSpec.describe Sync::RunPipeline do
     end
 
     it "gives a retry its own start time, so its duration and place in the history are the retry's" do
+      workspace = create(:workspace)
+      client = instance_double(UmApi::Client)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
       failed_run = create(:sync_run, workspace: workspace, status: :failed, started_at: 2.days.ago, finished_at: 2.days.ago)
       described_class::CORE_PHASES.each { |phase| stub_phase(phase, status: :succeeded) }
 
@@ -166,6 +187,10 @@ RSpec.describe Sync::RunPipeline do
     end
 
     it "stops again and skips the rest if the resumed run fails again at the same phase" do
+      workspace = create(:workspace)
+      client = instance_double(UmApi::Client)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
       failed_run = create(:sync_run, workspace: workspace, status: :failed)
       create(:sync_phase, sync_run: failed_run, workspace: workspace, key: "campuses", status: :succeeded)
       create(:sync_phase, sync_run: failed_run, workspace: workspace, key: "buildings", status: :succeeded)
@@ -199,13 +224,13 @@ RSpec.describe Sync::RunPipeline do
     # constant assignment follows lexical scope, unlike the `self` receiver
     # `class_eval` otherwise rebinds. `const_set` is the correct way to give
     # an anonymous class its own constant here.
-    let(:fake_optional_phase) do
-      Class.new { def self.call(run:, client:); end }.tap { |klass| klass.const_set(:KEY, "availability") }
-    end
-
-    before { stub_const("Sync::RunPipeline::OPTIONAL_PHASES", [ fake_optional_phase ].freeze) }
-
     it "runs the optional phase after core, and its FAILURE does not change the run's success" do
+      workspace = create(:workspace)
+      client = instance_double(UmApi::Client)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
+      fake_optional_phase = Class.new { def self.call(run:, client:); end }.tap { |klass| klass.const_set(:KEY, "availability") }
+        stub_const("Sync::RunPipeline::OPTIONAL_PHASES", [ fake_optional_phase ].freeze)
       stub_all_core_succeeding
       allow(fake_optional_phase).to receive(:call) do |run:, client:| # rubocop:disable Lint/UnusedBlockArgument
         phase = run.sync_phases.find_or_create_by!(key: "availability") { |p| p.workspace = run.workspace }
@@ -220,6 +245,12 @@ RSpec.describe Sync::RunPipeline do
     end
 
     it "still runs the optional phase even when core failed" do
+      workspace = create(:workspace)
+      client = instance_double(UmApi::Client)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
+      fake_optional_phase = Class.new { def self.call(run:, client:); end }.tap { |klass| klass.const_set(:KEY, "availability") }
+        stub_const("Sync::RunPipeline::OPTIONAL_PHASES", [ fake_optional_phase ].freeze)
       call_log = []
       stub_phase(described_class::CORE_PHASES[0], status: :failed, call_log: call_log)
       described_class::CORE_PHASES[1..].each { |phase_class| allow(phase_class).to receive(:call) }
@@ -245,6 +276,10 @@ RSpec.describe Sync::RunPipeline do
   # clarification, Task 12 review) rather than silently returning nil.
   describe "the never-raises boundary (once the run exists) and the .call -> SyncRun contract" do
     it "swallows a phase class raising directly (bypassing the BasePhase Result contract), marks the run failed, and returns the SyncRun" do
+      workspace = create(:workspace)
+      client = instance_double(UmApi::Client)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
       stub_phase(described_class::CORE_PHASES[0], status: :succeeded)
       allow(described_class::CORE_PHASES[1]).to receive(:call).and_raise(StandardError, "phase blew up unexpectedly")
       described_class::CORE_PHASES[2..].each { |phase_class| allow(phase_class).to receive(:call) }
@@ -261,6 +296,10 @@ RSpec.describe Sync::RunPipeline do
     end
 
     it "raises loudly when the run row itself cannot be created — there is nothing to record the failure on" do
+      workspace = create(:workspace)
+      client = instance_double(UmApi::Client)
+      operator_log = Sync::OperatorLog.new(logger: Logger.new(StringIO.new))
+        Current.workspace = workspace
       Current.workspace = nil # SyncRun requires a workspace; create! raises rather than returning nil
 
       expect { described_class.call(client: client, operator_log: operator_log) }

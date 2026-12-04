@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe Campus, type: :model do
-  let(:record) { create(:campus) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :campus
 
   describe "validations" do
     it "requires code" do

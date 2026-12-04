@@ -22,13 +22,6 @@ require "rails_helper"
 # CharacteristicDisplayRule row-query count stay flat instead of scaling with
 # rows x characteristics.
 RSpec.describe "GET /find-a-room query budget", type: :request do
-  let(:workspace) { create(:workspace, slug: "rooms-query-budget-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
   # Matches the SQL CharacteristicFilterGroups.data_version issues: a COUNT or
   # MAX aggregate against either room_characteristics or
   # characteristic_display_rules. Ordinary row-fetch queries against those
@@ -45,6 +38,9 @@ RSpec.describe "GET /find-a-room query budget", type: :request do
   characteristic_display_rules_row_fetch = /FROM\s+["`]?characteristic_display_rules\b/i
 
   it "does not scale the data_version aggregate query count with rows x characteristics" do
+    workspace = create(:workspace, slug: "rooms-query-budget-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
     building = create(:building, workspace: workspace)
     # Normalization-stable (lowercase, alphanumeric-only) short_codes: RoomCharacteristic.short_code
     # is NOT model-normalized, but CodeNormalizer (used by CharacteristicDisplayRule matching and
@@ -104,6 +100,9 @@ RSpec.describe "GET /find-a-room query budget", type: :request do
   # the default per=30). The bound holds only while the chain resolves over
   # the preloaded collections.
   it "keeps find-a-room within budget with the thumbnail chain wired" do
+    workspace = create(:workspace, slug: "rooms-query-budget-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
     building = create(:building, workspace: workspace)
     # A MIXED page, so every chain leg renders at least once: real media on an
     # index row is what exposes an attachment/blob preload gap — a page of

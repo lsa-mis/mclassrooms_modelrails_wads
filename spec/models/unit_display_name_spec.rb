@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe UnitDisplayName, type: :model do
-  let(:record) { create(:unit_display_name) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :unit_display_name
 
   describe "validations" do
     it "requires department_group" do

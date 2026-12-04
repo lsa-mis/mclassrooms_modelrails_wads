@@ -13,8 +13,6 @@ RSpec.describe "Find a Room", type: :system do
   # The shared cumulative tag set + rule overrides (backlog #10): 2.0+2.1+2.2
   # at A/AA/AAA plus target-size enablement and the mc-* custom checks that
   # run inside every audit. One source of truth in playwright_accessibility.rb.
-  let(:axe_options) { AxeAccessibility::DEFAULT_AXE_OPTIONS.dup }
-
   # `find_a_room` runs under DirectoryScoped, which sets Current.workspace to
   # the ONE shared workspace resolved by TenancyConfig.shared_workspace_slug,
   # and RoomPolicy::Scope filters every room through `for_current_workspace`.
@@ -24,42 +22,46 @@ RSpec.describe "Find a Room", type: :system do
   # `sign_in_via_form` in declaration order so `create(:user)`'s
   # `onboard_workspace` after_create callback auto-joins THIS workspace under
   # the :shared posture (mirrors spec/requests/rooms_spec.rb).
-  let!(:workspace) { create(:workspace, slug: "directory", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
   # The :room factory sets `workspace { building.workspace }`, so a room
   # inherits its BUILDING's workspace — every building here is created
   # explicitly `workspace:` the shared workspace above.
-  let!(:mason)  { create(:building, name: "Mason Hall", workspace: workspace) }
-  let!(:angell) { create(:building, name: "Angell Hall", workspace: workspace) }
-  let!(:big)    { classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp]) }
-  let!(:small)  { classroom(mason, "2330", 20, codes: %w[LectureCap]) }
-  let!(:aud)    { classroom(angell, "3000", 300, codes: %w[InstrComp]) }
-
   # Auto-joins `workspace` (the :shared posture stubbed above is already
   # active by the time this runs) under TenancyConfig.shared_join_role — a
   # non-admin role, so RoleResolver.for(user).admin? is false and this user
   # never sees the admin-only inactive-rooms views.
-  let(:user) { create(:user) }
-
-  before { sign_in_via_form(user) }
-
   # Cards render room number + building (2026-07 redesign), not facility codes.
   def card_title(room) = "#{room.room_number} #{room.building.name}"
 
   it "redirects a stale or unknown room link to the directory with a clear message" do
     # 2026-07-15 panel: a shared/stale room link (unknown rmrecnbr) dead-ended on
     # the marketing home with a generic toast; it now lands on Find a Room.
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    mason = create(:building, name: "Mason Hall", workspace: workspace)
+    angell = create(:building, name: "Angell Hall", workspace: workspace)
+    big = classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp])
+    small = classroom(mason, "2330", 20, codes: %w[LectureCap])
+    aud = classroom(angell, "3000", 300, codes: %w[InstrComp])
+    user = create(:user)
+      sign_in_via_form(user)
     visit "/rooms/0000000"
     expect(page).to have_current_path(find_a_room_path)
     expect(page).to have_content(I18n.t("rooms.show.not_found"))
   end
 
   it "filters via Turbo without a full reload and ANDs characteristics" do
+    axe_options = AxeAccessibility::DEFAULT_AXE_OPTIONS.dup
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    mason = create(:building, name: "Mason Hall", workspace: workspace)
+    angell = create(:building, name: "Angell Hall", workspace: workspace)
+    big = classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp])
+    small = classroom(mason, "2330", 20, codes: %w[LectureCap])
+    aud = classroom(angell, "3000", 300, codes: %w[InstrComp])
+    user = create(:user)
+      sign_in_via_form(user)
     visit find_a_room_path
     expect(page).to have_content(card_title(aud))
 
@@ -90,6 +92,16 @@ RSpec.describe "Find a Room", type: :system do
   end
 
   it "round-trips the filter: Clear all restores results AND empties the search box" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    mason = create(:building, name: "Mason Hall", workspace: workspace)
+    angell = create(:building, name: "Angell Hall", workspace: workspace)
+    big = classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp])
+    small = classroom(mason, "2330", 20, codes: %w[LectureCap])
+    aud = classroom(angell, "3000", 300, codes: %w[InstrComp])
+    user = create(:user)
+      sign_in_via_form(user)
     visit find_a_room_path
     fill_in I18n.t("rooms.filters.search_label"), with: "Mason"
 
@@ -115,6 +127,17 @@ RSpec.describe "Find a Room", type: :system do
   end
 
   it "saves a room from a card, filters to the shortlist, and unsaves" do
+    axe_options = AxeAccessibility::DEFAULT_AXE_OPTIONS.dup
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    mason = create(:building, name: "Mason Hall", workspace: workspace)
+    angell = create(:building, name: "Angell Hall", workspace: workspace)
+    big = classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp])
+    small = classroom(mason, "2330", 20, codes: %w[LectureCap])
+    aud = classroom(angell, "3000", 300, codes: %w[InstrComp])
+    user = create(:user)
+      sign_in_via_form(user)
     visit find_a_room_path
 
     within("#save_toggle_room_#{big.id}") { click_button I18n.t("rooms.save.save") }
@@ -137,12 +160,20 @@ RSpec.describe "Find a Room", type: :system do
     # A real Classroom-scoped room (facility_code + seat count so
     # Room.classroom matches it) that is simply not in the live feed —
     # excluded from the default view, only reachable via the admin toggle.
-    let!(:hidden_classroom) do
-      create(:room, building: mason, room_number: "9999", room_type: "Classroom",
-             facility_code: "MAS9999", instructional_seat_count: 50, in_feed: false)
-    end
-
     it "hides the toggle from a viewer, and reveals the inactive room to an admin" do
+      axe_options = AxeAccessibility::DEFAULT_AXE_OPTIONS.dup
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      mason = create(:building, name: "Mason Hall", workspace: workspace)
+      angell = create(:building, name: "Angell Hall", workspace: workspace)
+      big = classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp])
+      small = classroom(mason, "2330", 20, codes: %w[LectureCap])
+      aud = classroom(angell, "3000", 300, codes: %w[InstrComp])
+      user = create(:user)
+        sign_in_via_form(user)
+      hidden_classroom = create(:room, building: mason, room_number: "9999", room_type: "Classroom",
+             facility_code: "MAS9999", instructional_seat_count: 50, in_feed: false)
       visit find_a_room_path
       expect(page).to have_content(I18n.t("rooms.index.subtitle"))
       expect(page).to have_no_content(I18n.t("rooms.index.views.inactive_rooms"))
@@ -200,6 +231,16 @@ RSpec.describe "Find a Room", type: :system do
 
   describe "tappable card (2026-07-15 panel: the whole card is the tap target)" do
     it "opens the room when a NON-link region of the card (the meta line) is clicked" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      mason = create(:building, name: "Mason Hall", workspace: workspace)
+      angell = create(:building, name: "Angell Hall", workspace: workspace)
+      big = classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp])
+      small = classroom(mason, "2330", 20, codes: %w[LectureCap])
+      aud = classroom(angell, "3000", 300, codes: %w[InstrComp])
+      user = create(:user)
+        sign_in_via_form(user)
       visit find_a_room_path
       expect(page).to have_content(card_title(big))
 
@@ -227,6 +268,16 @@ RSpec.describe "Find a Room", type: :system do
     # dark mode — the filter checkboxes read as solid bright-white squares.
     # `:root`/`.dark { color-scheme }` (application.css) fixes it globally.
     it "sets color-scheme: dark so native checkboxes render dark, not bright white" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      mason = create(:building, name: "Mason Hall", workspace: workspace)
+      angell = create(:building, name: "Angell Hall", workspace: workspace)
+      big = classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp])
+      small = classroom(mason, "2330", 20, codes: %w[LectureCap])
+      aud = classroom(angell, "3000", 300, codes: %w[InstrComp])
+      user = create(:user)
+        sign_in_via_form(user)
       visit find_a_room_path
       ensure_dark_mode
       scheme = cdp_evaluate("getComputedStyle(document.documentElement).colorScheme")
@@ -239,6 +290,16 @@ RSpec.describe "Find a Room", type: :system do
     # School/College + capacity-RANGE row, then the popular pills — economy from
     # LAYOUT, not from hiding controls behind the More-filters disclosure.
     it "keeps the capacity range (min and max) together on one row on a phone" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      mason = create(:building, name: "Mason Hall", workspace: workspace)
+      angell = create(:building, name: "Angell Hall", workspace: workspace)
+      big = classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp])
+      small = classroom(mason, "2330", 20, codes: %w[LectureCap])
+      aud = classroom(angell, "3000", 300, codes: %w[InstrComp])
+      user = create(:user)
+        sign_in_via_form(user)
       cdp_resize(390, 900)
       visit find_a_room_path
 
@@ -258,6 +319,16 @@ RSpec.describe "Find a Room", type: :system do
     it "keeps the popular-features filters visible in the card, not tucked behind a disclosure" do
       # whtbrd is a PROMOTED_FILTER_CODE, so a room carrying it makes the
       # "Popular features" section actually render for this assertion.
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      mason = create(:building, name: "Mason Hall", workspace: workspace)
+      angell = create(:building, name: "Angell Hall", workspace: workspace)
+      big = classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp])
+      small = classroom(mason, "2330", 20, codes: %w[LectureCap])
+      aud = classroom(angell, "3000", 300, codes: %w[InstrComp])
+      user = create(:user)
+        sign_in_via_form(user)
       classroom(mason, "1500", 30, codes: %w[Whtbrd])
       cdp_resize(390, 900)
       visit find_a_room_path
@@ -280,6 +351,16 @@ RSpec.describe "Find a Room", type: :system do
 
   describe "filter IA refinements (2026-07-16 panel)" do
     it "puts Clear-all in the results toolbar and hands focus to the count after clearing" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      mason = create(:building, name: "Mason Hall", workspace: workspace)
+      angell = create(:building, name: "Angell Hall", workspace: workspace)
+      big = classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp])
+      small = classroom(mason, "2330", 20, codes: %w[LectureCap])
+      aud = classroom(angell, "3000", 300, codes: %w[InstrComp])
+      user = create(:user)
+        sign_in_via_form(user)
       visit find_a_room_path
       fill_in I18n.t("rooms.filters.search_label"), with: "Mason"
 
@@ -298,6 +379,16 @@ RSpec.describe "Find a Room", type: :system do
     end
 
     it "hides the no-JS Apply button when JS is on" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      mason = create(:building, name: "Mason Hall", workspace: workspace)
+      angell = create(:building, name: "Angell Hall", workspace: workspace)
+      big = classroom(mason, "1200", 80, codes: %w[LectureCap InstrComp])
+      small = classroom(mason, "2330", 20, codes: %w[LectureCap])
+      aud = classroom(angell, "3000", 300, codes: %w[InstrComp])
+      user = create(:user)
+        sign_in_via_form(user)
       visit find_a_room_path
       find("#more_filters > summary").click
 

@@ -1,9 +1,8 @@
 require "rails_helper"
 
 RSpec.describe FeedbackPolicy do
-  let(:user) { create(:user) }
-
   it "allows any authenticated user to open and submit the feedback form" do
+    user = create(:user)
     policy = described_class.new(user, :feedback)
 
     expect(policy.new?).to be true

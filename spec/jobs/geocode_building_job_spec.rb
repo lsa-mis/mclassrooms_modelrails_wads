@@ -12,13 +12,12 @@ require "rails_helper"
 # anything tenant-scoped, rather than relying on ambient state a job
 # runner would never have.
 RSpec.describe GeocodeBuildingJob, type: :job do
-  let(:building) { create(:building, address: "812 E Washington St", city: "Ann Arbor", state: "MI", zip: "48109") }
-
   def geocoder_result(lat:, lng:)
     double("Geocoder::Result", latitude: lat, longitude: lng) # rubocop:disable RSpec/VerifiedDoubles
   end
 
   it "geocodes the building's full address and writes latitude/longitude" do
+    building = create(:building, address: "812 E Washington St", city: "Ann Arbor", state: "MI", zip: "48109")
     allow(Geocoder).to receive(:search)
       .with(building.full_address)
       .and_return([ geocoder_result(lat: 42.2808, lng: -83.7430) ])
@@ -31,6 +30,7 @@ RSpec.describe GeocodeBuildingJob, type: :job do
   end
 
   it "skips geocoding entirely when the building already has coordinates" do
+    building = create(:building, address: "812 E Washington St", city: "Ann Arbor", state: "MI", zip: "48109")
     building.update!(latitude: 1.0, longitude: 2.0)
     expect(Geocoder).not_to receive(:search)
 
@@ -42,6 +42,7 @@ RSpec.describe GeocodeBuildingJob, type: :job do
   end
 
   it "does nothing when the geocoder returns no results" do
+    building = create(:building, address: "812 E Washington St", city: "Ann Arbor", state: "MI", zip: "48109")
     allow(Geocoder).to receive(:search).and_return([])
 
     described_class.new.perform(building.id)
@@ -52,6 +53,7 @@ RSpec.describe GeocodeBuildingJob, type: :job do
   end
 
   it "sets Current.workspace to the building's workspace before geocoding" do
+    building = create(:building, address: "812 E Washington St", city: "Ann Arbor", state: "MI", zip: "48109")
     seen_workspace = nil
     allow(Geocoder).to receive(:search) do
       seen_workspace = Current.workspace
@@ -93,6 +95,7 @@ RSpec.describe GeocodeBuildingJob, type: :job do
     include ActiveJob::TestHelper
 
     it "backs off and completes on retry instead of raising the delay-determination error, for Geocoder::Error" do
+      building = create(:building, address: "812 E Washington St", city: "Ann Arbor", state: "MI", zip: "48109")
       call_count = 0
       allow(Geocoder).to receive(:search) do
         call_count += 1
@@ -112,6 +115,7 @@ RSpec.describe GeocodeBuildingJob, type: :job do
     end
 
     it "backs off and completes on retry instead of raising the delay-determination error, for Timeout::Error" do
+      building = create(:building, address: "812 E Washington St", city: "Ann Arbor", state: "MI", zip: "48109")
       call_count = 0
       allow(Geocoder).to receive(:search) do
         call_count += 1

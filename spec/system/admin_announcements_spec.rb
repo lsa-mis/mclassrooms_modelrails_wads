@@ -11,23 +11,6 @@ require "rails_helper"
 # re-role pattern (no :admin trait on :user — see find_a_room_spec.rb's
 # CORRECTION B comment).
 RSpec.describe "Admin announcements CRUD", type: :system do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
-  let!(:workspace) { create(:workspace, slug: "admin-announcements-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:admin) do
-    user = create(:user)
-    Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
-    user
-  end
-
-  before { sign_in_via_form(admin) }
-
   # Fills Lexxy's contenteditable region directly — see
   # spec/system/notes_live_updates_spec.rb's identical helper comment for why
   # `fill_in`-by-label can't resolve it (the `<label for=...>` targets the
@@ -55,6 +38,16 @@ RSpec.describe "Admin announcements CRUD", type: :system do
   # (Brief §14.1) — every `visit` below names the path explicitly rather
   # than clicking a nav link to get here.
   it "index is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "admin-announcements-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit admin_announcements_path
 
     expect(page).to have_selector("h1", text: I18n.t("admin.announcements.index.title"))
@@ -63,6 +56,16 @@ RSpec.describe "Admin announcements CRUD", type: :system do
   end
 
   it "new form is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "admin-announcements-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit new_admin_announcement_path(slot: "home_page")
 
     expect(page).to have_selector("h1", text: I18n.t("admin.announcements.new.title"))
@@ -71,11 +74,18 @@ RSpec.describe "Admin announcements CRUD", type: :system do
   end
 
   describe "with a persisted home_page announcement" do
-    let!(:announcement) do
-      create(:announcement, workspace: workspace, slot: "home_page", body: "Welcome back!")
-    end
-
     it "edit form is axe-clean at AAA (both themes)" do
+      axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+      workspace = create(:workspace, slug: "admin-announcements-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      admin = begin
+        user = create(:user)
+        Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+        user
+      end
+        sign_in_via_form(admin)
+      announcement = create(:announcement, workspace: workspace, slot: "home_page", body: "Welcome back!")
       visit edit_admin_announcement_path(announcement)
 
       expect(page).to have_selector("h1", text: I18n.t("admin.announcements.edit.title"))
@@ -84,6 +94,17 @@ RSpec.describe "Admin announcements CRUD", type: :system do
     end
 
     it "home page with the banner present is axe-clean at AAA (both themes)" do
+      axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+      workspace = create(:workspace, slug: "admin-announcements-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      admin = begin
+        user = create(:user)
+        Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+        user
+      end
+        sign_in_via_form(admin)
+      announcement = create(:announcement, workspace: workspace, slot: "home_page", body: "Welcome back!")
       visit root_path
 
       expect(page).to have_content("Welcome back!")
@@ -93,6 +114,15 @@ RSpec.describe "Admin announcements CRUD", type: :system do
   end
 
   it "creates, renders on home, edits, and deletes the home-page announcement" do
+    workspace = create(:workspace, slug: "admin-announcements-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit admin_announcements_path
 
     within("li", text: I18n.t("announcements.slots.home_page")) do

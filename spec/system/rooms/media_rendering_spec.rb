@@ -7,17 +7,12 @@ require "rails_helper"
 # spec/system/rooms/show_spec.rb (shared-posture stub + workspace-scoped
 # building/room fixtures + sign_in_via_form).
 RSpec.describe "Room media alt rendering", type: :system do
-  let!(:workspace) { create(:workspace, slug: "directory", personal: false) }
-
-  before do
+  it "uses the derived backstop when alt is unauthored, and the stored alt when present" do
+    workspace = create(:workspace, slug: "directory", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:building) { create(:building, workspace: workspace) }
-  let(:user) { create(:user) }
-
-  it "uses the derived backstop when alt is unauthored, and the stored alt when present" do
+    building = create(:building, workspace: workspace)
+    user = create(:user)
     room = create(:room, :with_panorama, building: building, workspace: workspace, panorama_alt: nil)
     sign_in_via_form(user)
     visit room_path(room)

@@ -8,41 +8,15 @@ require "rails_helper"
 # spec/system/find_a_room_spec.rb's tenancy setup: shared-posture stub +
 # workspace-scoped building/room fixtures + sign_in_via_form.
 RSpec.describe "Room show", type: :system do
-  let!(:workspace) { create(:workspace, slug: "directory", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:building) { create(:building, name: "Mason Hall", workspace: workspace) }
-  let!(:floor) { create(:floor, building: building, workspace: workspace, label: "2") }
-  let!(:room) do
-    create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200",
-           facility_code: "MAS1200", instructional_seat_count: 80, ada_seat_count: 2)
-  end
-
   # Normalization-stable short_code (RoomCharacteristic#short_code is NOT
   # model-normalized, unlike CharacteristicDisplayRule#short_code, which
   # CodeNormalizer strips non-alphanumerics from) — "projector" survives
   # normalization unchanged, so the presenter's icon-key join hits and the
   # chip renders a real icon instead of falling back to FALLBACK_ICON.
-  let!(:room_characteristic) do
-    create(:room_characteristic, room: room, workspace: workspace,
-           short_code: "projector", description: "Media: Projector")
-  end
-
-  before do
-    create(:characteristic_display_rule, workspace: workspace,
-           short_code: "projector", icon_key: "computer_desktop")
-  end
-
   # Auto-joins `workspace` (the :shared posture stubbed above is already
   # active by the time this runs) under TenancyConfig.shared_join_role — a
   # non-admin role, matching the room's viewer-facing render (no inactive
   # banner, no admin-only affordances).
-  let(:user) { create(:user) }
-
   # Regression coverage for two bugs caught in review then left unprotected
   # (the covering spec was written, then deleted before commit):
   #   1. notes/_list.html.erb's `:rich_text_body` eager-load — without it,
@@ -54,35 +28,12 @@ RSpec.describe "Room show", type: :system do
   #      text below fails if that regresses.
   # One alert + one plain root note on the room, one note on the building —
   # three notes total, enough to trip the N+1 if the preload regresses.
-  let!(:room_alert_note) do
-    create(:note, :alert, notable: room, workspace: workspace, author: user,
-           body: "Projector bulb needs replacement")
-  end
-  let!(:room_plain_note) do
-    create(:note, notable: room, workspace: workspace, author: user,
-           body: "Room was repainted last spring")
-  end
-  let!(:building_note) do
-    create(:note, notable: building, workspace: workspace, author: user,
-           body: "Building elevator under maintenance")
-  end
-
   # Task 5: the full media suite, attached so every branch of
   # rooms/_media.html.erb renders real markup for the axe sweep below (not
   # just the "nothing attached" fallback). `room.jpg`/`seating_chart.pdf` are
   # dedicated fixtures (marcel-identified as image/jpeg and application/pdf
   # respectively); the gallery reuses the shared avatar.png fixture via the
   # :media_asset factory.
-  before do
-    room.panorama.attach(io: file_fixture("room.jpg").open,
-                          filename: "MAS1200-360.jpg", content_type: "image/jpeg")
-    room.seating_chart.attach(io: file_fixture("seating_chart.pdf").open,
-                               filename: "MAS1200-seating.pdf", content_type: "application/pdf")
-    create_list(:media_asset, 2, owner: room, workspace: workspace)
-  end
-
-  before { sign_in_via_form(user) }
-
   # Scopes the axe sweep to the full WCAG 2.2 conformance set (A + AA + AAA,
   # the project's compliance target). wcag2aaa alone only runs axe's 3
   # AAA-only rules (color-contrast-enhanced, identical-links-same-purpose,
@@ -96,13 +47,36 @@ RSpec.describe "Room show", type: :system do
   # role "generic", which doesn't support naming). Fixed at the source by
   # adding `role="region"` to both containers — every page benefits, not
   # just this one.
-  let(:axe_options) { AxeAccessibility::DEFAULT_AXE_OPTIONS.dup }
-
   it "renders the header, chips, media, notes, and share accessibly in both themes" do
     # Headless Chrome exposes navigator.share, which would relabel the button to
     # "Share" and open the OS sheet; force the clipboard-fallback path here so
     # the "Copy link" button + copied confirmation stay deterministic. The native
     # share sheet is exercised in its own example below.
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    floor = create(:floor, building: building, workspace: workspace, label: "2")
+    room = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200",
+           facility_code: "MAS1200", instructional_seat_count: 80, ada_seat_count: 2)
+    room_characteristic = create(:room_characteristic, room: room, workspace: workspace,
+           short_code: "projector", description: "Media: Projector")
+    create(:characteristic_display_rule, workspace: workspace,
+           short_code: "projector", icon_key: "computer_desktop")
+    user = create(:user)
+    room_alert_note = create(:note, :alert, notable: room, workspace: workspace, author: user,
+           body: "Projector bulb needs replacement")
+    room_plain_note = create(:note, notable: room, workspace: workspace, author: user,
+           body: "Room was repainted last spring")
+    building_note = create(:note, notable: building, workspace: workspace, author: user,
+           body: "Building elevator under maintenance")
+    room.panorama.attach(io: file_fixture("room.jpg").open,
+                          filename: "MAS1200-360.jpg", content_type: "image/jpeg")
+    room.seating_chart.attach(io: file_fixture("seating_chart.pdf").open,
+                               filename: "MAS1200-seating.pdf", content_type: "application/pdf")
+    create_list(:media_asset, 2, owner: room, workspace: workspace)
+      sign_in_via_form(user)
+    axe_options = AxeAccessibility::DEFAULT_AXE_OPTIONS.dup
     cdp_add_init_script("Object.defineProperty(navigator,'share',{value:undefined,configurable:true});")
     visit room_path(room)
 
@@ -232,6 +206,30 @@ RSpec.describe "Room show", type: :system do
   # travelling data-panorama-hfov-value -> Stimulus value -> viewer options.
   # Severing any link in that chain lands on 100 and fails this.
   it "boots the viewer with the camera the DOM attribute asks for" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    floor = create(:floor, building: building, workspace: workspace, label: "2")
+    room = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200",
+           facility_code: "MAS1200", instructional_seat_count: 80, ada_seat_count: 2)
+    room_characteristic = create(:room_characteristic, room: room, workspace: workspace,
+           short_code: "projector", description: "Media: Projector")
+    create(:characteristic_display_rule, workspace: workspace,
+           short_code: "projector", icon_key: "computer_desktop")
+    user = create(:user)
+    room_alert_note = create(:note, :alert, notable: room, workspace: workspace, author: user,
+           body: "Projector bulb needs replacement")
+    room_plain_note = create(:note, notable: room, workspace: workspace, author: user,
+           body: "Room was repainted last spring")
+    building_note = create(:note, notable: building, workspace: workspace, author: user,
+           body: "Building elevator under maintenance")
+    room.panorama.attach(io: file_fixture("room.jpg").open,
+                          filename: "MAS1200-360.jpg", content_type: "image/jpeg")
+    room.seating_chart.attach(io: file_fixture("seating_chart.pdf").open,
+                               filename: "MAS1200-seating.pdf", content_type: "application/pdf")
+    create_list(:media_asset, 2, owner: room, workspace: workspace)
+      sign_in_via_form(user)
     visit room_path(room)
     expect(page).to have_button(I18n.t("rooms.show.load_panorama"))
 
@@ -255,6 +253,30 @@ RSpec.describe "Room show", type: :system do
   # (WCAG 3.3.2). Asserts the wiring AND that the text is actually reachable —
   # a dangling aria-describedby id names nothing.
   it "describes the booted viewer with keyboard instructions that survive the load" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    floor = create(:floor, building: building, workspace: workspace, label: "2")
+    room = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200",
+           facility_code: "MAS1200", instructional_seat_count: 80, ada_seat_count: 2)
+    room_characteristic = create(:room_characteristic, room: room, workspace: workspace,
+           short_code: "projector", description: "Media: Projector")
+    create(:characteristic_display_rule, workspace: workspace,
+           short_code: "projector", icon_key: "computer_desktop")
+    user = create(:user)
+    room_alert_note = create(:note, :alert, notable: room, workspace: workspace, author: user,
+           body: "Projector bulb needs replacement")
+    room_plain_note = create(:note, notable: room, workspace: workspace, author: user,
+           body: "Room was repainted last spring")
+    building_note = create(:note, notable: building, workspace: workspace, author: user,
+           body: "Building elevator under maintenance")
+    room.panorama.attach(io: file_fixture("room.jpg").open,
+                          filename: "MAS1200-360.jpg", content_type: "image/jpeg")
+    room.seating_chart.attach(io: file_fixture("seating_chart.pdf").open,
+                               filename: "MAS1200-seating.pdf", content_type: "application/pdf")
+    create_list(:media_asset, 2, owner: room, workspace: workspace)
+      sign_in_via_form(user)
     visit room_path(room)
     click_button I18n.t("rooms.show.load_panorama")
     expect(page).to have_css("#room_panorama_stage .pnlm-container")
@@ -267,6 +289,30 @@ RSpec.describe "Room show", type: :system do
 
   describe "hero identity placement (2026-07-15 panel, Option A)" do
     it "sits as a solid block BELOW the photo on mobile and overlays it from md up" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, name: "Mason Hall", workspace: workspace)
+      floor = create(:floor, building: building, workspace: workspace, label: "2")
+      room = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200",
+             facility_code: "MAS1200", instructional_seat_count: 80, ada_seat_count: 2)
+      room_characteristic = create(:room_characteristic, room: room, workspace: workspace,
+             short_code: "projector", description: "Media: Projector")
+      create(:characteristic_display_rule, workspace: workspace,
+             short_code: "projector", icon_key: "computer_desktop")
+      user = create(:user)
+      room_alert_note = create(:note, :alert, notable: room, workspace: workspace, author: user,
+             body: "Projector bulb needs replacement")
+      room_plain_note = create(:note, notable: room, workspace: workspace, author: user,
+             body: "Room was repainted last spring")
+      building_note = create(:note, notable: building, workspace: workspace, author: user,
+             body: "Building elevator under maintenance")
+      room.panorama.attach(io: file_fixture("room.jpg").open,
+                            filename: "MAS1200-360.jpg", content_type: "image/jpeg")
+      room.seating_chart.attach(io: file_fixture("seating_chart.pdf").open,
+                                 filename: "MAS1200-seating.pdf", content_type: "application/pdf")
+      create_list(:media_asset, 2, owner: room, workspace: workspace)
+        sign_in_via_form(user)
       visit room_path(room)
       ensure_light_mode
 
@@ -300,6 +346,30 @@ RSpec.describe "Room show", type: :system do
     it "opens the OS share sheet and relabels the trigger when navigator.share is available" do
       # Stub the share sheet before the page's JS runs so the controller sees it
       # on connect. Record the payload the app hands it.
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, name: "Mason Hall", workspace: workspace)
+      floor = create(:floor, building: building, workspace: workspace, label: "2")
+      room = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200",
+             facility_code: "MAS1200", instructional_seat_count: 80, ada_seat_count: 2)
+      room_characteristic = create(:room_characteristic, room: room, workspace: workspace,
+             short_code: "projector", description: "Media: Projector")
+      create(:characteristic_display_rule, workspace: workspace,
+             short_code: "projector", icon_key: "computer_desktop")
+      user = create(:user)
+      room_alert_note = create(:note, :alert, notable: room, workspace: workspace, author: user,
+             body: "Projector bulb needs replacement")
+      room_plain_note = create(:note, notable: room, workspace: workspace, author: user,
+             body: "Room was repainted last spring")
+      building_note = create(:note, notable: building, workspace: workspace, author: user,
+             body: "Building elevator under maintenance")
+      room.panorama.attach(io: file_fixture("room.jpg").open,
+                            filename: "MAS1200-360.jpg", content_type: "image/jpeg")
+      room.seating_chart.attach(io: file_fixture("seating_chart.pdf").open,
+                                 filename: "MAS1200-seating.pdf", content_type: "application/pdf")
+      create_list(:media_asset, 2, owner: room, workspace: workspace)
+        sign_in_via_form(user)
       cdp_add_init_script(<<~JS)
         window.__sharePayload = undefined;
         navigator.share = (data) => { window.__sharePayload = data; return Promise.resolve(); };

@@ -1,8 +1,6 @@
 require "rails_helper"
 
 RSpec.describe "Public marketing pages", type: :system do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
   describe "landing page" do
     # Deliberately NO signup-mode stub: the sign-in CTAs must render under
     # the REAL default config (SIGNUP_MODE=invite_only). In this codebase
@@ -37,6 +35,7 @@ RSpec.describe "Public marketing pages", type: :system do
     end
 
     it "passes automated accessibility checks at WCAG AAA (light + dark)" do
+      axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
       expect(axe_clean_in_both_themes?(axe_options)).to be(true),
         "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
     end
@@ -50,6 +49,7 @@ RSpec.describe "Public marketing pages", type: :system do
     end
 
     it "passes automated accessibility checks at WCAG AAA (light + dark)" do
+      axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
       expect(axe_clean_in_both_themes?(axe_options)).to be(true),
         "Accessibility violations:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
     end

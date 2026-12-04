@@ -4,8 +4,6 @@ require "rails_helper"
 # real db/seeds/reference_data.yml — that file's dev-plausible sample content
 # is not this spec's concern, only the loader's upsert semantics are).
 RSpec.describe ReferenceData do
-  let(:workspace) { create(:workspace) }
-
   def yaml_fixture(hash)
     file = Tempfile.new(%w[reference_data .yml])
     file.write(hash.to_yaml)
@@ -19,22 +17,20 @@ RSpec.describe ReferenceData do
   # second seed can't find its own row (idempotency breaks). These fixtures
   # therefore use normalized short_codes; the loader's upsert semantics, not
   # the normalization, are what this spec exercises.
-  let(:path) do
-    yaml_fixture(
-      "characteristic_display_rules" => [
-        { "short_code" => "instrcomp", "icon_key" => "computer", "filterable" => true }
-      ],
-      "unit_display_names" => [
-        { "department_group" => "COLLEGE_OF_LSA", "display_name" => "College of LSA" }
-      ],
-      "sync_scope_rules" => [
-        { "rule_type" => "campus_allow", "value" => "100" }
-      ]
-    )
-  end
-
   describe ".seed!" do
     it "creates each row exactly once, even across repeated runs" do
+      workspace = create(:workspace)
+      path = yaml_fixture(
+        "characteristic_display_rules" => [
+          { "short_code" => "instrcomp", "icon_key" => "computer", "filterable" => true }
+        ],
+        "unit_display_names" => [
+          { "department_group" => "COLLEGE_OF_LSA", "display_name" => "College of LSA" }
+        ],
+        "sync_scope_rules" => [
+          { "rule_type" => "campus_allow", "value" => "100" }
+        ]
+      )
       expect { described_class.seed!(workspace: workspace, path: path) }
         .to change(CharacteristicDisplayRule, :count).by(1)
         .and change(UnitDisplayName, :count).by(1)
@@ -48,6 +44,18 @@ RSpec.describe ReferenceData do
     end
 
     it "assigns every seeded row to the passed workspace" do
+      workspace = create(:workspace)
+      path = yaml_fixture(
+        "characteristic_display_rules" => [
+          { "short_code" => "instrcomp", "icon_key" => "computer", "filterable" => true }
+        ],
+        "unit_display_names" => [
+          { "department_group" => "COLLEGE_OF_LSA", "display_name" => "College of LSA" }
+        ],
+        "sync_scope_rules" => [
+          { "rule_type" => "campus_allow", "value" => "100" }
+        ]
+      )
       described_class.seed!(workspace: workspace, path: path)
 
       expect(CharacteristicDisplayRule.sole.workspace).to eq(workspace)
@@ -56,6 +64,18 @@ RSpec.describe ReferenceData do
     end
 
     it "updates a changed attribute in place on re-seed instead of duplicating the row" do
+      workspace = create(:workspace)
+      path = yaml_fixture(
+        "characteristic_display_rules" => [
+          { "short_code" => "instrcomp", "icon_key" => "computer", "filterable" => true }
+        ],
+        "unit_display_names" => [
+          { "department_group" => "COLLEGE_OF_LSA", "display_name" => "College of LSA" }
+        ],
+        "sync_scope_rules" => [
+          { "rule_type" => "campus_allow", "value" => "100" }
+        ]
+      )
       described_class.seed!(workspace: workspace, path: path)
       record = CharacteristicDisplayRule.find_by!(short_code: "instrcomp", workspace: workspace)
       expect(record.filterable).to be(true)
@@ -74,6 +94,18 @@ RSpec.describe ReferenceData do
     end
 
     it "scopes rows per workspace, not globally, so two workspaces can each hold their own row" do
+      workspace = create(:workspace)
+      path = yaml_fixture(
+        "characteristic_display_rules" => [
+          { "short_code" => "instrcomp", "icon_key" => "computer", "filterable" => true }
+        ],
+        "unit_display_names" => [
+          { "department_group" => "COLLEGE_OF_LSA", "display_name" => "College of LSA" }
+        ],
+        "sync_scope_rules" => [
+          { "rule_type" => "campus_allow", "value" => "100" }
+        ]
+      )
       other_workspace = create(:workspace)
 
       described_class.seed!(workspace: workspace, path: path)

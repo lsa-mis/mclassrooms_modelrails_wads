@@ -1,28 +1,16 @@
 require "rails_helper"
 
 RSpec.describe "Room visibility as a hiding resource", type: :request do
-  let(:workspace) { create(:workspace, slug: "room-visibility-spec-workspace", personal: false) }
-
-  before do
+  it "routes hiding as a room's hiding resource, and the room update no longer takes listed" do
+    workspace = create(:workspace, slug: "room-visibility-spec-workspace", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace) }
-  let(:unit) { create(:unit, workspace: workspace) }
-  let(:other_unit) { create(:unit, workspace: workspace) }
-  let!(:room_in_unit) do
-    create(:room, building: building, workspace: workspace, unit: unit, facility_code: "MLB1001")
-  end
-  let!(:room_other_unit) do
-    create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
-  end
-  let!(:room_no_unit) do
-    create(:room, building: building, workspace: workspace, unit: nil, facility_code: "MLB1003")
-  end
-  let(:turbo) { { "Accept" => "text/vnd.turbo-stream.html, text/html" } }
-
-  it "routes hiding as a room's hiding resource, and the room update no longer takes listed" do
+    building = create(:building, workspace: workspace)
+    unit = create(:unit, workspace: workspace)
+    other_unit = create(:unit, workspace: workspace)
+    room_in_unit = create(:room, building: building, workspace: workspace, unit: unit, facility_code: "MLB1001")
+    room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+    room_no_unit = create(:room, building: building, workspace: workspace, unit: nil, facility_code: "MLB1003")
     expect(Rails.application.routes.recognize_path("/rooms/1/hiding", method: :post))
       .to include(controller: "rooms/hidings", action: "create", room_id: "1")
     expect(Rails.application.routes.recognize_path("/rooms/1/hiding", method: :delete))
@@ -31,11 +19,18 @@ RSpec.describe "Room visibility as a hiding resource", type: :request do
   end
 
   describe "as an admin" do
-    let(:admin) { membership_with("admin") }
-
-    before { sign_in(admin) }
-
     it "hides the room, stays in edit mode, and audits the change" do
+      workspace = create(:workspace, slug: "room-visibility-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit, facility_code: "MLB1001")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      room_no_unit = create(:room, building: building, workspace: workspace, unit: nil, facility_code: "MLB1003")
+      admin = membership_with("admin")
+        sign_in(admin)
       expect { post room_hiding_path(room_in_unit) }.to change(ActivityLog, :count).by(1)
 
       expect(response).to redirect_to(edit_room_path(room_in_unit))
@@ -52,6 +47,18 @@ RSpec.describe "Room visibility as a hiding resource", type: :request do
     end
 
     it "answers a Turbo request in place: the switch, the hidden marker on the media, and a toast" do
+      workspace = create(:workspace, slug: "room-visibility-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit, facility_code: "MLB1001")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      room_no_unit = create(:room, building: building, workspace: workspace, unit: nil, facility_code: "MLB1003")
+      turbo = { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      admin = membership_with("admin")
+        sign_in(admin)
       post room_hiding_path(room_in_unit), headers: turbo
 
       expect(response.media_type).to eq("text/vnd.turbo-stream.html")
@@ -68,6 +75,17 @@ RSpec.describe "Room visibility as a hiding resource", type: :request do
     end
 
     it "unhides a hidden room, and audits the change" do
+      workspace = create(:workspace, slug: "room-visibility-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit, facility_code: "MLB1001")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      room_no_unit = create(:room, building: building, workspace: workspace, unit: nil, facility_code: "MLB1003")
+      admin = membership_with("admin")
+        sign_in(admin)
       room_in_unit.update!(hidden_at: Time.current, hidden_by: admin)
 
       expect { delete room_hiding_path(room_in_unit) }.to change(ActivityLog, :count).by(1)
@@ -79,6 +97,17 @@ RSpec.describe "Room visibility as a hiding resource", type: :request do
     end
 
     it "ignores listed on the room update, which saves only the room's own fields" do
+      workspace = create(:workspace, slug: "room-visibility-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit, facility_code: "MLB1001")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      room_no_unit = create(:room, building: building, workspace: workspace, unit: nil, facility_code: "MLB1003")
+      admin = membership_with("admin")
+        sign_in(admin)
       patch room_path(room_in_unit), params: { room: { nickname: "Auditorium 3", listed: "0" } }
 
       room_in_unit.reload
@@ -88,11 +117,19 @@ RSpec.describe "Room visibility as a hiding resource", type: :request do
   end
 
   describe "as the room's assigned-unit editor" do
-    let(:editor) { editor_for(unit) }
-
-    before { sign_in(editor) }
-
     it "hides the room and sends the editor to Find a Room, since they lose sight of it" do
+      workspace = create(:workspace, slug: "room-visibility-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit, facility_code: "MLB1001")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      room_no_unit = create(:room, building: building, workspace: workspace, unit: nil, facility_code: "MLB1003")
+      turbo = { "Accept" => "text/vnd.turbo-stream.html, text/html" }
+      editor = editor_for(unit)
+        sign_in(editor)
       expect { post room_hiding_path(room_in_unit), headers: turbo }.to change(ActivityLog, :count).by(1)
 
       expect(response).to redirect_to(find_a_room_path)
@@ -104,6 +141,17 @@ RSpec.describe "Room visibility as a hiding resource", type: :request do
     end
 
     it "denies hiding a room outside the editor's unit and writes no ActivityLog" do
+      workspace = create(:workspace, slug: "room-visibility-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit, facility_code: "MLB1001")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      room_no_unit = create(:room, building: building, workspace: workspace, unit: nil, facility_code: "MLB1003")
+      editor = editor_for(unit)
+        sign_in(editor)
       expect { post room_hiding_path(room_other_unit) }.not_to change(ActivityLog, :count)
 
       expect(response).to redirect_to(find_a_room_path)
@@ -112,6 +160,17 @@ RSpec.describe "Room visibility as a hiding resource", type: :request do
     end
 
     it "denies hiding a room with no unit (admin-only) and writes no ActivityLog" do
+      workspace = create(:workspace, slug: "room-visibility-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit, facility_code: "MLB1001")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      room_no_unit = create(:room, building: building, workspace: workspace, unit: nil, facility_code: "MLB1003")
+      editor = editor_for(unit)
+        sign_in(editor)
       expect { post room_hiding_path(room_no_unit) }.not_to change(ActivityLog, :count)
 
       expect(response).to redirect_to(find_a_room_path)
@@ -120,6 +179,17 @@ RSpec.describe "Room visibility as a hiding resource", type: :request do
     end
 
     it "denies unhiding, even on the editor's own unit's room (one-way hide)" do
+      workspace = create(:workspace, slug: "room-visibility-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit, facility_code: "MLB1001")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      room_no_unit = create(:room, building: building, workspace: workspace, unit: nil, facility_code: "MLB1003")
+      editor = editor_for(unit)
+        sign_in(editor)
       room_in_unit.update!(hidden_at: Time.current, hidden_by: editor)
 
       expect { delete room_hiding_path(room_in_unit) }.not_to change(ActivityLog, :count)
@@ -130,6 +200,17 @@ RSpec.describe "Room visibility as a hiding resource", type: :request do
     end
 
     it "redirects the editor away from the room once it is hidden" do
+      workspace = create(:workspace, slug: "room-visibility-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      unit = create(:unit, workspace: workspace)
+      other_unit = create(:unit, workspace: workspace)
+      room_in_unit = create(:room, building: building, workspace: workspace, unit: unit, facility_code: "MLB1001")
+      room_other_unit = create(:room, building: building, workspace: workspace, unit: other_unit, facility_code: "MLB1002")
+      room_no_unit = create(:room, building: building, workspace: workspace, unit: nil, facility_code: "MLB1003")
+      editor = editor_for(unit)
+        sign_in(editor)
       post room_hiding_path(room_in_unit)
 
       get room_path(room_in_unit)

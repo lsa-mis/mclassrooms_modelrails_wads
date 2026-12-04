@@ -1,31 +1,21 @@
 require "rails_helper"
 
 RSpec.describe "Editor hides a room", type: :system do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
-  let!(:workspace) { create(:workspace, slug: "editor-hide-room-workspace", personal: false) }
-
-  before do
+  it "confirms with the editor-specific warning, hides the room, and blinds the editor to it afterward" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "editor-hide-room-workspace", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:building) { create(:building, name: "Mason Hall", workspace: workspace) }
-  let!(:unit) { create(:unit, workspace: workspace, description: "College of Engineering") }
-  let!(:room) do
-    create(:room, building: building, workspace: workspace, unit: unit,
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    unit = create(:unit, workspace: workspace, description: "College of Engineering")
+    room = create(:room, building: building, workspace: workspace, unit: unit,
            room_number: "1200", facility_code: "MAS1200")
-  end
-
-  let(:editor) do
-    user = create(:user)
-    create(:editor_assignment, user: user, unit: unit)
-    user
-  end
-
-  before { sign_in_via_form(editor) }
-
-  it "confirms with the editor-specific warning, hides the room, and blinds the editor to it afterward" do
+    editor = begin
+      user = create(:user)
+      create(:editor_assignment, user: user, unit: unit)
+      user
+    end
+      sign_in_via_form(editor)
     visit edit_room_path(room)
 
     expect(page).to have_selector("h1", text: room.display_name)

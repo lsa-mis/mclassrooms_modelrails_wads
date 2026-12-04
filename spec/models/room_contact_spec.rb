@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe RoomContact, type: :model do
-  let(:record) { create(:room_contact) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :room_contact
 
   describe "validations" do
     it "requires a room" do

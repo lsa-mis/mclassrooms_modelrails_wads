@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe SyncScopeRule, type: :model do
-  let(:record) { create(:sync_scope_rule) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :sync_scope_rule
 
   describe "validations" do
     it "requires value" do

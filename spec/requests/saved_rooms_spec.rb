@@ -4,20 +4,14 @@ require "rails_helper"
 # the signed-in user and the rooms they can actually see. Same tenancy
 # pattern as spec/requests/rooms_spec.rb.
 RSpec.describe "Saved rooms", type: :request do
-  let(:workspace) { create(:workspace, slug: "saved-rooms-spec", personal: false) }
-
-  before do
+  it "saves a room for the signed-in user" do
+    workspace = create(:workspace, slug: "saved-rooms-spec", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:viewer)   { membership_with("viewer") }
-  let(:building) { create(:building, workspace: workspace) }
-  let!(:room)    { create(:room, building: building, workspace: workspace, facility_code: "SAV1001") }
-
-  before { sign_in(viewer) }
-
-  it "saves a room for the signed-in user" do
+    viewer = membership_with("viewer")
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, facility_code: "SAV1001")
+      sign_in(viewer)
     expect {
       post saved_rooms_path, params: { room_id: room.id }
     }.to change { viewer.saved_rooms.count }.by(1)
@@ -26,6 +20,13 @@ RSpec.describe "Saved rooms", type: :request do
   end
 
   it "is idempotent — a double save keeps one row" do
+    workspace = create(:workspace, slug: "saved-rooms-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    viewer = membership_with("viewer")
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, facility_code: "SAV1001")
+      sign_in(viewer)
     post saved_rooms_path, params: { room_id: room.id }
     expect {
       post saved_rooms_path, params: { room_id: room.id }
@@ -33,6 +34,13 @@ RSpec.describe "Saved rooms", type: :request do
   end
 
   it "refuses rooms the user cannot see (hidden)" do
+    workspace = create(:workspace, slug: "saved-rooms-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    viewer = membership_with("viewer")
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, facility_code: "SAV1001")
+      sign_in(viewer)
     hidden = create(:room, :hidden, building: building, workspace: workspace, facility_code: "SAV1002")
 
     post saved_rooms_path, params: { room_id: hidden.id }
@@ -41,6 +49,13 @@ RSpec.describe "Saved rooms", type: :request do
   end
 
   it "unsaves via destroy, own rows only" do
+    workspace = create(:workspace, slug: "saved-rooms-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    viewer = membership_with("viewer")
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, facility_code: "SAV1001")
+      sign_in(viewer)
     saved = SavedRoom.create!(user: viewer, room: room, workspace: workspace)
 
     expect {
@@ -54,6 +69,13 @@ RSpec.describe "Saved rooms", type: :request do
   end
 
   it "responds with a turbo stream that flips the toggle and count" do
+    workspace = create(:workspace, slug: "saved-rooms-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    viewer = membership_with("viewer")
+    building = create(:building, workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, facility_code: "SAV1001")
+      sign_in(viewer)
     post saved_rooms_path(format: :turbo_stream), params: { room_id: room.id }
 
     expect(response.media_type).to eq(Mime[:turbo_stream].to_s)

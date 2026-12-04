@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe RoomCharacteristic, type: :model do
-  let(:record) { create(:room_characteristic) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :room_characteristic
 
   describe "validations" do
     it "requires a code" do

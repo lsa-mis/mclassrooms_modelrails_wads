@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe EditorAssignment, type: :model do
-  let(:record) { create(:editor_assignment) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :editor_assignment
 
   describe "validations" do
     it "requires a user" do

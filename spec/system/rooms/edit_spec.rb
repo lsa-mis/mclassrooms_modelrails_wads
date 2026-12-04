@@ -15,44 +15,27 @@ require "rails_helper"
 # axe sweep below — the same full-branch-coverage reasoning show_spec.rb
 # uses for the room show page.
 RSpec.describe "Room edit", type: :system do
-  # Full WCAG 2.2 conformance set (A + AA + AAA) — wcag2aaa alone only runs
-  # axe's 3 AAA-only rules and never exercises baseline rules (label,
-  # button-name, image-alt, etc.), tagged wcag2a/wcag2aa. See
-  # find_a_room_spec.rb.
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } } }
-
-  let!(:workspace) { create(:workspace, slug: "directory", personal: false) }
-
-  before do
+  # Full WCAG 2.2 set (A + AA + AAA) and re-role via Membership: no :admin trait on :user.
+  # Both explained in find_a_room_spec.rb.
+  it "edits the nickname in place on the room page, accessibly in both themes" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "directory", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:building) { create(:building, name: "Mason Hall", workspace: workspace) }
-  let!(:room) do
-    create(:room, building: building, workspace: workspace, room_number: "1200",
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, room_number: "1200",
            facility_code: "MAS1200", nickname: "Old Name")
-  end
-
-  before do
     room.panorama.attach(io: file_fixture("room.jpg").open, filename: "MAS1200-360.jpg", content_type: "image/jpeg")
     room.seating_chart.attach(io: file_fixture("seating_chart.pdf").open,
                                filename: "MAS1200-seating.pdf", content_type: "application/pdf")
-  end
-  let!(:first_image) { create(:media_asset, owner: room, workspace: workspace, position: 1) }
-  let!(:second_image) { create(:media_asset, owner: room, workspace: workspace, position: 2) }
-
-  # Re-role via Membership rather than a factory trait (no :admin trait on
-  # :user — see find_a_room_spec.rb's CORRECTION B comment for why).
-  let(:admin) do
-    user = create(:user)
-    Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
-    user
-  end
-
-  before { sign_in_via_form(admin) }
-
-  it "edits the nickname in place on the room page, accessibly in both themes" do
+    first_image = create(:media_asset, owner: room, workspace: workspace, position: 1)
+    second_image = create(:media_asset, owner: room, workspace: workspace, position: 2)
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit edit_room_path(room)
 
     expect(page).to have_selector("h1", text: room.display_name)
@@ -72,6 +55,24 @@ RSpec.describe "Room edit", type: :system do
   end
 
   it "replaces the panorama from its dialog in place, accessibly in both themes" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, room_number: "1200",
+           facility_code: "MAS1200", nickname: "Old Name")
+    room.panorama.attach(io: file_fixture("room.jpg").open, filename: "MAS1200-360.jpg", content_type: "image/jpeg")
+    room.seating_chart.attach(io: file_fixture("seating_chart.pdf").open,
+                               filename: "MAS1200-seating.pdf", content_type: "application/pdf")
+    first_image = create(:media_asset, owner: room, workspace: workspace, position: 1)
+    second_image = create(:media_asset, owner: room, workspace: workspace, position: 2)
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit edit_room_path(room)
     original_preview = find("#room_panorama_stage img", visible: :all)[:src]
 
@@ -98,6 +99,23 @@ RSpec.describe "Room edit", type: :system do
   end
 
   it "reorders the gallery from the photos sheet" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    room = create(:room, building: building, workspace: workspace, room_number: "1200",
+           facility_code: "MAS1200", nickname: "Old Name")
+    room.panorama.attach(io: file_fixture("room.jpg").open, filename: "MAS1200-360.jpg", content_type: "image/jpeg")
+    room.seating_chart.attach(io: file_fixture("seating_chart.pdf").open,
+                               filename: "MAS1200-seating.pdf", content_type: "application/pdf")
+    first_image = create(:media_asset, owner: room, workspace: workspace, position: 1)
+    second_image = create(:media_asset, owner: room, workspace: workspace, position: 2)
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit edit_room_path(room)
 
     click_button I18n.t("rooms.edit.manage_photos", count: 2)

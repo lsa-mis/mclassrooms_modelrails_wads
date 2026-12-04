@@ -10,9 +10,6 @@ require "rails_helper"
 RSpec.describe WarmMediaVariantsJob do
   include ActiveJob::TestHelper # NOT globally included in this suite
 
-  let(:workspace) { create(:workspace, slug: "warm-variants-ws", personal: false) }
-  let(:room)      { create(:room, workspace: workspace) }
-
   before { clear_enqueued_jobs }
 
   describe "#perform" do
@@ -22,6 +19,8 @@ RSpec.describe WarmMediaVariantsJob do
     # a processed variant persists an ActiveStorage::VariantRecord keyed by
     # its variation digest.
     it "processes every declared variant so none is generated in-request" do
+      workspace = create(:workspace, slug: "warm-variants-ws", personal: false)
+      room = create(:room, workspace: workspace)
       asset = create(:media_asset, owner: room, workspace: workspace)
 
       described_class.perform_now(asset)
@@ -31,6 +30,8 @@ RSpec.describe WarmMediaVariantsJob do
     end
 
     it "no-ops on an asset whose image is gone rather than raising" do
+      workspace = create(:workspace, slug: "warm-variants-ws", personal: false)
+      room = create(:room, workspace: workspace)
       asset = create(:media_asset, owner: room, workspace: workspace)
       asset.image.purge
 
@@ -43,6 +44,8 @@ RSpec.describe WarmMediaVariantsJob do
     # what prod looks like when a blob's file goes missing between enqueue
     # and run.
     it "swallows FileNotFoundError when the blob row outlives the file" do
+      workspace = create(:workspace, slug: "warm-variants-ws", personal: false)
+      room = create(:room, workspace: workspace)
       asset = create(:media_asset, owner: room, workspace: workspace)
       blob = asset.image.blob
       blob.service.delete(blob.key)
@@ -54,6 +57,8 @@ RSpec.describe WarmMediaVariantsJob do
 
   describe "the attach hook" do
     it "enqueues a warm exactly once, with the asset, when a MediaAsset image is attached" do
+      workspace = create(:workspace, slug: "warm-variants-ws", personal: false)
+      room = create(:room, workspace: workspace)
       asset = nil
       expect { asset = create(:media_asset, owner: room, workspace: workspace) }
         .to have_enqueued_job(described_class).exactly(:once)
@@ -69,6 +74,8 @@ RSpec.describe WarmMediaVariantsJob do
     # vector. The Building example below cannot catch that (it is excluded by
     # name, not record_type); this one can.
     it "does not re-enqueue off the variant records the warm itself attaches" do
+      workspace = create(:workspace, slug: "warm-variants-ws", personal: false)
+      room = create(:room, workspace: workspace)
       asset = create(:media_asset, owner: room, workspace: workspace)
       clear_enqueued_jobs
 
@@ -78,6 +85,7 @@ RSpec.describe WarmMediaVariantsJob do
     end
 
     it "does not enqueue for a non-MediaAsset image slot" do
+      workspace = create(:workspace, slug: "warm-variants-ws", personal: false)
       building = create(:building, workspace: workspace)
 
       expect {

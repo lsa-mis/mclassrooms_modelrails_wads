@@ -1,16 +1,7 @@
 require "rails_helper"
 
 RSpec.describe Feedback::Submit do
-  let(:workspace) { create(:workspace, slug: "feedback-spec-workspace", personal: false) }
-  before { Current.workspace = workspace }
-
   # An admin recipient for the email fallback path.
-  let!(:admin) do
-    user = create(:user, email_address: "admin@umich.edu")
-    create(:membership, user: user, workspace: workspace, role: Role.system_default!("admin"))
-    user
-  end
-
   describe "email fallback (TDX not configured)" do
     # Force the unconfigured state so this path is deterministic regardless of
     # ambient env: a developer's local .env TDX_* creds otherwise leak into the
@@ -20,6 +11,13 @@ RSpec.describe Feedback::Submit do
     before { allow(LsaTdxFeedback.configuration).to receive(:valid?).and_return(false) }
 
     it "emails the workspace admins and returns success via :email" do
+      workspace = create(:workspace, slug: "feedback-spec-workspace", personal: false)
+        Current.workspace = workspace
+      admin = begin
+        user = create(:user, email_address: "admin@umich.edu")
+        create(:membership, user: user, workspace: workspace, role: Role.system_default!("admin"))
+        user
+      end
       expect {
         result = described_class.call(message: "The panorama won't load", email: "u@umich.edu")
         expect(result.success?).to be true
@@ -28,6 +26,13 @@ RSpec.describe Feedback::Submit do
     end
 
     it "returns failure (and logs) when there are no admin recipients" do
+      workspace = create(:workspace, slug: "feedback-spec-workspace", personal: false)
+        Current.workspace = workspace
+      admin = begin
+        user = create(:user, email_address: "admin@umich.edu")
+        create(:membership, user: user, workspace: workspace, role: Role.system_default!("admin"))
+        user
+      end
       Membership.find_by(user: admin, workspace: workspace).destroy!
 
       result = described_class.call(message: "hi", email: "u@umich.edu")
@@ -41,6 +46,13 @@ RSpec.describe Feedback::Submit do
     before { allow(LsaTdxFeedback.configuration).to receive(:valid?).and_return(true) }
 
     it "creates a TDX ticket and returns success via :tdx with the ticket id" do
+      workspace = create(:workspace, slug: "feedback-spec-workspace", personal: false)
+        Current.workspace = workspace
+      admin = begin
+        user = create(:user, email_address: "admin@umich.edu")
+        create(:membership, user: user, workspace: workspace, role: Role.system_default!("admin"))
+        user
+      end
       client = instance_double(LsaTdxFeedback::TicketClient)
       allow(LsaTdxFeedback::TicketClient).to receive(:new).and_return(client)
       allow(client).to receive(:create_feedback_ticket)
@@ -54,6 +66,13 @@ RSpec.describe Feedback::Submit do
     end
 
     it "falls back to email (never fails the user) when the TDX submission raises" do
+      workspace = create(:workspace, slug: "feedback-spec-workspace", personal: false)
+        Current.workspace = workspace
+      admin = begin
+        user = create(:user, email_address: "admin@umich.edu")
+        create(:membership, user: user, workspace: workspace, role: Role.system_default!("admin"))
+        user
+      end
       allow(LsaTdxFeedback::TicketClient).to receive(:new).and_raise(LsaTdxFeedback::Error.new("boom"))
 
       expect {

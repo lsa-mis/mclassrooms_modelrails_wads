@@ -6,25 +6,18 @@ require "rails_helper"
 # and spec/system/accessibility/workspace_settings_axe_spec.rb's AAA-only
 # audit shape (wcag2aaa tag, both themes).
 RSpec.describe "Admin unit display names — AAA", type: :system do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-  let!(:workspace) { create(:workspace, slug: "unit-display-names-axe-workspace", personal: false) }
-
-  before do
+  it "index is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "unit-display-names-axe-workspace", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:unit_display_name) { create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering") }
-
-  let(:admin) do
-    user = create(:user)
-    Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
-    user
-  end
-
-  before { sign_in_via_form(admin) }
-
-  it "index is axe-clean at AAA (both themes)" do
+    unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit admin_unit_display_names_path
 
     expect(page).to have_selector("h1", text: I18n.t("admin.unit_display_names.index.title"))
@@ -33,6 +26,17 @@ RSpec.describe "Admin unit display names — AAA", type: :system do
   end
 
   it "new form is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "unit-display-names-axe-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit new_admin_unit_display_name_path
 
     expect(page).to have_selector("h1", text: I18n.t("admin.unit_display_names.new.title"))
@@ -41,6 +45,17 @@ RSpec.describe "Admin unit display names — AAA", type: :system do
   end
 
   it "edit form is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "unit-display-names-axe-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit edit_admin_unit_display_name_path(unit_display_name)
 
     expect(page).to have_selector("h1", text: I18n.t("admin.unit_display_names.edit.title"))

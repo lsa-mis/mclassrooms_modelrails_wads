@@ -8,39 +8,27 @@ require "rails_helper"
 # shared-posture stub + workspace-scoped building/room fixtures +
 # sign_in_via_form.
 RSpec.describe "Room floor plan", type: :system do
-  let!(:workspace) { create(:workspace, slug: "directory", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:building) { create(:building, name: "Mason Hall", workspace: workspace) }
-  let!(:floor) { create(:floor, building: building, workspace: workspace, label: "2") }
-  let!(:room) do
-    create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200",
-           facility_code: "MAS1200", instructional_seat_count: 80, ada_seat_count: 2)
-  end
-  let!(:other_room_on_floor) do
-    create(:room, building: building, workspace: workspace, floor: floor, room_number: "1201",
-           facility_code: "MAS1201", instructional_seat_count: 30)
-  end
-
   # Auto-joins `workspace` (the :shared posture stubbed above is already
   # active by the time this runs) under TenancyConfig.shared_join_role.
-  let(:user) { create(:user) }
-
-  before { sign_in_via_form(user) }
-
   # Scoped to the full WCAG 2.2 conformance set (A + AA + AAA, matches
   # show_spec.rb). wcag2aaa alone only covers axe's 3 AAA-only rules;
   # baseline rules (label, button-name, image-alt, aria-prohibited-attr,
   # etc.) are tagged wcag2a/wcag2aa. See find_a_room_spec.rb and
   # show_spec.rb's comment on the real aria-prohibited-attr fix this
   # surfaced in shared/_toasts.html.erb.
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } } }
-
   it "renders the plan image, breadcrumb, and same-floor room list accessibly in both themes" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    floor = create(:floor, building: building, workspace: workspace, label: "2")
+    room = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200",
+           facility_code: "MAS1200", instructional_seat_count: 80, ada_seat_count: 2)
+    other_room_on_floor = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1201",
+           facility_code: "MAS1201", instructional_seat_count: 30)
+    user = create(:user)
+      sign_in_via_form(user)
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
     floor.plan.attach(io: file_fixture("room.jpg").open,
                        filename: "mason-2.jpg", content_type: "image/jpeg")
 
@@ -61,6 +49,18 @@ RSpec.describe "Room floor plan", type: :system do
   end
 
   it "renders the no-plan empty state accessibly in both themes" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    floor = create(:floor, building: building, workspace: workspace, label: "2")
+    room = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200",
+           facility_code: "MAS1200", instructional_seat_count: 80, ada_seat_count: 2)
+    other_room_on_floor = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1201",
+           facility_code: "MAS1201", instructional_seat_count: 30)
+    user = create(:user)
+      sign_in_via_form(user)
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
     visit room_floor_plan_path(room)
 
     expect(page).to have_no_css("figure img")

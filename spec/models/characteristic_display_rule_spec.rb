@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe CharacteristicDisplayRule, type: :model do
-  let(:record) { create(:characteristic_display_rule) }
-
-  it_behaves_like "a tenanted directory record"
+  it_behaves_like "a tenanted directory record", :characteristic_display_rule
 
   describe "validations" do
     it "requires short_code" do

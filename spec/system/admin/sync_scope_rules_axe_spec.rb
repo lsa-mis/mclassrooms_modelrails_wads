@@ -7,25 +7,18 @@ require "rails_helper"
 # and spec/system/accessibility/workspace_settings_axe_spec.rb's AAA-only
 # audit shape (wcag2aaa tag, both themes).
 RSpec.describe "Admin sync scope rules — AAA", type: :system do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-  let!(:workspace) { create(:workspace, slug: "sync-scope-rules-axe-workspace", personal: false) }
-
-  before do
+  it "index (with the sync-effective warning banner) is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "sync-scope-rules-axe-workspace", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:sync_scope_rule) { create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR") }
-
-  let(:admin) do
-    user = create(:user)
-    Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
-    user
-  end
-
-  before { sign_in_via_form(admin) }
-
-  it "index (with the sync-effective warning banner) is axe-clean at AAA (both themes)" do
+    sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit admin_sync_scope_rules_path
 
     expect(page).to have_selector("h1", text: I18n.t("admin.sync_scope_rules.index.title"))
@@ -35,6 +28,17 @@ RSpec.describe "Admin sync scope rules — AAA", type: :system do
   end
 
   it "new form is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "sync-scope-rules-axe-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit new_admin_sync_scope_rule_path
 
     expect(page).to have_selector("h1", text: I18n.t("admin.sync_scope_rules.new.title"))
@@ -43,6 +47,17 @@ RSpec.describe "Admin sync scope rules — AAA", type: :system do
   end
 
   it "edit form is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "sync-scope-rules-axe-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit edit_admin_sync_scope_rule_path(sync_scope_rule)
 
     expect(page).to have_selector("h1", text: I18n.t("admin.sync_scope_rules.edit.title"))

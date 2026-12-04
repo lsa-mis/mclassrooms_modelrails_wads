@@ -78,8 +78,6 @@ RSpec.describe "Static pages", type: :system do
   end
 
   describe "accessibility (axe-core)" do
-    let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-
     %w[home about privacy contact].each do |page_name|
       it "#{page_name} page passes automated accessibility checks (light + dark)" do
         path = page_name == "home" ? root_path : page_path(page_name)

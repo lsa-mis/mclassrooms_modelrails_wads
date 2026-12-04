@@ -6,25 +6,18 @@ require "rails_helper"
 # and spec/system/accessibility/workspace_settings_axe_spec.rb's AAA-only
 # audit shape (wcag2aaa tag, both themes).
 RSpec.describe "Admin characteristic display rules — AAA", type: :system do
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2aaa" ] } } }
-  let!(:workspace) { create(:workspace, slug: "characteristic-display-rules-axe-workspace", personal: false) }
-
-  before do
+  it "index is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "characteristic-display-rules-axe-workspace", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:rule) { create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd") }
-
-  let(:admin) do
-    user = create(:user)
-    Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
-    user
-  end
-
-  before { sign_in_via_form(admin) }
-
-  it "index is axe-clean at AAA (both themes)" do
+    rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit admin_characteristic_display_rules_path
 
     expect(page).to have_selector("h1", text: I18n.t("admin.characteristic_display_rules.index.title"))
@@ -33,6 +26,17 @@ RSpec.describe "Admin characteristic display rules — AAA", type: :system do
   end
 
   it "new form is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "characteristic-display-rules-axe-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit new_admin_characteristic_display_rule_path
 
     expect(page).to have_selector("h1", text: I18n.t("admin.characteristic_display_rules.new.title"))
@@ -41,6 +45,17 @@ RSpec.describe "Admin characteristic display rules — AAA", type: :system do
   end
 
   it "edit form is axe-clean at AAA (both themes)" do
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+    workspace = create(:workspace, slug: "characteristic-display-rules-axe-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+    admin = begin
+      user = create(:user)
+      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
+      user
+    end
+      sign_in_via_form(admin)
     visit edit_admin_characteristic_display_rule_path(rule)
 
     expect(page).to have_selector("h1", text: I18n.t("admin.characteristic_display_rules.edit.title"))
