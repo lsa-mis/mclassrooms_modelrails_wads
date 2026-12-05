@@ -127,6 +127,35 @@ RSpec.describe Sync::RunPipeline do
     end
   end
 
+  describe "reporting a failed run" do
+    it "reports the failed run and its failing step to the error reporter" do
+      workspace = create(:workspace)
+      Current.workspace = workspace
+      allow(Rails.error).to receive(:report)
+      stub_phase(described_class::CORE_PHASES[0], status: :failed)
+      described_class::CORE_PHASES[1..].each { |phase_class| allow(phase_class).to receive(:call) }
+
+      run = described_class.call(client: instance_double(UmApi::Client), operator_log: Sync::OperatorLog.new(logger: Logger.new(StringIO.new)))
+
+      expect(Rails.error).to have_received(:report).once.with(
+        an_instance_of(Sync::RunFailed).and(have_attributes(message: "Sync run #{run.id} failed at campuses: boom")),
+        handled: true, severity: :error, source: "sync",
+        context: { sync_run_id: run.id, workspace: workspace.slug, failed_phases: [ "campuses" ], dry_run: run.dry_run? }
+      )
+    end
+
+    it "reports nothing when every step succeeds" do
+      workspace = create(:workspace)
+      Current.workspace = workspace
+      allow(Rails.error).to receive(:report)
+      stub_all_core_succeeding
+
+      described_class.call(client: instance_double(UmApi::Client), operator_log: Sync::OperatorLog.new(logger: Logger.new(StringIO.new)))
+
+      expect(Rails.error).not_to have_received(:report)
+    end
+  end
+
   describe "resuming a given run (spec D7)" do
     it "skips already-succeeded phases and re-runs from the first non-succeeded phase onward" do
       # Simulate a prior attempt that failed at phase 3 (rooms): 1-2

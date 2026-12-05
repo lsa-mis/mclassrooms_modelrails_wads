@@ -46,7 +46,19 @@ RSpec.describe "Admin sync runs", type: :request do
 
       get admin_sync_runs_path
 
-      expect(page).to have_text(I18n.t("sync_runs.history.empty"))
+      expect(page).to have_text(I18n.t("sync_runs.history.empty"), count: 1)
+    end
+
+    it "shows no empty list for a step that has not started" do
+      workspace = stub_shared_workspace("sync-runs-workspace")
+      sign_in(membership_with("admin"))
+      run = run_with_phases(workspace:, status: :running, started_at: 1.hour.ago)
+      create(:sync_phase, sync_run: run, key: "rooms", status: :pending, counters: {})
+
+      get admin_sync_run_path(run)
+
+      card = page.find("[data-sync-phase]", text: I18n.t("sync_runs.phases.rooms"))
+      expect(card).to have_no_css("dl")
     end
 
     it "refuses a viewer" do
