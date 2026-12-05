@@ -1,13 +1,11 @@
 require "rails_helper"
 
 RSpec.describe LegacyImport::Curate do
-  let(:workspace) { create(:workspace, personal: false) }
-  let!(:room) { create(:room, building: create(:building, workspace:), nickname: nil) }
-  let!(:actor) { create(:user) }
-
-  around { |example| Current.set(workspace:) { example.run } }
-
   it "writes the attributes and one audit row, returning nil" do
+    workspace = create(:workspace, personal: false)
+    room = create(:room, building: create(:building, workspace:), nickname: nil)
+    actor = create(:user)
+      Current.workspace = workspace
     error = nil
     expect {
       error = described_class.call(record: room, actor:, action: "room.legacy_imported", attributes: { nickname: "Aud 3" })
@@ -19,6 +17,10 @@ RSpec.describe LegacyImport::Curate do
   end
 
   it "rolls back everything when the block raises, returning the message" do
+    workspace = create(:workspace, personal: false)
+    room = create(:room, building: create(:building, workspace:), nickname: nil)
+    actor = create(:user)
+      Current.workspace = workspace
     error = described_class.call(record: room, actor:, action: "room.legacy_imported", attributes: { nickname: "Aud 3" }) do
       raise ActiveStorage::IntegrityError, "bad bytes"
     end
@@ -29,6 +31,10 @@ RSpec.describe LegacyImport::Curate do
   end
 
   it "returns the validation message for an invalid record" do
+    workspace = create(:workspace, personal: false)
+    room = create(:room, building: create(:building, workspace:), nickname: nil)
+    actor = create(:user)
+      Current.workspace = workspace
     error = described_class.call(record: room, actor:, action: "room.legacy_imported", attributes: { rmrecnbr: nil })
 
     expect(error).to match(/rmrecnbr/i)
