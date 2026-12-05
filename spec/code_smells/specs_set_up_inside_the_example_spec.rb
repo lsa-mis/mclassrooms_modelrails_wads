@@ -58,14 +58,14 @@ RSpec.describe "Specs set up inside the example" do
     expect(spec_paths.size).to be > 700
   end
 
-  it "has no let, let!, subject or subject! anywhere", :template_only do
+  it "has no let, let!, subject or subject! anywhere" do
     offenders = spec_paths.flat_map { |path| violations_in(relative(path)) }.grep(/memoizes setup/)
 
     expect(offenders).to be_empty,
       "memoized setup is banned; build the object in the example, or call a helper method:\n  #{offenders.join("\n  ")}"
   end
 
-  it "has no setup hook that builds a record, signs in, or assigns an instance variable", :template_only do
+  it "has no setup hook that builds a record, signs in, or assigns an instance variable" do
     offenders = spec_paths.flat_map { |path| violations_in(relative(path)) }.grep(/hook/)
 
     expect(offenders).to be_empty,

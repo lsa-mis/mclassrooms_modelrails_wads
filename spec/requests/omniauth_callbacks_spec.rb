@@ -1021,21 +1021,15 @@ RSpec.describe "OmniAuth Callbacks", type: :request do
       # self-signup to anyone with any GitHub account. It goes through
       # signups_open? exactly as before Task 7, fail-closed for any provider
       # outside the bypass list.
-      let(:github_hash) do
-        OmniAuth::AuthHash.new(
+      it "redirects with 303 and creates no User, Authentication, or Session" do
+        allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
+        github_hash = OmniAuth::AuthHash.new(
           provider: "github",
           uid: "github-gate-uid",
           info: { email: "githubber@example.com", first_name: "Git", last_name: "Hubber" },
           credentials: { token: "tok", refresh_token: nil, expires_at: nil }
         )
-      end
-
-      before do
-        allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
         OmniAuth.config.mock_auth[:github] = github_hash
-      end
-
-      it "redirects with 303 and creates no User, Authentication, or Session" do
         expect {
           get "/auth/github/callback"
         }.not_to change(User, :count)
@@ -1048,6 +1042,14 @@ RSpec.describe "OmniAuth Callbacks", type: :request do
       end
 
       it "still allows GitHub signup with a valid invitation token (unchanged template semantics)" do
+        allow(Rails.configuration.x.signup).to receive(:mode).and_return(:invite_only)
+        github_hash = OmniAuth::AuthHash.new(
+          provider: "github",
+          uid: "github-gate-uid",
+          info: { email: "githubber@example.com", first_name: "Git", last_name: "Hubber" },
+          credentials: { token: "tok", refresh_token: nil, expires_at: nil }
+        )
+        OmniAuth.config.mock_auth[:github] = github_hash
         invitation = create(:invitation, email: "githubber@example.com")
         post accept_invitation_path(token: invitation.token)
 
@@ -1058,21 +1060,15 @@ RSpec.describe "OmniAuth Callbacks", type: :request do
     end
 
     context "when SIGNUP_MODE is :open and a NEW user arrives via GitHub (template semantics preserved)" do
-      let(:github_hash) do
-        OmniAuth::AuthHash.new(
+      it "creates the user and signs them in" do
+        allow(Rails.configuration.x.signup).to receive(:mode).and_return(:open)
+        github_hash = OmniAuth::AuthHash.new(
           provider: "github",
           uid: "github-open-uid",
           info: { email: "opengithubber@example.com", first_name: "Open", last_name: "Hubber" },
           credentials: { token: "tok", refresh_token: nil, expires_at: nil }
         )
-      end
-
-      before do
-        allow(Rails.configuration.x.signup).to receive(:mode).and_return(:open)
         OmniAuth.config.mock_auth[:github] = github_hash
-      end
-
-      it "creates the user and signs them in" do
         expect {
           get "/auth/github/callback"
         }.to change(User, :count).by(1).and change(Authentication, :count).by(1)

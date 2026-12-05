@@ -13,23 +13,17 @@ RSpec.describe "Onboarding journey", type: :system do
     Rails.configuration.x.tenancy.onboarding = original
   end
 
-  # The workspace-creation step calls Role.find_by!(slug: "owner", workspace_id: nil).
-  let!(:owner_role) do
-    Role.find_or_create_by!(slug: "owner", workspace_id: nil) do |r|
-      r.name        = "Owner"
-      r.permissions = { "manage_workspace" => true, "manage_members" => true,
-                        "manage_settings" => true }
-    end
+  def sign_in_newcomer
+    Role.system_default!("owner")
+    Role.system_default!("member")
+    create(:user, :with_zero_workspaces).tap { |user| sign_in_via_form(user) }
   end
-
-  # A user that has no workspaces yet (the :with_zero_workspaces trait suppresses
-  # the auto-workspace callback fired after factory creation).
-  let(:user) { create(:user, :with_zero_workspaces) }
-
-  before { sign_in_via_form(user) }
 
   describe "happy path: workspace → workspace home" do
     it "walks the single wizard step and lands on the workspace home" do
+      user = sign_in_newcomer
+      axe_options = { runOnly: { type: "tag", values: [ "wcag2aaa" ] } }
+
       # OnboardingsController#show is the dispatcher: it resolves the current step
       # and redirects. A zero-workspace user lands on the workspace step.
       visit onboarding_path
