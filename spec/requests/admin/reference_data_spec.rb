@@ -1,38 +1,23 @@
 require "rails_helper"
 
-# MiClassrooms Phase 5 Task 11 (Brief §11.4/§14.1): admin CRUD for the three
-# reference-data models — CharacteristicDisplayRule, UnitDisplayName,
-# SyncScopeRule. All three policies are admin-only end to end (no editor
-# carve-out — see each policy's own header comment), and every mutation
-# routes through Curation::Apply (spec D13), so the record write and its
-# ActivityLog commit or roll back together in ONE transaction. Mirrors
-# spec/requests/admin/announcements_spec.rb's tenancy setup and reuses "an
-# admin-only action" (spec/support/shared_examples/admin_only_action.rb) for
-# the denial matrix.
+# Admin CRUD for the three reference-data models, all admin-only.
 RSpec.describe "Admin reference data", type: :request do
-  let(:workspace) { create(:workspace, slug: "reference-data-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
   # ---------------------------------------------------------------------
   # CharacteristicDisplayRule
   # ---------------------------------------------------------------------
   describe "CharacteristicDisplayRule" do
-    let!(:rule) { create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd") }
-
     describe "GET /admin/characteristic_display_rules" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :get }
-          let(:request_path) { admin_characteristic_display_rules_path }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :get, admin_characteristic_display_rules_path)
         end
       end
 
       it "returns 200 for an admin, listing existing rules" do
+        workspace = stub_shared_workspace("reference-data-spec-workspace")
+        rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
         sign_in(membership_with("admin"))
 
         get admin_characteristic_display_rules_path
@@ -44,14 +29,16 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "GET /admin/characteristic_display_rules/new" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :get }
-          let(:request_path) { new_admin_characteristic_display_rule_path }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :get, new_admin_characteristic_display_rule_path)
         end
       end
 
       it "returns 200 for an admin" do
+        workspace = stub_shared_workspace("reference-data-spec-workspace")
+        rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
         sign_in(membership_with("admin"))
 
         get new_admin_characteristic_display_rule_path
@@ -62,18 +49,18 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "POST /admin/characteristic_display_rules" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :post }
-          let(:request_path) { admin_characteristic_display_rules_path }
-          let(:request_params) { { characteristic_display_rule: { short_code: "proj", icon_key: "wifi" } } }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :post, admin_characteristic_display_rules_path, { characteristic_display_rule: { short_code: "proj", icon_key: "wifi" } })
         end
       end
 
       describe "as an admin" do
-        before { sign_in(membership_with("admin")) }
-
         it "creates a rule and writes exactly one audited ActivityLog row" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+            sign_in(membership_with("admin"))
           expect {
             post admin_characteristic_display_rules_path,
               params: { characteristic_display_rule: { short_code: "proj", icon_key: "wifi", filterable: "1", team_learning: "0" } }
@@ -93,6 +80,9 @@ RSpec.describe "Admin reference data", type: :request do
         end
 
         it "rejects a duplicate short_code with 422, no new record, and no ActivityLog" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+            sign_in(membership_with("admin"))
           expect {
             post admin_characteristic_display_rules_path,
               params: { characteristic_display_rule: { short_code: "whtbrd", icon_key: "wifi" } }
@@ -113,6 +103,9 @@ RSpec.describe "Admin reference data", type: :request do
         # normalized value, not the literal one. This proves the collision is
         # caught even when no raw string repeats verbatim.
         it "rejects a short_code that normalizes to a collision with an existing rule, with 422, no new record, and no ActivityLog" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+            sign_in(membership_with("admin"))
           create(:characteristic_display_rule, workspace: workspace, short_code: "Whtbrd>25")
 
           expect {
@@ -131,14 +124,17 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "GET /admin/characteristic_display_rules/:id/edit" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :get }
-          let(:request_path) { edit_admin_characteristic_display_rule_path(rule) }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :get, edit_admin_characteristic_display_rule_path(rule))
         end
       end
 
       it "returns 200 for an admin" do
+        workspace = stub_shared_workspace("reference-data-spec-workspace")
+        rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
         sign_in(membership_with("admin"))
 
         get edit_admin_characteristic_display_rule_path(rule)
@@ -149,18 +145,19 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "PATCH /admin/characteristic_display_rules/:id" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :patch }
-          let(:request_path) { admin_characteristic_display_rule_path(rule) }
-          let(:request_params) { { characteristic_display_rule: { icon_key: "printer" } } }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :patch, admin_characteristic_display_rule_path(rule), { characteristic_display_rule: { icon_key: "printer" } })
         end
       end
 
       describe "as an admin" do
-        before { sign_in(membership_with("admin")) }
-
         it "updates the rule and writes exactly one audited ActivityLog row" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+            sign_in(membership_with("admin"))
           expect {
             patch admin_characteristic_display_rule_path(rule), params: { characteristic_display_rule: { icon_key: "printer" } }
           }.to change(ActivityLog, :count).by(1)
@@ -175,6 +172,9 @@ RSpec.describe "Admin reference data", type: :request do
         end
 
         it "rejects a duplicate-short_code update with 422 and no ActivityLog" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+            sign_in(membership_with("admin"))
           create(:characteristic_display_rule, workspace: workspace, short_code: "proj")
 
           expect {
@@ -188,17 +188,19 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "DELETE /admin/characteristic_display_rules/:id" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :delete }
-          let(:request_path) { admin_characteristic_display_rule_path(rule) }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :delete, admin_characteristic_display_rule_path(rule))
         end
       end
 
       describe "as an admin" do
-        before { sign_in(membership_with("admin")) }
-
         it "destroys the rule and writes exactly one audited ActivityLog row" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          rule = create(:characteristic_display_rule, workspace: workspace, short_code: "whtbrd")
+            sign_in(membership_with("admin"))
           expect {
             delete admin_characteristic_display_rule_path(rule)
           }.to change(CharacteristicDisplayRule, :count).by(-1)
@@ -218,18 +220,18 @@ RSpec.describe "Admin reference data", type: :request do
   # UnitDisplayName
   # ---------------------------------------------------------------------
   describe "UnitDisplayName" do
-    let!(:unit_display_name) { create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering") }
-
     describe "GET /admin/unit_display_names" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :get }
-          let(:request_path) { admin_unit_display_names_path }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :get, admin_unit_display_names_path)
         end
       end
 
       it "returns 200 for an admin, listing existing display names" do
+        workspace = stub_shared_workspace("reference-data-spec-workspace")
+        unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
         sign_in(membership_with("admin"))
 
         get admin_unit_display_names_path
@@ -241,14 +243,16 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "GET /admin/unit_display_names/new" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :get }
-          let(:request_path) { new_admin_unit_display_name_path }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :get, new_admin_unit_display_name_path)
         end
       end
 
       it "returns 200 for an admin" do
+        workspace = stub_shared_workspace("reference-data-spec-workspace")
+        unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
         sign_in(membership_with("admin"))
 
         get new_admin_unit_display_name_path
@@ -259,18 +263,18 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "POST /admin/unit_display_names" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :post }
-          let(:request_path) { admin_unit_display_names_path }
-          let(:request_params) { { unit_display_name: { department_group: "LSA", display_name: "College of LSA" } } }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :post, admin_unit_display_names_path, { unit_display_name: { department_group: "LSA", display_name: "College of LSA" } })
         end
       end
 
       describe "as an admin" do
-        before { sign_in(membership_with("admin")) }
-
         it "creates a display name and writes exactly one audited ActivityLog row" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
+            sign_in(membership_with("admin"))
           expect {
             post admin_unit_display_names_path,
               params: { unit_display_name: { department_group: "LSA", display_name: "College of LSA" } }
@@ -290,6 +294,9 @@ RSpec.describe "Admin reference data", type: :request do
         end
 
         it "rejects a duplicate department_group with 422, no new record, and no ActivityLog" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
+            sign_in(membership_with("admin"))
           expect {
             post admin_unit_display_names_path,
               params: { unit_display_name: { department_group: "ENGIN", display_name: "Dupe" } }
@@ -306,14 +313,17 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "GET /admin/unit_display_names/:id/edit" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :get }
-          let(:request_path) { edit_admin_unit_display_name_path(unit_display_name) }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :get, edit_admin_unit_display_name_path(unit_display_name))
         end
       end
 
       it "returns 200 for an admin" do
+        workspace = stub_shared_workspace("reference-data-spec-workspace")
+        unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
         sign_in(membership_with("admin"))
 
         get edit_admin_unit_display_name_path(unit_display_name)
@@ -324,18 +334,19 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "PATCH /admin/unit_display_names/:id" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :patch }
-          let(:request_path) { admin_unit_display_name_path(unit_display_name) }
-          let(:request_params) { { unit_display_name: { display_name: "Denied edit" } } }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :patch, admin_unit_display_name_path(unit_display_name), { unit_display_name: { display_name: "Denied edit" } })
         end
       end
 
       describe "as an admin" do
-        before { sign_in(membership_with("admin")) }
-
         it "updates the display name and writes exactly one audited ActivityLog row" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
+            sign_in(membership_with("admin"))
           expect {
             patch admin_unit_display_name_path(unit_display_name), params: { unit_display_name: { display_name: "College of Eng." } }
           }.to change(ActivityLog, :count).by(1)
@@ -350,6 +361,9 @@ RSpec.describe "Admin reference data", type: :request do
         end
 
         it "rejects a duplicate-department_group update with 422 and no ActivityLog" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
+            sign_in(membership_with("admin"))
           create(:unit_display_name, workspace: workspace, department_group: "LSA")
 
           expect {
@@ -363,17 +377,19 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "DELETE /admin/unit_display_names/:id" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :delete }
-          let(:request_path) { admin_unit_display_name_path(unit_display_name) }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :delete, admin_unit_display_name_path(unit_display_name))
         end
       end
 
       describe "as an admin" do
-        before { sign_in(membership_with("admin")) }
-
         it "destroys the display name and writes exactly one audited ActivityLog row" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          unit_display_name = create(:unit_display_name, workspace: workspace, department_group: "ENGIN", display_name: "College of Engineering")
+            sign_in(membership_with("admin"))
           expect {
             delete admin_unit_display_name_path(unit_display_name)
           }.to change(UnitDisplayName, :count).by(-1)
@@ -393,18 +409,18 @@ RSpec.describe "Admin reference data", type: :request do
   # SyncScopeRule
   # ---------------------------------------------------------------------
   describe "SyncScopeRule" do
-    let!(:sync_scope_rule) { create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR") }
-
     describe "GET /admin/sync_scope_rules" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :get }
-          let(:request_path) { admin_sync_scope_rules_path }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :get, admin_sync_scope_rules_path)
         end
       end
 
       it "returns 200 for an admin, listing existing rules and the sync-effective warning banner" do
+        workspace = stub_shared_workspace("reference-data-spec-workspace")
+        sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
         sign_in(membership_with("admin"))
 
         get admin_sync_scope_rules_path
@@ -417,14 +433,16 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "GET /admin/sync_scope_rules/new" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :get }
-          let(:request_path) { new_admin_sync_scope_rule_path }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :get, new_admin_sync_scope_rule_path)
         end
       end
 
       it "returns 200 for an admin" do
+        workspace = stub_shared_workspace("reference-data-spec-workspace")
+        sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
         sign_in(membership_with("admin"))
 
         get new_admin_sync_scope_rule_path
@@ -435,18 +453,18 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "POST /admin/sync_scope_rules" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :post }
-          let(:request_path) { admin_sync_scope_rules_path }
-          let(:request_params) { { sync_scope_rule: { rule_type: "building_allow", value: "MLB" } } }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :post, admin_sync_scope_rules_path, { sync_scope_rule: { rule_type: "building_allow", value: "MLB" } })
         end
       end
 
       describe "as an admin" do
-        before { sign_in(membership_with("admin")) }
-
         it "creates a rule and writes exactly one audited ActivityLog row" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+            sign_in(membership_with("admin"))
           expect {
             post admin_sync_scope_rules_path,
               params: { sync_scope_rule: { rule_type: "building_allow", value: "MLB" } }
@@ -466,6 +484,9 @@ RSpec.describe "Admin reference data", type: :request do
         end
 
         it "rejects a duplicate (rule_type, value) pair with 422, no new record, and no ActivityLog" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+            sign_in(membership_with("admin"))
           expect {
             post admin_sync_scope_rules_path,
               params: { sync_scope_rule: { rule_type: "campus_allow", value: "ANN_ARBOR" } }
@@ -484,6 +505,9 @@ RSpec.describe "Admin reference data", type: :request do
         # crafted rule_type must be caught by the controller before it ever
         # reaches the enum setter, or this would 500 instead of 422.
         it "rejects a crafted invalid rule_type with 422 (not 500), no new record, and no ActivityLog" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+            sign_in(membership_with("admin"))
           expect {
             post admin_sync_scope_rules_path,
               params: { sync_scope_rule: { rule_type: "not_a_type", value: "MLB" } }
@@ -500,14 +524,17 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "GET /admin/sync_scope_rules/:id/edit" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :get }
-          let(:request_path) { edit_admin_sync_scope_rule_path(sync_scope_rule) }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :get, edit_admin_sync_scope_rule_path(sync_scope_rule))
         end
       end
 
       it "returns 200 for an admin" do
+        workspace = stub_shared_workspace("reference-data-spec-workspace")
+        sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
         sign_in(membership_with("admin"))
 
         get edit_admin_sync_scope_rule_path(sync_scope_rule)
@@ -518,18 +545,19 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "PATCH /admin/sync_scope_rules/:id" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :patch }
-          let(:request_path) { admin_sync_scope_rule_path(sync_scope_rule) }
-          let(:request_params) { { sync_scope_rule: { value: "DENIED" } } }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :patch, admin_sync_scope_rule_path(sync_scope_rule), { sync_scope_rule: { value: "DENIED" } })
         end
       end
 
       describe "as an admin" do
-        before { sign_in(membership_with("admin")) }
-
         it "updates the rule and writes exactly one audited ActivityLog row" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+            sign_in(membership_with("admin"))
           expect {
             patch admin_sync_scope_rule_path(sync_scope_rule), params: { sync_scope_rule: { value: "YPSILANTI" } }
           }.to change(ActivityLog, :count).by(1)
@@ -544,6 +572,9 @@ RSpec.describe "Admin reference data", type: :request do
         end
 
         it "rejects a duplicate (rule_type, value) update with 422 and no ActivityLog" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+            sign_in(membership_with("admin"))
           create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "DEARBORN")
 
           expect {
@@ -557,20 +588,22 @@ RSpec.describe "Admin reference data", type: :request do
 
     describe "DELETE /admin/sync_scope_rules/:id" do
       %i[viewer editor].each do |role|
-        it_behaves_like "an admin-only action" do
-          let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-          let(:http_method) { :delete }
-          let(:request_path) { admin_sync_scope_rule_path(sync_scope_rule) }
+        it "denies a non-admin with the standard not-authorized redirect + alert" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+          actor = role == :editor ? editor_actor : membership_with("viewer")
+          expect_admin_only_denial(actor, :delete, admin_sync_scope_rule_path(sync_scope_rule))
         end
       end
 
       describe "as an admin" do
-        before { sign_in(membership_with("admin")) }
-
         # No referential coupling (Brief §11.4/roadmap): destroying a
         # SyncScopeRule succeeds outright — the next sync run simply reads
         # whatever rules remain, there is no dependent record to block on.
         it "destroys the rule (no referential coupling) and writes exactly one audited ActivityLog row" do
+          workspace = stub_shared_workspace("reference-data-spec-workspace")
+          sync_scope_rule = create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "ANN_ARBOR")
+            sign_in(membership_with("admin"))
           expect {
             delete admin_sync_scope_rule_path(sync_scope_rule)
           }.to change(SyncScopeRule, :count).by(-1)

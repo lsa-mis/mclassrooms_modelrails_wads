@@ -1,27 +1,14 @@
 require "rails_helper"
 
-# MiClassrooms Phase 5 Task 5 (Brief §14.1): building hide/unhide — admin-only
-# both ways (BuildingPolicy#hide?/#unhide? are both `grant.admin?`, unlike
-# Room's one-way editor posture). Mirrors spec/requests/buildings_spec.rb's
-# tenancy setup (shared-posture stub + workspace-scoped fixtures + sign_in)
-# and reuses the "an admin-only action" shared example for the denial case.
+# Hiding and unhiding a building; admin-only.
 RSpec.describe "Building visibility (hide/unhide)", type: :request do
-  let(:workspace) { create(:workspace, slug: "building-visibility-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace) }
-  let!(:classroom) { create(:room, building: building, workspace: workspace) }
-
   describe "POST /buildings/:building_id/hiding as an admin" do
-    let(:admin) { membership_with("admin") }
-
-    before { sign_in(admin) }
-
     it "hides the building, stays on the building page, and audits the change" do
+      workspace = stub_shared_workspace("building-visibility-spec-workspace")
+      building = create(:building, workspace: workspace)
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       expect {
         post building_hiding_path(building)
       }.to change(ActivityLog, :count).by(1)
@@ -42,14 +29,13 @@ RSpec.describe "Building visibility (hide/unhide)", type: :request do
   end
 
   describe "DELETE /buildings/:building_id/hiding as an admin" do
-    let(:admin) { membership_with("admin") }
-
-    before do
+    it "unhides the building, redirects to the building, and audits the change" do
+      workspace = stub_shared_workspace("building-visibility-spec-workspace")
+      building = create(:building, workspace: workspace)
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
       sign_in(admin)
       building.update!(hidden_at: Time.current, hidden_by: admin)
-    end
-
-    it "unhides the building, redirects to the building, and audits the change" do
       expect {
         delete building_hiding_path(building)
       }.to change(ActivityLog, :count).by(1)
@@ -69,13 +55,18 @@ RSpec.describe "Building visibility (hide/unhide)", type: :request do
   end
 
   describe "as a non-admin viewer" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :post }
-      let(:request_path) { building_hiding_path(building) }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      workspace = stub_shared_workspace("building-visibility-spec-workspace")
+      building = create(:building, workspace: workspace)
+      classroom = create(:room, building: building, workspace: workspace)
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :post, building_hiding_path(building))
     end
 
     it "denies unhide too, and writes no ActivityLog" do
+      workspace = stub_shared_workspace("building-visibility-spec-workspace")
+      building = create(:building, workspace: workspace)
+      classroom = create(:room, building: building, workspace: workspace)
       viewer = membership_with("viewer")
       building.update!(hidden_at: Time.current)
       sign_in(viewer)

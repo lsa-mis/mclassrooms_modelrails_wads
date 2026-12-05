@@ -19,44 +19,35 @@ RSpec.describe "Okta OIDC", type: :request do
   # role"): stub the tenancy config the same way rather than relying on process
   # ENV, since WORKSPACE_ON_SIGNUP isn't loaded into the test process (no
   # dotenv gem wired into the app boot — only .env.example documents it).
-  let(:shared_workspace) { create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false) }
-
-  before do
-    shared_workspace
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
-  end
-
   # Shaped like Okta's `sub` claim (an opaque 00u... identifier): the strategy
   # links identity on the immutable OIDC subject, uid_field: "sub" — NOT
   # preferred_username/email, which are reissuable. See
   # config/initializers/omniauth.rb.
-  let(:okta_uid) { "00uAbC123dEf456GhI7x5" }
-
-  let(:okta_auth_hash) do
-    OmniAuth::AuthHash.new(
-      provider: "okta",
-      uid: okta_uid,
-      info: {
-        email: "wolverine@umich.edu",
-        first_name: "Uma",
-        last_name: "Wolverine",
-        email_verified: true
-      },
-      credentials: {
-        token: "okta-access-token",
-        refresh_token: "okta-refresh-token",
-        expires_at: 1.hour.from_now.to_i,
-        id_token: "okta-id-token-abc"
-      }
-    )
-  end
-
   describe "new-user provisioning" do
-    before { OmniAuth.config.mock_auth[:okta] = okta_auth_hash }
-
     it "creates a user and an okta Authentication carrying the uid" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      okta_uid = "00uAbC123dEf456GhI7x5"
+      okta_auth_hash = OmniAuth::AuthHash.new(
+        provider: "okta",
+        uid: okta_uid,
+        info: {
+          email: "wolverine@umich.edu",
+          first_name: "Uma",
+          last_name: "Wolverine",
+          email_verified: true
+        },
+        credentials: {
+          token: "okta-access-token",
+          refresh_token: "okta-refresh-token",
+          expires_at: 1.hour.from_now.to_i,
+          id_token: "okta-id-token-abc"
+        }
+      )
+        OmniAuth.config.mock_auth[:okta] = okta_auth_hash
       expect {
         get "/auth/okta/callback"
       }.to change(User, :count).by(1).and change(Authentication, :count).by(1)
@@ -71,6 +62,29 @@ RSpec.describe "Okta OIDC", type: :request do
     end
 
     it "signs the user in" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      okta_uid = "00uAbC123dEf456GhI7x5"
+      okta_auth_hash = OmniAuth::AuthHash.new(
+        provider: "okta",
+        uid: okta_uid,
+        info: {
+          email: "wolverine@umich.edu",
+          first_name: "Uma",
+          last_name: "Wolverine",
+          email_verified: true
+        },
+        credentials: {
+          token: "okta-access-token",
+          refresh_token: "okta-refresh-token",
+          expires_at: 1.hour.from_now.to_i,
+          id_token: "okta-id-token-abc"
+        }
+      )
+        OmniAuth.config.mock_auth[:okta] = okta_auth_hash
       get "/auth/okta/callback"
       # Non-admin viewer signing in under the shared posture set up above:
       # ApplicationController#authenticated_home_path drops them straight into
@@ -80,6 +94,29 @@ RSpec.describe "Okta OIDC", type: :request do
     end
 
     it "joins the shared workspace as Viewer (MClassrooms' onboard_workspace posture)" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      okta_uid = "00uAbC123dEf456GhI7x5"
+      okta_auth_hash = OmniAuth::AuthHash.new(
+        provider: "okta",
+        uid: okta_uid,
+        info: {
+          email: "wolverine@umich.edu",
+          first_name: "Uma",
+          last_name: "Wolverine",
+          email_verified: true
+        },
+        credentials: {
+          token: "okta-access-token",
+          refresh_token: "okta-refresh-token",
+          expires_at: 1.hour.from_now.to_i,
+          id_token: "okta-id-token-abc"
+        }
+      )
+        OmniAuth.config.mock_auth[:okta] = okta_auth_hash
       get "/auth/okta/callback"
       user = User.find_by(email_address: "wolverine@umich.edu")
 
@@ -89,20 +126,61 @@ RSpec.describe "Okta OIDC", type: :request do
     end
 
     it "stashes the id_token in session for RP-initiated logout" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      okta_uid = "00uAbC123dEf456GhI7x5"
+      okta_auth_hash = OmniAuth::AuthHash.new(
+        provider: "okta",
+        uid: okta_uid,
+        info: {
+          email: "wolverine@umich.edu",
+          first_name: "Uma",
+          last_name: "Wolverine",
+          email_verified: true
+        },
+        credentials: {
+          token: "okta-access-token",
+          refresh_token: "okta-refresh-token",
+          expires_at: 1.hour.from_now.to_i,
+          id_token: "okta-id-token-abc"
+        }
+      )
+        OmniAuth.config.mock_auth[:okta] = okta_auth_hash
       get "/auth/okta/callback"
       expect(session[:okta_id_token]).to eq("okta-id-token-abc")
     end
   end
 
   describe "repeat sign-in (find-or-create)" do
-    let!(:user) { create(:user, email_address: "wolverine@umich.edu") }
-    let!(:existing_auth) do
-      user.authentications.create!(provider: "okta", uid: okta_uid, verified_at: Time.current)
-    end
-
-    before { OmniAuth.config.mock_auth[:okta] = okta_auth_hash }
-
     it "reuses the existing user instead of creating a new one" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      okta_uid = "00uAbC123dEf456GhI7x5"
+      okta_auth_hash = OmniAuth::AuthHash.new(
+        provider: "okta",
+        uid: okta_uid,
+        info: {
+          email: "wolverine@umich.edu",
+          first_name: "Uma",
+          last_name: "Wolverine",
+          email_verified: true
+        },
+        credentials: {
+          token: "okta-access-token",
+          refresh_token: "okta-refresh-token",
+          expires_at: 1.hour.from_now.to_i,
+          id_token: "okta-id-token-abc"
+        }
+      )
+      user = create(:user, email_address: "wolverine@umich.edu")
+      existing_auth = user.authentications.create!(provider: "okta", uid: okta_uid, verified_at: Time.current)
+        OmniAuth.config.mock_auth[:okta] = okta_auth_hash
       expect {
         get "/auth/okta/callback"
       }.not_to change(User, :count)
@@ -115,9 +193,30 @@ RSpec.describe "Okta OIDC", type: :request do
   end
 
   describe "signing in via Okta twice in a row" do
-    before { OmniAuth.config.mock_auth[:okta] = okta_auth_hash }
-
     it "reuses the same user on the second callback hit" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      okta_uid = "00uAbC123dEf456GhI7x5"
+      okta_auth_hash = OmniAuth::AuthHash.new(
+        provider: "okta",
+        uid: okta_uid,
+        info: {
+          email: "wolverine@umich.edu",
+          first_name: "Uma",
+          last_name: "Wolverine",
+          email_verified: true
+        },
+        credentials: {
+          token: "okta-access-token",
+          refresh_token: "okta-refresh-token",
+          expires_at: 1.hour.from_now.to_i,
+          id_token: "okta-id-token-abc"
+        }
+      )
+        OmniAuth.config.mock_auth[:okta] = okta_auth_hash
       get "/auth/okta/callback"
       first_user = User.find_by(email_address: "wolverine@umich.edu")
       expect(first_user).to be_present
@@ -133,6 +232,11 @@ RSpec.describe "Okta OIDC", type: :request do
 
   describe "cross-provider safety (Google is OIDC too)" do
     it "does not stash Okta logout state on a Google sign-in, even though Google's credentials also include an id_token" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
       OmniAuth.config.mock_auth[:google_oauth2] = OmniAuth::AuthHash.new(
         provider: "google_oauth2",
         uid: "google-uid-not-okta",
@@ -150,23 +254,39 @@ RSpec.describe "Okta OIDC", type: :request do
   end
 
   describe "RP-initiated logout (D4)" do
-    let!(:user) { create(:user, email_address: "wolverine@umich.edu") }
-    let!(:existing_auth) do
-      user.authentications.create!(provider: "okta", uid: okta_uid, verified_at: Time.current)
-    end
-
     before do
       allow(ENV).to receive(:[]).and_call_original
       allow(ENV).to receive(:[]).with("OKTA_ISSUER").and_return("https://miclassrooms-test.okta.com")
     end
 
     context "when the active session originated from Okta" do
-      before do
+      it "redirects through Okta's end_session_endpoint with id_token_hint and post_logout_redirect_uri" do
+        shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+        shared_workspace
+        allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+        okta_uid = "00uAbC123dEf456GhI7x5"
+        okta_auth_hash = OmniAuth::AuthHash.new(
+          provider: "okta",
+          uid: okta_uid,
+          info: {
+            email: "wolverine@umich.edu",
+            first_name: "Uma",
+            last_name: "Wolverine",
+            email_verified: true
+          },
+          credentials: {
+            token: "okta-access-token",
+            refresh_token: "okta-refresh-token",
+            expires_at: 1.hour.from_now.to_i,
+            id_token: "okta-id-token-abc"
+          }
+        )
+        user = create(:user, email_address: "wolverine@umich.edu")
+        existing_auth = user.authentications.create!(provider: "okta", uid: okta_uid, verified_at: Time.current)
         OmniAuth.config.mock_auth[:okta] = okta_auth_hash
         get "/auth/okta/callback"
-      end
-
-      it "redirects through Okta's end_session_endpoint with id_token_hint and post_logout_redirect_uri" do
         delete session_path
 
         expect(response).to have_http_status(:see_other)
@@ -178,24 +298,67 @@ RSpec.describe "Okta OIDC", type: :request do
       end
 
       it "still terminates the local session" do
+        shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+        shared_workspace
+        allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+        okta_uid = "00uAbC123dEf456GhI7x5"
+        okta_auth_hash = OmniAuth::AuthHash.new(
+          provider: "okta",
+          uid: okta_uid,
+          info: {
+            email: "wolverine@umich.edu",
+            first_name: "Uma",
+            last_name: "Wolverine",
+            email_verified: true
+          },
+          credentials: {
+            token: "okta-access-token",
+            refresh_token: "okta-refresh-token",
+            expires_at: 1.hour.from_now.to_i,
+            id_token: "okta-id-token-abc"
+          }
+        )
+        user = create(:user, email_address: "wolverine@umich.edu")
+        existing_auth = user.authentications.create!(provider: "okta", uid: okta_uid, verified_at: Time.current)
+        OmniAuth.config.mock_auth[:okta] = okta_auth_hash
+        get "/auth/okta/callback"
         expect { delete session_path }.to change(Session, :count).by(-1)
       end
     end
 
     context "when the active session did NOT originate from Okta (normal sign-out unchanged)" do
-      before do
+      it "redirects to new_session_path exactly as before" do
+        shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+        shared_workspace
+        allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+        okta_uid = "00uAbC123dEf456GhI7x5"
+        user = create(:user, email_address: "wolverine@umich.edu")
+        existing_auth = user.authentications.create!(provider: "okta", uid: okta_uid, verified_at: Time.current)
         post session_path, params: {
           email_address: user.email_address,
           password: "SecureP@ssw0rd123!"
         }
-      end
-
-      it "redirects to new_session_path exactly as before" do
         delete session_path
         expect(response).to redirect_to(new_session_path)
       end
 
       it "still terminates the local session" do
+        shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+        shared_workspace
+        allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+        okta_uid = "00uAbC123dEf456GhI7x5"
+        user = create(:user, email_address: "wolverine@umich.edu")
+        existing_auth = user.authentications.create!(provider: "okta", uid: okta_uid, verified_at: Time.current)
+        post session_path, params: {
+          email_address: user.email_address,
+          password: "SecureP@ssw0rd123!"
+        }
         expect { delete session_path }.to change(Session, :count).by(-1)
       end
     end
@@ -209,8 +372,16 @@ RSpec.describe "Okta OIDC", type: :request do
     # must happen at CALLBACK time (the verify request has no auth_hash), so a
     # same-browser verification inherits it and sign-out still ends the Okta
     # IdP session.
-    let(:unverified_okta_hash) do
-      OmniAuth::AuthHash.new(
+    it "stashes the id_token at callback time so the deferred first session still gets RP logout" do
+      # Callback: creates user + pending auth, refuses to sign in — but the
+      # OIDC flow completed in this browser, so the stash lands now.
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      shared_workspace
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
+      okta_uid = "00uAbC123dEf456GhI7x5"
+      unverified_okta_hash = OmniAuth::AuthHash.new(
         provider: "okta",
         uid: okta_uid,
         info: {
@@ -226,17 +397,9 @@ RSpec.describe "Okta OIDC", type: :request do
           id_token: "okta-id-token-deferred"
         }
       )
-    end
-
-    before do
       allow(ENV).to receive(:[]).and_call_original
       allow(ENV).to receive(:[]).with("OKTA_ISSUER").and_return("https://miclassrooms-test.okta.com")
       OmniAuth.config.mock_auth[:okta] = unverified_okta_hash
-    end
-
-    it "stashes the id_token at callback time so the deferred first session still gets RP logout" do
-      # Callback: creates user + pending auth, refuses to sign in — but the
-      # OIDC flow completed in this browser, so the stash lands now.
       get "/auth/okta/callback"
       expect(response).to redirect_to(new_session_path)
       expect(session[:okta_id_token]).to eq("okta-id-token-deferred")

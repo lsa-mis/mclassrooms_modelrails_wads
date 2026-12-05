@@ -8,15 +8,9 @@ RSpec.describe "GET /rooms", type: :request do
 end
 
 RSpec.describe "GET /find-a-room", type: :request do
-  let(:workspace) { create(:workspace, slug: "rooms-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
   describe "unauthenticated" do
     it "redirects to sign-in instead of rendering rooms" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
       get find_a_room_path
 
       expect(response).to redirect_to(new_session_path)
@@ -24,15 +18,14 @@ RSpec.describe "GET /find-a-room", type: :request do
   end
 
   describe "as a viewer" do
-    let(:viewer) { membership_with("viewer") }
-    let(:building) { create(:building, workspace: workspace) }
-    let!(:listed_classroom) { create(:room, building: building, workspace: workspace, facility_code: "MLB1001") }
-    let!(:hidden_classroom) { create(:room, :hidden, building: building, workspace: workspace, facility_code: "MLB1002") }
-    let!(:non_classroom) { create(:room, building: building, workspace: workspace, room_type: "Office", facility_code: "MLB1003") }
-
-    before { sign_in(viewer) }
-
     it "returns 200 including the listed classroom, excluding hidden and non-classroom rooms" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace)
+      listed_classroom = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      hidden_classroom = create(:room, :hidden, building: building, workspace: workspace, facility_code: "MLB1002")
+      non_classroom = create(:room, building: building, workspace: workspace, room_type: "Office", facility_code: "MLB1003")
+        sign_in(viewer)
       get find_a_room_path
 
       expect(response).to have_http_status(:ok)
@@ -45,6 +38,13 @@ RSpec.describe "GET /find-a-room", type: :request do
     end
 
     it "responds with the JSON shape: room keys + pagination block" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace)
+      listed_classroom = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      hidden_classroom = create(:room, :hidden, building: building, workspace: workspace, facility_code: "MLB1002")
+      non_classroom = create(:room, building: building, workspace: workspace, room_type: "Office", facility_code: "MLB1003")
+        sign_in(viewer)
       get find_a_room_path, as: :json
 
       json = response.parsed_body
@@ -67,11 +67,10 @@ RSpec.describe "GET /find-a-room", type: :request do
   end
 
   describe "the find_a_room_page banner" do
-    let(:viewer) { membership_with("viewer") }
-
-    before { sign_in(viewer) }
-
     it "renders the find_a_room_page announcement's body" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       create(:announcement, workspace: workspace, slot: "find_a_room_page", body: "Room finder tips")
 
       get find_a_room_path
@@ -81,6 +80,9 @@ RSpec.describe "GET /find-a-room", type: :request do
     end
 
     it "renders nothing when no find_a_room_page announcement exists" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       get find_a_room_path
 
       expect(response.body).not_to include(I18n.t("announcements.banner.aria_label"))
@@ -88,21 +90,23 @@ RSpec.describe "GET /find-a-room", type: :request do
   end
 
   describe "pagination clamp" do
-    let(:viewer) { membership_with("viewer") }
-    let(:building) { create(:building, workspace: workspace) }
-
-    before do
+    it "clamps a client per above the max down to 100" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace)
       create_list(:room, 35, building: building, workspace: workspace)
       sign_in(viewer)
-    end
-
-    it "clamps a client per above the max down to 100" do
       get find_a_room_path, params: { per: "500" }, as: :json
 
       expect(response.parsed_body["pagination"]["per"]).to eq(100)
     end
 
     it "defaults to 30 per page with 30 entries on page 1" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace)
+      create_list(:room, 35, building: building, workspace: workspace)
+      sign_in(viewer)
       get find_a_room_path, as: :json
 
       json = response.parsed_body
@@ -111,6 +115,11 @@ RSpec.describe "GET /find-a-room", type: :request do
     end
 
     it "returns the remainder on page 2" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace)
+      create_list(:room, 35, building: building, workspace: workspace)
+      sign_in(viewer)
       get find_a_room_path, params: { page: "2" }, as: :json
 
       json = response.parsed_body
@@ -122,10 +131,10 @@ RSpec.describe "GET /find-a-room", type: :request do
   end
 
   describe "view=inactive_rooms" do
-    let(:building) { create(:building, workspace: workspace) }
-    let!(:not_in_feed_room) { create(:room, building: building, workspace: workspace, in_feed: false) }
-
     it "denies a viewer with a not_authorized redirect + alert, and never leaks the inactive room" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      building = create(:building, workspace: workspace)
+      not_in_feed_room = create(:room, building: building, workspace: workspace, in_feed: false)
       viewer = membership_with("viewer")
       sign_in(viewer)
 
@@ -139,6 +148,9 @@ RSpec.describe "GET /find-a-room", type: :request do
     end
 
     it "allows an admin to see the in_feed:false room" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      building = create(:building, workspace: workspace)
+      not_in_feed_room = create(:room, building: building, workspace: workspace, in_feed: false)
       admin = membership_with("admin")
       sign_in(admin)
 
@@ -150,10 +162,10 @@ RSpec.describe "GET /find-a-room", type: :request do
   end
 
   describe "view=inactive_buildings" do
-    let(:hidden_building) { create(:building, :hidden, workspace: workspace) }
-    let!(:room_in_hidden_building) { create(:room, building: hidden_building, workspace: workspace) }
-
     it "as admin returns 200 including a classroom in a hidden building" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      hidden_building = create(:building, :hidden, workspace: workspace)
+      room_in_hidden_building = create(:room, building: hidden_building, workspace: workspace)
       admin = membership_with("admin")
       sign_in(admin)
 
@@ -165,6 +177,9 @@ RSpec.describe "GET /find-a-room", type: :request do
     end
 
     it "denies a viewer" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      hidden_building = create(:building, :hidden, workspace: workspace)
+      room_in_hidden_building = create(:room, building: hidden_building, workspace: workspace)
       viewer = membership_with("viewer")
       sign_in(viewer)
 
@@ -176,11 +191,11 @@ RSpec.describe "GET /find-a-room", type: :request do
   end
 
   describe "view=junk" do
-    let(:viewer) { membership_with("viewer") }
-    let(:building) { create(:building, workspace: workspace) }
-    let!(:listed_classroom) { create(:room, building: building, workspace: workspace) }
-
     it "behaves as the active (default) view rather than erroring or denying" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace)
+      listed_classroom = create(:room, building: building, workspace: workspace)
       sign_in(viewer)
 
       get find_a_room_path, params: { view: "junk" }, as: :json
@@ -193,26 +208,19 @@ RSpec.describe "GET /find-a-room", type: :request do
 
   # with_all_characteristics groups, so .count is a Hash; this pins that Pagy still pages it.
   describe "characteristics filter + pagination" do
-    let(:viewer) { membership_with("viewer") }
-    let(:building) { create(:building, workspace: workspace) }
     # Stored normalized: RoomSearch normalizes the query before matching short_code.
-    let(:matching_code) { "projector" }
-
-    let!(:matching_rooms) do
-      create_list(:room, 5, building: building, workspace: workspace).each do |room|
+    it "paginates the grouped relation correctly: integer count, disjoint pages, no leaks" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace)
+      matching_code = "projector"
+      matching_rooms = create_list(:room, 5, building: building, workspace: workspace).each do |room|
         create(:room_characteristic, room: room, workspace: workspace, short_code: matching_code)
       end
-    end
-
-    let!(:non_matching_rooms) do
-      create_list(:room, 2, building: building, workspace: workspace).each do |room|
+      non_matching_rooms = create_list(:room, 2, building: building, workspace: workspace).each do |room|
         create(:room_characteristic, room: room, workspace: workspace, short_code: "whiteboard")
       end
-    end
-
-    before { sign_in(viewer) }
-
-    it "paginates the grouped relation correctly: integer count, disjoint pages, no leaks" do
+        sign_in(viewer)
       seen_ids = []
 
       (1..3).each do |page|
@@ -235,16 +243,12 @@ RSpec.describe "GET /find-a-room", type: :request do
   end
 
   describe "Task 5 UI: filter form, results frame, admin toggles" do
-    let(:building) { create(:building, workspace: workspace, name: "Mason Hall") }
-    let!(:listed_classroom) { create(:room, building: building, workspace: workspace, facility_code: "MLB1001") }
-
-    before do
-      # Described, so it lands in a named group rather than the Other catch-all.
+    it "renders the results Turbo Frame with a fieldset/legend per filter group" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      listed_classroom = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
       create(:room_characteristic, room: listed_classroom, workspace: workspace,
              short_code: "seating_fixed", description: "Seating: Fixed")
-    end
-
-    it "renders the results Turbo Frame with a fieldset/legend per filter group" do
       sign_in(membership_with("viewer"))
 
       get find_a_room_path
@@ -256,6 +260,11 @@ RSpec.describe "GET /find-a-room", type: :request do
     end
 
     it "shows the active-filter summary line when a building filter is applied" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      listed_classroom = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      create(:room_characteristic, room: listed_classroom, workspace: workspace,
+             short_code: "seating_fixed", description: "Seating: Fixed")
       sign_in(membership_with("viewer"))
 
       get find_a_room_path, params: { building: "Mason" }
@@ -264,6 +273,11 @@ RSpec.describe "GET /find-a-room", type: :request do
     end
 
     it "re-renders only the matching rooms when a filter narrows the result set (no full reload)" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      listed_classroom = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      create(:room_characteristic, room: listed_classroom, workspace: workspace,
+             short_code: "seating_fixed", description: "Seating: Fixed")
       other_building = create(:building, workspace: workspace, name: "Angell Hall")
       other_room = create(:room, building: other_building, workspace: workspace, facility_code: "ANG2000")
       sign_in(membership_with("viewer"))
@@ -277,6 +291,11 @@ RSpec.describe "GET /find-a-room", type: :request do
     end
 
     it "hides the admin-only view toggles from a viewer" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      listed_classroom = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      create(:room_characteristic, room: listed_classroom, workspace: workspace,
+             short_code: "seating_fixed", description: "Seating: Fixed")
       sign_in(membership_with("viewer"))
 
       get find_a_room_path
@@ -285,6 +304,11 @@ RSpec.describe "GET /find-a-room", type: :request do
     end
 
     it "shows the admin-only view toggles to an admin" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      listed_classroom = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      create(:room_characteristic, room: listed_classroom, workspace: workspace,
+             short_code: "seating_fixed", description: "Seating: Fixed")
       sign_in(membership_with("admin"))
 
       get find_a_room_path
@@ -294,6 +318,11 @@ RSpec.describe "GET /find-a-room", type: :request do
     end
 
     it "renders a gallery thumbnail, ADA badge, and characteristic icon chip" do
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      listed_classroom = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      create(:room_characteristic, room: listed_classroom, workspace: workspace,
+             short_code: "seating_fixed", description: "Seating: Fixed")
       listed_classroom.update!(ada_seat_count: 5)
       create(:media_asset, owner: listed_classroom, workspace: workspace)
       # "projector" survives CodeNormalizer unchanged; "seating_fixed" would not.
@@ -313,6 +342,11 @@ RSpec.describe "GET /find-a-room", type: :request do
     # A <summary> may hold no focusable descendant (axe nested-interactive); needs over CARD_TAG_LIMIT chips.
     it "renders a labeled card chip and no focusable element in the summary" do
       # 5 chips: a strip of 4 plus a one-item remainder disclosure.
+      workspace = stub_shared_workspace("rooms-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      listed_classroom = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      create(:room_characteristic, room: listed_classroom, workspace: workspace,
+             short_code: "seating_fixed", description: "Seating: Fixed")
       create(:room_characteristic, room: listed_classroom, workspace: workspace,
              short_code: "projdigit", description: "Projection: Digital Data&Video")
       %w[lecturecap doccam whtbrd].each do |code|
@@ -334,28 +368,24 @@ RSpec.describe "GET /find-a-room", type: :request do
 end
 
 RSpec.describe "GET /rooms/:id", type: :request do
-  let(:workspace) { create(:workspace, slug: "rooms-show-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace) }
-  let!(:room) { create(:room, building: building, workspace: workspace, facility_code: "MLB1001") }
-
   describe "as a signed-in viewer" do
-    let(:viewer) { membership_with("viewer") }
-
-    before { sign_in(viewer) }
-
     it "returns 200 for a listed room" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       get room_path(room), as: :json
 
       expect(response).to have_http_status(:ok)
     end
 
     it "redirects a hidden room to Find a Room with the inactive notice" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       hidden_room = create(:room, :hidden, building: building, workspace: workspace)
 
       get room_path(hidden_room)
@@ -366,6 +396,11 @@ RSpec.describe "GET /rooms/:id", type: :request do
 
     it "renders an image seating chart's alt without the PDF suffix" do
       # The factory authors an alt; clear it to reach the derived fallback.
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       room.update!(seating_chart_alt: nil)
       room.seating_chart.attach(
         io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
@@ -381,6 +416,11 @@ RSpec.describe "GET /rooms/:id", type: :request do
 
     # Browsers can't decode HEIC uploads, so every display path serves a webp variant.
     it "serves the panorama viewer texture as a variant, never the original blob" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       room.panorama.attach(
         io: File.open(Rails.root.join("spec/fixtures/files/equirect.png")),
         filename: "pano.png",
@@ -396,6 +436,11 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "serves the seating-chart lightbox image as a variant, never the original blob" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       room.seating_chart.attach(
         io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
         filename: "seating.png",
@@ -409,6 +454,11 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "still links a PDF seating chart to its original blob" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       room.seating_chart.attach(
         io: File.open(Rails.root.join("spec/fixtures/files/seating_chart.pdf")),
         filename: "seating.pdf",
@@ -421,6 +471,11 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "serves the photo frame at :full, never the original blob" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       asset = create(:media_asset, owner: room, workspace: workspace)
 
       get room_path(room)
@@ -431,6 +486,11 @@ RSpec.describe "GET /rooms/:id", type: :request do
 
     # Pinned on its own so the 44x32 swatch can't widen to :full.
     it "renders the chip swatch at :card" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       room.panorama.attach(
         io: File.open(Rails.root.join("spec/fixtures/files/equirect.png")),
         filename: "pano.png",
@@ -445,6 +505,11 @@ RSpec.describe "GET /rooms/:id", type: :request do
 
     # Needs two or more assets: one can't trip the N+1.
     it "serves the JSON gallery for multiple assets without an attachment N+1" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       create(:media_asset, owner: room, workspace: workspace, position: 1)
       create(:media_asset, owner: room, workspace: workspace, position: 2)
 
@@ -456,12 +521,22 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "renders the building breadcrumb crumb as a link when the building is not hidden" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       get room_path(room)
 
       expect(response.body).to include(%(href="#{building_path(building)}"))
     end
 
     it "renders the building breadcrumb crumb as plain text when the building is hidden" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       hidden_building = create(:building, :hidden, workspace: workspace)
       room_in_hidden_building = create(:room, building: hidden_building, workspace: workspace, facility_code: "MLB1002")
 
@@ -473,11 +548,12 @@ RSpec.describe "GET /rooms/:id", type: :request do
   end
 
   describe "as an admin" do
-    let(:admin) { membership_with("admin") }
-
-    before { sign_in(admin) }
-
     it "returns 200 for a hidden room instead of redirecting" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      admin = membership_with("admin")
+        sign_in(admin)
       hidden_room = create(:room, :hidden, building: building, workspace: workspace)
 
       get room_path(hidden_room), as: :json
@@ -486,6 +562,11 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "renders the building breadcrumb crumb as a link to the admin building page" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      admin = membership_with("admin")
+        sign_in(admin)
       get room_path(room)
 
       expect(response.body).to include(%(href="#{building_path(building)}"))
@@ -493,15 +574,14 @@ RSpec.describe "GET /rooms/:id", type: :request do
   end
 
   describe "conditional GET (D14)" do
-    let(:viewer) { membership_with("viewer") }
-
-    before do
+    it "returns 304 when If-None-Match matches the prior response's ETag" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
       sign_in(viewer)
       # Drains sign-in's flash first: Rails' EtagWithFlash folds flash into the ETag.
       get room_path(room), as: :json
-    end
-
-    it "returns 304 when If-None-Match matches the prior response's ETag" do
       get room_path(room), as: :json
       etag = response.headers["ETag"]
       expect(etag).to be_present
@@ -512,6 +592,13 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "busts the ETag when a note on the room changes" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+      sign_in(viewer)
+      # Drains sign-in's flash first: Rails' EtagWithFlash folds flash into the ETag.
+      get room_path(room), as: :json
       get room_path(room), as: :json
       etag = response.headers["ETag"]
 
@@ -524,6 +611,13 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "busts the ETag when the building's note changes" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+      sign_in(viewer)
+      # Drains sign-in's flash first: Rails' EtagWithFlash folds flash into the ETag.
+      get room_path(room), as: :json
       get room_path(room), as: :json
       etag = response.headers["ETag"]
 
@@ -536,6 +630,13 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "busts the ETag when the room's contact info changes" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+      sign_in(viewer)
+      # Drains sign-in's flash first: Rails' EtagWithFlash folds flash into the ETag.
+      get room_path(room), as: :json
       contact = create(:room_contact, room: room, workspace: workspace)
 
       get room_path(room), as: :json
@@ -550,6 +651,13 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "busts the ETag when a gallery image is added" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+      sign_in(viewer)
+      # Drains sign-in's flash first: Rails' EtagWithFlash folds flash into the ETag.
+      get room_path(room), as: :json
       get room_path(room), as: :json
       etag = response.headers["ETag"]
 
@@ -562,6 +670,13 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "busts the ETag when a media attachment (seating chart) is added" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+      sign_in(viewer)
+      # Drains sign-in's flash first: Rails' EtagWithFlash folds flash into the ETag.
+      get room_path(room), as: :json
       get room_path(room), as: :json
       etag = response.headers["ETag"]
 
@@ -578,6 +693,13 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "busts the ETag when a seating-chart attachment is replaced" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+      sign_in(viewer)
+      # Drains sign-in's flash first: Rails' EtagWithFlash folds flash into the ETag.
+      get room_path(room), as: :json
       room.seating_chart.attach(
         io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
         filename: "room.png",
@@ -601,6 +723,13 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "busts the ETag when a seating-chart attachment is removed" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+      sign_in(viewer)
+      # Drains sign-in's flash first: Rails' EtagWithFlash folds flash into the ETag.
+      get room_path(room), as: :json
       room.seating_chart.attach(
         io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
         filename: "room.png",
@@ -620,6 +749,13 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "produces a different ETag for an admin than a viewer of the same room" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+      sign_in(viewer)
+      # Drains sign-in's flash first: Rails' EtagWithFlash folds flash into the ETag.
+      get room_path(room), as: :json
       get room_path(room), as: :json
       viewer_etag = response.headers["ETag"]
 
@@ -635,6 +771,13 @@ RSpec.describe "GET /rooms/:id", type: :request do
     end
 
     it "sets a private Cache-Control and never no-store" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+      sign_in(viewer)
+      # Drains sign-in's flash first: Rails' EtagWithFlash folds flash into the ETag.
+      get room_path(room), as: :json
       get room_path(room), as: :json
 
       expect(response.headers["Cache-Control"]).to include("private")
@@ -643,23 +786,20 @@ RSpec.describe "GET /rooms/:id", type: :request do
   end
 
   describe "JSON shape" do
-    let(:viewer) { membership_with("viewer") }
-    let(:unit) { create(:unit, workspace: workspace) }
-    let(:floor) { create(:floor, building: building, workspace: workspace, label: "3") }
-    let!(:full_room) do
-      create(:room, building: building, workspace: workspace, unit: unit, floor: floor,
+    it "renders the full room-show JSON contract" do
+      workspace = stub_shared_workspace("rooms-show-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+      unit = create(:unit, workspace: workspace)
+      floor = create(:floor, building: building, workspace: workspace, label: "3")
+      full_room = create(:room, building: building, workspace: workspace, unit: unit, floor: floor,
              facility_code: "MLB3001", nickname: "The Lounge", room_number: "3001",
              room_type: "Classroom", square_feet: 500,
              instructional_seat_count: 40, ada_seat_count: 2)
-    end
-
-    before do
       create(:room_characteristic, room: full_room, workspace: workspace, short_code: "projector")
       create(:room_contact, room: full_room, workspace: workspace)
       sign_in(viewer)
-    end
-
-    it "renders the full room-show JSON contract" do
       get room_path(full_room), as: :json
 
       json = response.parsed_body
@@ -694,29 +834,26 @@ RSpec.describe "GET /rooms/:id", type: :request do
 end
 
 RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
-  let(:workspace) { create(:workspace, slug: "rooms-floor-plan-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace) }
-  let(:floor) { create(:floor, building: building, workspace: workspace, label: "2") }
-  let!(:room) { create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MLB1001") }
-
   describe "as a signed-in viewer" do
-    let(:viewer) { membership_with("viewer") }
-
-    before { sign_in(viewer) }
-
     it "returns 200 for a room with a floor" do
+      workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
+      building = create(:building, workspace: workspace)
+      floor = create(:floor, building: building, workspace: workspace, label: "2")
+      room = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       get room_floor_plan_path(room)
 
       expect(response).to have_http_status(:ok)
     end
 
     it "redirects to the room with the no_floor notice when the room has no floor" do
+      workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
+      building = create(:building, workspace: workspace)
+      floor = create(:floor, building: building, workspace: workspace, label: "2")
+      room = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       floorless_room = create(:room, building: building, workspace: workspace, floor: nil, facility_code: "MLB1099")
 
       get room_floor_plan_path(floorless_room)
@@ -726,6 +863,12 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
     end
 
     it "redirects a hidden room to Find a Room instead of rendering" do
+      workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
+      building = create(:building, workspace: workspace)
+      floor = create(:floor, building: building, workspace: workspace, label: "2")
+      room = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       hidden_room = create(:room, :hidden, building: building, workspace: workspace, floor: floor, facility_code: "MLB1098")
 
       get room_floor_plan_path(hidden_room)
@@ -735,6 +878,12 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
     end
 
     it "renders a PDF floor plan as a link instead of an image" do
+      workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
+      building = create(:building, workspace: workspace)
+      floor = create(:floor, building: building, workspace: workspace, label: "2")
+      room = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       floor.plan.attach(
         io: File.open(Rails.root.join("spec/fixtures/files/seating_chart.pdf")),
         filename: "floor-2.pdf",
@@ -751,6 +900,12 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
     end
 
     it "serves an image floor plan as a variant, never the original blob" do
+      workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
+      building = create(:building, workspace: workspace)
+      floor = create(:floor, building: building, workspace: workspace, label: "2")
+      room = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       floor.plan.attach(
         io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
         filename: "floor-2.png",
@@ -765,6 +920,12 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
 
     # "B100" CASTs to 0 and sorts before numeric labels; "20" < "100" numerically.
     it "lists same-floor classrooms in natural room-number order" do
+      workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
+      building = create(:building, workspace: workspace)
+      floor = create(:floor, building: building, workspace: workspace, label: "2")
+      room = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MLB1001")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       lettered = create(:room, building: building, workspace: workspace, floor: floor,
                          room_number: "B100", facility_code: "MLB2001")
       low = create(:room, building: building, workspace: workspace, floor: floor,
@@ -786,11 +947,13 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
   end
 
   describe "as an admin" do
-    let(:admin) { membership_with("admin") }
-
-    before { sign_in(admin) }
-
     it "returns 200 for a hidden room's floor plan instead of redirecting" do
+      workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
+      building = create(:building, workspace: workspace)
+      floor = create(:floor, building: building, workspace: workspace, label: "2")
+      room = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MLB1001")
+      admin = membership_with("admin")
+        sign_in(admin)
       hidden_room = create(:room, :hidden, building: building, workspace: workspace, floor: floor, facility_code: "MLB1097")
 
       get room_floor_plan_path(hidden_room)
@@ -801,28 +964,22 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
 end
 
 RSpec.describe "GET /rooms/:id/edit", type: :request do
-  let(:workspace) { create(:workspace, slug: "rooms-edit-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace) }
-  let!(:room) { create(:room, building: building, workspace: workspace, facility_code: "MLB1001") }
-
   describe "as a non-admin viewer" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :get }
-      let(:request_path) { edit_room_path(room) }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      workspace = stub_shared_workspace("rooms-edit-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :get, edit_room_path(room))
     end
   end
 
   describe "as an admin" do
-    let(:admin) { membership_with("admin") }
-
     it "returns 200 and renders the edit form" do
+      workspace = stub_shared_workspace("rooms-edit-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      admin = membership_with("admin")
       sign_in(admin)
 
       get edit_room_path(room)
@@ -833,6 +990,10 @@ RSpec.describe "GET /rooms/:id/edit", type: :request do
 
     # The declared variant, not inline transformations: the warm job processes it by name.
     it "renders each persisted gallery photo via the declared :gallery variant" do
+      workspace = stub_shared_workspace("rooms-edit-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      admin = membership_with("admin")
       asset = create(:media_asset, owner: room, workspace: workspace)
       sign_in(admin)
 
@@ -842,6 +1003,10 @@ RSpec.describe "GET /rooms/:id/edit", type: :request do
     end
 
     it "offers HEIC/HEIF in the image pickers' accept lists" do
+      workspace = stub_shared_workspace("rooms-edit-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001")
+      admin = membership_with("admin")
       sign_in(admin)
 
       get edit_room_path(room)
@@ -854,33 +1019,23 @@ RSpec.describe "GET /rooms/:id/edit", type: :request do
 end
 
 RSpec.describe "PATCH /rooms/:id", type: :request do
-  let(:workspace) { create(:workspace, slug: "rooms-update-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace) }
-  let!(:room) do
-    create(:room, building: building, workspace: workspace, facility_code: "MLB1001", nickname: "Old Name")
-  end
-
   describe "as a non-admin viewer" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :patch }
-      let(:request_path) { room_path(room) }
-      let(:request_params) { { room: { nickname: "Should not apply" } } }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      workspace = stub_shared_workspace("rooms-update-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001", nickname: "Old Name")
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :patch, room_path(room), { room: { nickname: "Should not apply" } })
     end
   end
 
   describe "as an admin" do
-    let(:admin) { membership_with("admin") }
-
-    before { sign_in(admin) }
-
     it "updates the curated field via Curation::Apply and writes exactly one audited ActivityLog" do
+      workspace = stub_shared_workspace("rooms-update-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001", nickname: "Old Name")
+      admin = membership_with("admin")
+        sign_in(admin)
       expect {
         patch room_path(room), params: { room: { nickname: "New Name" } }
       }.to change(ActivityLog, :count).by(1)
@@ -896,6 +1051,11 @@ RSpec.describe "PATCH /rooms/:id", type: :request do
     end
 
     it "writes no ActivityLog when an admin resubmits the same nickname unchanged" do
+      workspace = stub_shared_workspace("rooms-update-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001", nickname: "Old Name")
+      admin = membership_with("admin")
+        sign_in(admin)
       expect {
         patch room_path(room), params: { room: { nickname: room.nickname } }
       }.not_to change(ActivityLog, :count)
@@ -904,6 +1064,11 @@ RSpec.describe "PATCH /rooms/:id", type: :request do
     end
 
     it "re-renders :edit with 422 on a panorama validation failure and writes no ActivityLog" do
+      workspace = stub_shared_workspace("rooms-update-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001", nickname: "Old Name")
+      admin = membership_with("admin")
+        sign_in(admin)
       expect {
         patch room_panorama_path(room), params: {
           room: { panorama: fixture_file_upload("seating_chart.pdf", "application/pdf") }
@@ -915,6 +1080,11 @@ RSpec.describe "PATCH /rooms/:id", type: :request do
     end
 
     it "takes only the room's own fields: media sent to the room update is ignored" do
+      workspace = stub_shared_workspace("rooms-update-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001", nickname: "Old Name")
+      admin = membership_with("admin")
+        sign_in(admin)
       expect {
         patch room_path(room), params: {
           room: { nickname: "New Name", panorama: fixture_file_upload("room.jpg", "image/jpeg") }
@@ -928,6 +1098,11 @@ RSpec.describe "PATCH /rooms/:id", type: :request do
     end
 
     it "adds a photo from an empty add-photo row, in the room's workspace" do
+      workspace = stub_shared_workspace("rooms-update-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001", nickname: "Old Name")
+      admin = membership_with("admin")
+        sign_in(admin)
       create(:media_asset, owner: room, workspace: workspace, position: 1)
 
       expect {
@@ -941,6 +1116,11 @@ RSpec.describe "PATCH /rooms/:id", type: :request do
     end
 
     it "persists a gallery reorder" do
+      workspace = stub_shared_workspace("rooms-update-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001", nickname: "Old Name")
+      admin = membership_with("admin")
+        sign_in(admin)
       first = create(:media_asset, owner: room, workspace: workspace, position: 1)
       second = create(:media_asset, owner: room, workspace: workspace, position: 2)
 
@@ -958,6 +1138,11 @@ RSpec.describe "PATCH /rooms/:id", type: :request do
     end
 
     it "422s and mutates nothing when gallery_attributes references another room's gallery image id" do
+      workspace = stub_shared_workspace("rooms-update-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001", nickname: "Old Name")
+      admin = membership_with("admin")
+        sign_in(admin)
       other_building = create(:building, workspace: workspace)
       other_room = create(:room, building: other_building, workspace: workspace)
       foreign_image = create(:media_asset, owner: other_room, workspace: workspace, position: 3)
@@ -978,12 +1163,18 @@ RSpec.describe "PATCH /rooms/:id", type: :request do
 
   describe "POST create" do
     it "has no route" do
+      workspace = stub_shared_workspace("rooms-update-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001", nickname: "Old Name")
       post "/rooms", params: { room: { rmrecnbr: "9999999" } }
 
       expect(response).to have_http_status(:not_found)
     end
 
     it "RoomPolicy#create? is false" do
+      workspace = stub_shared_workspace("rooms-update-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, facility_code: "MLB1001", nickname: "Old Name")
       expect(RoomPolicy.new(nil, Room.new).create?).to be(false)
     end
   end

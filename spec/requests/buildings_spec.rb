@@ -1,31 +1,17 @@
 require "rails_helper"
 
-# MiClassrooms Phase 4 Task 8 (Brief §5.3, §14.1): the admin Buildings
-# section — index (FTS5 search over name/nickname/abbreviation, hidden
-# toggle, pagination) and show (floors + read-only notes), both admin-only
-# end to end (BuildingPolicy). Mirrors spec/requests/rooms_spec.rb's tenancy
-# setup: shared-posture stub + workspace-scoped fixtures + sign_in, and reuses
-# the "an admin-only action" shared example (spec/support/shared_examples/
-# admin_only_action.rb) introduced by Task 7's room-edit spec.
+# Buildings requests: viewer-visible page, admin controls gated within it.
 RSpec.describe "GET /buildings", type: :request do
-  let(:workspace) { create(:workspace, slug: "buildings-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace, name: "Mason Hall") }
-  let!(:classroom) { create(:room, building: building, workspace: workspace) }
-
   # 2026-07-17 (Dave): /buildings is now viewer-visible (supersedes Task 4's
   # admin-only index) — a viewer lists VISIBLE classroom-containing buildings,
   # and the admin-only "show hidden" toggle can't leak hidden ones.
   describe "as a non-admin viewer" do
-    let(:viewer) { membership_with("viewer") }
-    before { sign_in(viewer) }
-
     it "returns 200 listing visible buildings, without the admin show-hidden toggle" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       get buildings_path
 
       expect(response).to have_http_status(:ok)
@@ -35,6 +21,11 @@ RSpec.describe "GET /buildings", type: :request do
     end
 
     it "does not leak hidden buildings, even with ?show_hidden=1 (admin-only)" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       hidden = create(:building, workspace: workspace, name: "Hidden Hall", hidden_at: Time.current)
       create(:room, building: hidden, workspace: workspace)
 
@@ -55,6 +46,9 @@ RSpec.describe "GET /buildings", type: :request do
   # over HTTP (per the task brief).
   describe "BuildingPolicy for a non-admin" do
     it "denies edit? and update?" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
       viewer = membership_with("viewer")
 
       policy = BuildingPolicy.new(viewer, building)
@@ -65,11 +59,12 @@ RSpec.describe "GET /buildings", type: :request do
   end
 
   describe "as an admin" do
-    let(:admin) { membership_with("admin") }
-
-    before { sign_in(admin) }
-
     it "returns 200 including a classroom-containing building" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       get buildings_path
 
       expect(response).to have_http_status(:ok)
@@ -77,6 +72,11 @@ RSpec.describe "GET /buildings", type: :request do
     end
 
     it "excludes a building with no classrooms" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       empty_building = create(:building, workspace: workspace, name: "Empty Hall")
 
       get buildings_path
@@ -86,6 +86,11 @@ RSpec.describe "GET /buildings", type: :request do
     end
 
     it "excludes a building whose only rooms aren't classrooms" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       office_building = create(:building, workspace: workspace, name: "Office Only Hall")
       create(:room, building: office_building, workspace: workspace, room_type: "Office")
 
@@ -95,6 +100,11 @@ RSpec.describe "GET /buildings", type: :request do
     end
 
     it "excludes a hidden building by default, includes it with show_hidden=1" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       hidden_building = create(:building, :hidden, workspace: workspace, name: "Hidden Hall")
       create(:room, building: hidden_building, workspace: workspace)
 
@@ -106,6 +116,11 @@ RSpec.describe "GET /buildings", type: :request do
     end
 
     it "matches an abbreviation prefix via FTS5 search" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       matching = create(:building, workspace: workspace, name: "North Quadrangle", abbreviation: "NQ")
       create(:room, building: matching, workspace: workspace)
       non_matching = create(:building, workspace: workspace, name: "South Hall", abbreviation: "SH")
@@ -127,6 +142,11 @@ RSpec.describe "GET /buildings", type: :request do
     # abbreviation matched the term leaked into results. Fails against
     # `.merge`, passes against `.where(id: ...)`.
     it "excludes a classroom-less building whose name matches the search term (merge would leak it in)" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       matching_with_classroom = create(:building, workspace: workspace, name: "Search Target Hall")
       create(:room, building: matching_with_classroom, workspace: workspace)
       matching_without_classroom = create(:building, workspace: workspace, name: "Search Target Annex")
@@ -148,6 +168,11 @@ RSpec.describe "GET /buildings", type: :request do
     # plus the outer `let!(:building)`), passes against the grouped count
     # (1 query total, regardless of building count).
     it "does not scale the classroom-count query with the number of buildings on the page" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       create_list(:building, 5, workspace: workspace).each do |b|
         create(:room, building: b, workspace: workspace)
       end
@@ -179,6 +204,11 @@ RSpec.describe "GET /buildings", type: :request do
     end
 
     it "paginates results" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       create_list(:building, 25, workspace: workspace).each do |b|
         create(:room, building: b, workspace: workspace)
       end
@@ -197,6 +227,11 @@ RSpec.describe "GET /buildings", type: :request do
     end
 
     it "renders the index JSON shape" do
+      workspace = stub_shared_workspace("buildings-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       other_campus = create(:campus, workspace: workspace, description: "North Campus")
       building.update!(campus: other_campus, nickname: "The Mason", abbreviation: "MH")
 
@@ -233,18 +268,11 @@ end
 # same reasoning as a hidden room) — see the two "as a non-admin viewer"
 # examples below, split on building visibility.
 RSpec.describe "GET /buildings/:id", type: :request do
-  let(:workspace) { create(:workspace, slug: "buildings-show-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace, name: "Mason Hall") }
-  let!(:classroom) { create(:room, building: building, workspace: workspace) }
-
   describe "as a non-admin viewer" do
     it "returns 200 for a VISIBLE building — buildings are viewer-visible pages (realty/Airbnb model), admin controls gated within" do
+      workspace = stub_shared_workspace("buildings-show-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
       viewer = membership_with("viewer")
       sign_in(viewer)
 
@@ -255,21 +283,23 @@ RSpec.describe "GET /buildings/:id", type: :request do
     end
 
     describe "on a HIDDEN building" do
-      it_behaves_like "an admin-only action" do
-        let(:building) { create(:building, :hidden, workspace: workspace, name: "Hidden Hall") }
-        let(:actor) { membership_with("viewer") }
-        let(:http_method) { :get }
-        let(:request_path) { building_path(building) }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("buildings-show-spec-workspace")
+        building = create(:building, workspace: workspace, name: "Mason Hall")
+        classroom = create(:room, building: building, workspace: workspace)
+        hidden = create(:building, :hidden, workspace: workspace, name: "Hidden Hall")
+        expect_admin_only_denial(membership_with("viewer"), :get, building_path(hidden))
       end
     end
   end
 
   describe "as an admin" do
-    let(:admin) { membership_with("admin") }
-
-    before { sign_in(admin) }
-
     it "returns 200 for a hidden building instead of denying" do
+      workspace = stub_shared_workspace("buildings-show-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       hidden_building = create(:building, :hidden, workspace: workspace)
 
       get building_path(hidden_building), as: :json
@@ -278,6 +308,11 @@ RSpec.describe "GET /buildings/:id", type: :request do
     end
 
     it "renders the show JSON shape: building fields, address, floors, photo_url" do
+      workspace = stub_shared_workspace("buildings-show-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       floor_with_plan = create(:floor, building: building, workspace: workspace, label: "1")
       floor_without_plan = create(:floor, building: building, workspace: workspace, label: "2")
       classroom.update!(floor: floor_with_plan)
@@ -323,6 +358,11 @@ RSpec.describe "GET /buildings/:id", type: :request do
     end
 
     it "renders photo_url as nil when no photo is attached" do
+      workspace = stub_shared_workspace("buildings-show-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       get building_path(building), as: :json
 
       expect(response.parsed_body["photo_url"]).to be_nil
@@ -332,6 +372,11 @@ RSpec.describe "GET /buildings/:id", type: :request do
     # raises, and the PDF itself is the deliverable (floor.rb's contract —
     # same branch RoomPresenter takes for a PDF seating chart).
     it "keeps the original blob URL for a PDF floor plan" do
+      workspace = stub_shared_workspace("buildings-show-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       floor = create(:floor, building: building, workspace: workspace, label: "B")
       floor.plan.attach(
         io: File.open(Rails.root.join("spec/fixtures/files/seating_chart.pdf")),
@@ -345,6 +390,11 @@ RSpec.describe "GET /buildings/:id", type: :request do
     end
 
     it "renders the floors list with a link to a representative classroom's floor plan" do
+      workspace = stub_shared_workspace("buildings-show-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       floor = create(:floor, building: building, workspace: workspace, label: "3")
       classroom.update!(floor: floor)
 
@@ -354,6 +404,11 @@ RSpec.describe "GET /buildings/:id", type: :request do
     end
 
     it "renders read-only notes for the building" do
+      workspace = stub_shared_workspace("buildings-show-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       note = create(:note, notable: building, workspace: workspace)
 
       get building_path(building)
@@ -374,6 +429,11 @@ RSpec.describe "GET /buildings/:id", type: :request do
     # below), passes against the batched queries (1 apiece, regardless of
     # floor count).
     it "does not scale per-floor queries with the number of floors on the page" do
+      workspace = stub_shared_workspace("buildings-show-spec-workspace")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       floors = create_list(:floor, 5, building: building, workspace: workspace)
       floors.each { |f| create(:room, building: building, workspace: workspace, floor: f) }
 
@@ -405,28 +465,22 @@ end
 # spec/requests/rooms_spec.rb's "GET /rooms/:id/edit" split and tenancy
 # setup (shared-posture stub + workspace-scoped fixtures + sign_in) exactly.
 RSpec.describe "GET /buildings/:id/edit", type: :request do
-  let(:workspace) { create(:workspace, slug: "buildings-edit-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace) }
-  let!(:classroom) { create(:room, building: building, workspace: workspace) }
-
   describe "as a non-admin viewer" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :get }
-      let(:request_path) { edit_building_path(building) }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      workspace = stub_shared_workspace("buildings-edit-spec-workspace")
+      building = create(:building, workspace: workspace)
+      classroom = create(:room, building: building, workspace: workspace)
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :get, edit_building_path(building))
     end
   end
 
   describe "as an admin" do
-    let(:admin) { membership_with("admin") }
-
     it "returns 200 and renders the edit form" do
+      workspace = stub_shared_workspace("buildings-edit-spec-workspace")
+      building = create(:building, workspace: workspace)
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
       sign_in(admin)
 
       get edit_building_path(building)
@@ -444,30 +498,17 @@ end
 # address params are silently dropped by strong params, never assigned.
 # Mirrors spec/requests/rooms_spec.rb's "PATCH /rooms/:id" structure.
 RSpec.describe "PATCH /buildings/:id", type: :request do
-  let(:workspace) { create(:workspace, slug: "buildings-update-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:building) { create(:building, workspace: workspace, nickname: "Old Name") }
-  let!(:classroom) { create(:room, building: building, workspace: workspace) }
-
   describe "as a non-admin viewer" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :patch }
-      let(:request_path) { building_path(building) }
-      let(:request_params) { { building: { nickname: "Should not apply" } } }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :patch, building_path(building), { building: { nickname: "Should not apply" } })
     end
   end
 
   describe "as an admin" do
-    let(:admin) { membership_with("admin") }
-
-    before { sign_in(admin) }
-
     # The audit-granularity contract Curation::Apply already proves in
     # isolation (spec/lib/curation/apply_spec.rb): a real column change
     # (nickname) appears in before_after; this pins that BuildingsController
@@ -475,6 +516,11 @@ RSpec.describe "PATCH /buildings/:id", type: :request do
     # even though the SAME request also attaches a photo (an attachment op,
     # not dirty-tracked, so it contributes nothing to the diff).
     it "updates the nickname and attaches a photo via Curation::Apply, writing exactly one audited ActivityLog" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       expect {
         patch building_path(building), params: {
           building: {
@@ -499,6 +545,11 @@ RSpec.describe "PATCH /buildings/:id", type: :request do
     # Backlog #8: short_name is a curated field like nickname — same strong
     # params, same audited Curation::Apply path.
     it "updates the curated short name through the same audited path" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       expect {
         patch building_path(building), params: { building: { short_name: "Chem" } }
       }.to change(ActivityLog, :count).by(1)
@@ -511,6 +562,11 @@ RSpec.describe "PATCH /buildings/:id", type: :request do
     # form — a PDF is allowed for a floor's plan but not the building photo,
     # so attaching one here is a genuine ActiveRecord::RecordInvalid.
     it "re-renders :edit with 422 on a validation failure and writes no ActivityLog" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       expect {
         patch building_path(building), params: {
           building: { photo: fixture_file_upload("seating_chart.pdf", "application/pdf") }
@@ -522,6 +578,11 @@ RSpec.describe "PATCH /buildings/:id", type: :request do
     end
 
     it "attaches a floor plan via nested attributes" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       floor = create(:floor, building: building, workspace: workspace, label: "1")
 
       patch building_path(building), params: {
@@ -535,6 +596,11 @@ RSpec.describe "PATCH /buildings/:id", type: :request do
     end
 
     it "replaces an existing floor plan with a new file" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       floor = create(:floor, building: building, workspace: workspace, label: "1")
       floor.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
                          filename: "old-plan.png", content_type: "image/png")
@@ -555,6 +621,11 @@ RSpec.describe "PATCH /buildings/:id", type: :request do
     # pins that submitting the checkbox reaches the floor and enqueues the
     # purge, mirroring how Room's identical remove_* writers are exercised.
     it "enqueues a purge job for an existing floor plan via remove_plan" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       floor = create(:floor, building: building, workspace: workspace, label: "1")
       floor.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
                          filename: "old-plan.png", content_type: "image/png")
@@ -573,6 +644,11 @@ RSpec.describe "PATCH /buildings/:id", type: :request do
     # strong params (building_params), never assigned, regardless of whether
     # the rest of the request succeeds.
     it "ignores an attempted address param instead of writing it" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       building.update!(address: "419 S State St", city: "Ann Arbor")
 
       patch building_path(building), params: {
@@ -596,6 +672,11 @@ RSpec.describe "PATCH /buildings/:id", type: :request do
     # `attrs[:id].blank? || ...` guard (row rejected outright, rest of the
     # update — the nickname change — still applies).
     it "does not create a Floor from a floors_attributes row with no id, and still applies the rest of the update" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       expect {
         patch building_path(building), params: {
           building: {
@@ -621,6 +702,11 @@ RSpec.describe "PATCH /buildings/:id", type: :request do
     # 404 by the global rescue_from); passes against the pre-Curation::Apply
     # id guard (422, :edit re-rendered, neither building's floors touched).
     it "422s and mutates nothing when floors_attributes references another building's floor id" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
+      admin = membership_with("admin")
+        sign_in(admin)
       other_building = create(:building, workspace: workspace)
       foreign_floor = create(:floor, building: other_building, workspace: workspace, label: "1")
 
@@ -644,12 +730,18 @@ RSpec.describe "PATCH /buildings/:id", type: :request do
 
   describe "POST create" do
     it "has no route" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
       post "/buildings", params: { building: { bldrecnbr: "9999999" } }
 
       expect(response).to have_http_status(:not_found)
     end
 
     it "BuildingPolicy#create? is false" do
+      workspace = stub_shared_workspace("buildings-update-spec-workspace")
+      building = create(:building, workspace: workspace, nickname: "Old Name")
+      classroom = create(:room, building: building, workspace: workspace)
       expect(BuildingPolicy.new(nil, Building.new).create?).to be(false)
     end
   end

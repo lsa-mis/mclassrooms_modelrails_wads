@@ -1,19 +1,7 @@
 require "rails_helper"
 
-# MiClassrooms Phase 4 Task 11 (Brief §5.3, §14.1): the admin bulk-upload
-# flow — stateless two-step (unconfirmed review, then confirmed commit) over
-# DIRECT-UPLOADED blobs, resolved by signed id (never carried as multipart
-# form data across these two requests). Mirrors spec/requests/buildings_spec.rb's
-# tenancy setup (shared-posture stub + workspace-scoped fixtures + sign_in)
-# and reuses the "an admin-only action" shared example.
+# Admin bulk upload: matching uploaded files to rooms.
 RSpec.describe "Admin bulk uploads", type: :request do
-  let(:workspace) { create(:workspace, slug: "bulk-uploads-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
   # Any real file works as the upload `io:` — Matcher (Task 10) reads only
   # `blob.filename.to_s`, and Room's content_type validation reads the
   # explicit `content_type:` given here, not bytes sniffed from `io`. Real
@@ -30,17 +18,19 @@ RSpec.describe "Admin bulk uploads", type: :request do
     blob.signed_id
   end
 
-  let(:building) { create(:building, workspace: workspace) }
-  let!(:room) { create(:room, workspace: workspace, building: building, facility_code: "MLB1200") }
-
   describe "GET /admin/bulk_uploads/new" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :get }
-      let(:request_path) { new_admin_bulk_upload_path }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :get, new_admin_bulk_upload_path)
     end
 
     it "returns 200 for an admin" do
+      workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
       sign_in(membership_with("admin"))
 
       get new_admin_bulk_upload_path
@@ -50,17 +40,20 @@ RSpec.describe "Admin bulk uploads", type: :request do
   end
 
   describe "POST /admin/bulk_uploads" do
-    it_behaves_like "an admin-only action" do
-      let(:actor) { membership_with("viewer") }
-      let(:http_method) { :post }
-      let(:request_path) { admin_bulk_uploads_path }
-      let(:request_params) { { signed_blob_ids: [] } }
+    it "denies a non-admin with the standard not-authorized redirect + alert" do
+      workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+      building = create(:building, workspace: workspace)
+      room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+      actor = membership_with("viewer")
+      expect_admin_only_denial(actor, :post, admin_bulk_uploads_path, { signed_blob_ids: [] })
     end
 
     describe "as an admin" do
-      before { sign_in(membership_with("admin")) }
-
       it "renders the review step with the correct matched/unmatched split, unconfirmed" do
+        workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+        building = create(:building, workspace: workspace)
+        room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+          sign_in(membership_with("admin"))
         photo_id = signed_blob(filename: "MLB1200.jpg", content_type: "image/jpeg")
         stray_id = signed_blob(filename: "stray.txt", content_type: "text/plain")
 
@@ -78,6 +71,10 @@ RSpec.describe "Admin bulk uploads", type: :request do
       end
 
       it "shows a replace warning in the review step when the matched has_one slot is already attached" do
+        workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+        building = create(:building, workspace: workspace)
+        room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+          sign_in(membership_with("admin"))
         room.panorama.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
                              filename: "old.png", content_type: "image/png")
         pano_id = signed_blob(filename: "MLB1200_pano.jpg", content_type: "image/jpeg")
@@ -91,6 +88,10 @@ RSpec.describe "Admin bulk uploads", type: :request do
       # so the review step must promise an APPEND, never a replace, even when
       # the room already has gallery photos.
       it "promises an append (never a replace) in the review step for a gallery match" do
+        workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+        building = create(:building, workspace: workspace)
+        room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+          sign_in(membership_with("admin"))
         create(:media_asset, owner: room, workspace: workspace)
         photo_id = signed_blob(filename: "MLB1200.jpg", content_type: "image/jpeg")
 
@@ -101,6 +102,10 @@ RSpec.describe "Admin bulk uploads", type: :request do
       end
 
       it "attaches every matched slot and writes one ActivityLog per match, and purges unmatched blobs, on confirm" do
+        workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+        building = create(:building, workspace: workspace)
+        room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+          sign_in(membership_with("admin"))
         photo_id = signed_blob(filename: "MLB1200.jpg", content_type: "image/jpeg")
         chairs_id = signed_blob(filename: "MLB1200_chairs.pdf", content_type: "application/pdf")
         stray_id = signed_blob(filename: "stray.txt", content_type: "text/plain")
@@ -143,6 +148,10 @@ RSpec.describe "Admin bulk uploads", type: :request do
         # Curation::Apply's Result: the blob was neither attached NOR purged
         # (an orphan), and the notice still counted it via
         # `@report.matched.size`.
+        workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+        building = create(:building, workspace: workspace)
+        room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+          sign_in(membership_with("admin"))
         oversized_png = File.binread(Rails.root.join("spec/fixtures/files/avatar.png")) +
           ("\0" * (11.megabytes))
         oversized_photo_id = ActiveStorage::Blob.create_and_upload!(
@@ -169,6 +178,10 @@ RSpec.describe "Admin bulk uploads", type: :request do
       end
 
       it "replaces an already-attached has_one slot instead of erroring" do
+        workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+        building = create(:building, workspace: workspace)
+        room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+          sign_in(membership_with("admin"))
         room.panorama.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
                              filename: "old.png", content_type: "image/png")
         pano_id = signed_blob(filename: "MLB1200_pano.jpg", content_type: "image/jpeg")
@@ -183,6 +196,10 @@ RSpec.describe "Admin bulk uploads", type: :request do
       # for the same room ADDS a row at the next free position rather than
       # displacing the one already there.
       it "appends a gallery match after the room's existing assets" do
+        workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+        building = create(:building, workspace: workspace)
+        room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+          sign_in(membership_with("admin"))
         existing = create(:media_asset, owner: room, workspace: workspace, position: 1)
         photo_id = signed_blob(filename: "MLB1200.jpg", content_type: "image/jpeg")
 
@@ -197,6 +214,10 @@ RSpec.describe "Admin bulk uploads", type: :request do
       end
 
       it "attaches nothing and writes no ActivityLog when every dropped file is unmatched" do
+        workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+        building = create(:building, workspace: workspace)
+        room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+          sign_in(membership_with("admin"))
         stray_id = signed_blob(filename: "stray.txt", content_type: "text/plain")
 
         expect {
@@ -207,6 +228,10 @@ RSpec.describe "Admin bulk uploads", type: :request do
       end
 
       it "purges every unmatched blob in a batch, not just the first" do
+        workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+        building = create(:building, workspace: workspace)
+        room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+          sign_in(membership_with("admin"))
         stray_blob = ActiveStorage::Blob.create_and_upload!(
           io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
           filename: "stray.txt", content_type: "text/plain"
@@ -227,6 +252,10 @@ RSpec.describe "Admin bulk uploads", type: :request do
       end
 
       it "skips a tampered signed id instead of raising" do
+        workspace = stub_shared_workspace("bulk-uploads-spec-workspace")
+        building = create(:building, workspace: workspace)
+        room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
+          sign_in(membership_with("admin"))
         expect {
           post admin_bulk_uploads_path, params: { signed_blob_ids: [ "not-a-real-signed-id" ] }
         }.not_to raise_error

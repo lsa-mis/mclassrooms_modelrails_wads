@@ -9,8 +9,6 @@ require "rails_helper"
 # still the safe default for every caller including admins, widened only via
 # #resolve_including_inactive behind the admin-only view_inactive? gate.
 RSpec.describe RoomPolicy do
-  include_context "role matrix"
-
   # Brief §14.1 verbatim. Columns: admin, editor-in-unit, editor-other-unit, viewer.
   room_matrix = [
     [ :show?,               :room_in_unit,        true,  true,  true,  true  ],
@@ -33,7 +31,8 @@ RSpec.describe RoomPolicy do
   room_matrix.each do |action, record_name, *expected|
     room_users.each_with_index do |user_name, i|
       it "#{action} on #{record_name} is #{expected[i]} for #{user_name}" do
-        policy = described_class.new(send(user_name), send(record_name))
+        cast = role_matrix
+        policy = described_class.new(cast.public_send(user_name), matrix_record(cast, record_name))
         expect(policy.public_send(action)).to be expected[i]
       end
     end
@@ -47,7 +46,8 @@ RSpec.describe RoomPolicy do
   # non-admin); this just pins it.
   describe "#hide? guards against re-hiding an already-hidden room" do
     it "denies a unit editor hiding a room in their own unit that is already hidden" do
-      policy = described_class.new(editor_user, hidden_room_in_unit)
+      cast = role_matrix
+      policy = described_class.new(cast.editor_user, cast.hidden_room_in_unit)
       expect(policy.hide?).to be false
     end
   end
@@ -58,14 +58,14 @@ RSpec.describe RoomPolicy do
   describe "#edit? / #floor_plan? aliasing" do
     it "edit? mirrors update? for every actor" do
       room_users.each do |user_name|
-        policy = described_class.new(send(user_name), room_in_unit)
+        policy = described_class.new(role_matrix.public_send(user_name), create(:room))
         expect(policy.edit?).to eq(policy.update?)
       end
     end
 
     it "floor_plan? mirrors show? for every actor" do
       room_users.each do |user_name|
-        policy = described_class.new(send(user_name), room_in_unit)
+        policy = described_class.new(role_matrix.public_send(user_name), create(:room))
         expect(policy.floor_plan?).to eq(policy.show?)
       end
     end
@@ -78,11 +78,11 @@ RSpec.describe RoomPolicy do
   # other predicate above.
   describe "#view_inactive?" do
     it "allows an admin" do
-      expect(described_class.new(admin_user, Room).view_inactive?).to be true
+      expect(described_class.new(role_matrix.admin_user, Room).view_inactive?).to be true
     end
 
     it "denies a viewer" do
-      expect(described_class.new(viewer_user, Room).view_inactive?).to be false
+      expect(described_class.new(role_matrix.viewer_user, Room).view_inactive?).to be false
     end
   end
 
@@ -92,85 +92,91 @@ RSpec.describe RoomPolicy do
   # #resolve_including_inactive, and neither method's behavior changed in
   # this task (only the action-method predicates above did).
   describe RoomPolicy::Scope do
-    let(:no_membership_user) { create(:user) }
-
-    # RoleResolver.for consults TenancyConfig.shared_workspace, not
-    # Current.workspace directly (see spec/lib/role_resolver_spec.rb) — stub
-    # it so these specs don't depend on which onboarding preset the suite
-    # runs under. The outer "role matrix" context already sets
-    # Current.workspace = workspace, which Room's `for_current_workspace`
-    # scope (relied on by RoomPolicy::Scope) keys off directly.
-    before { allow(TenancyConfig).to receive(:shared_workspace).and_return(workspace) }
-
-    let(:building) { create(:building, workspace: workspace) }
-
-    let!(:listed_classroom) { create(:room, building: building, workspace: workspace) }
-    let!(:hidden_classroom) { create(:room, :hidden, building: building, workspace: workspace) }
-    let!(:not_in_feed_classroom) { create(:room, building: building, workspace: workspace, in_feed: false) }
-    let!(:non_classroom_listed) { create(:room, building: building, workspace: workspace, room_type: "Office") }
+    def scope_fixtures
+      cast = role_matrix
+      allow(TenancyConfig).to receive(:shared_workspace).and_return(cast.workspace)
+      building = create(:building, workspace: cast.workspace)
+      Struct.new(:cast, :listed, :hidden, :not_in_feed, :non_classroom, :no_membership_user).new(
+        cast,
+        create(:room, building: building, workspace: cast.workspace),
+        create(:room, :hidden, building: building, workspace: cast.workspace),
+        create(:room, building: building, workspace: cast.workspace, in_feed: false),
+        create(:room, building: building, workspace: cast.workspace, room_type: "Office"),
+        create(:user)
+      )
+    end
 
     describe "#resolve — the safe default for everyone, including admins" do
       it "returns only listed classrooms for a viewer" do
-        result = described_class.new(viewer_user, Room).resolve
+        f = scope_fixtures
+        result = described_class.new(f.cast.viewer_user, Room).resolve
 
-        expect(result).to contain_exactly(listed_classroom)
+        expect(result).to contain_exactly(f.listed)
       end
 
       it "excludes hidden, not-in-feed, and non-classroom rooms for a viewer" do
-        result = described_class.new(viewer_user, Room).resolve
+        f = scope_fixtures
+        result = described_class.new(f.cast.viewer_user, Room).resolve
 
-        expect(result).not_to include(hidden_classroom, not_in_feed_classroom, non_classroom_listed)
+        expect(result).not_to include(f.hidden, f.not_in_feed, f.non_classroom)
       end
 
       it "is also the safe default for an admin — the toggle requires resolve_including_inactive" do
-        result = described_class.new(admin_user, Room).resolve
+        f = scope_fixtures
+        result = described_class.new(f.cast.admin_user, Room).resolve
 
-        expect(result).to contain_exactly(listed_classroom)
+        expect(result).to contain_exactly(f.listed)
       end
 
       it "returns only listed classrooms for a signed-in user with no membership" do
-        result = described_class.new(no_membership_user, Room).resolve
+        f = scope_fixtures
+        result = described_class.new(f.no_membership_user, Room).resolve
 
-        expect(result).to contain_exactly(listed_classroom)
+        expect(result).to contain_exactly(f.listed)
       end
     end
 
     describe "#resolve_including_inactive" do
       it "expands to hidden and not-in-feed classrooms for an admin, but never non-classroom rooms" do
-        result = described_class.new(admin_user, Room).resolve_including_inactive
+        f = scope_fixtures
+        result = described_class.new(f.cast.admin_user, Room).resolve_including_inactive
 
-        expect(result).to contain_exactly(listed_classroom, hidden_classroom, not_in_feed_classroom)
+        expect(result).to contain_exactly(f.listed, f.hidden, f.not_in_feed)
       end
 
       # Teeth: a non-admin calling the admin-only expansion directly (e.g. a
       # controller bug, or a crafted param bypassing the authorize check)
       # must still land on the safe default — never the inactive set.
       it "falls back to the safe default for a viewer" do
-        result = described_class.new(viewer_user, Room).resolve_including_inactive
+        f = scope_fixtures
+        result = described_class.new(f.cast.viewer_user, Room).resolve_including_inactive
 
-        expect(result).to contain_exactly(listed_classroom)
+        expect(result).to contain_exactly(f.listed)
       end
 
       it "falls back to the safe default for a signed-in user with no membership" do
-        result = described_class.new(no_membership_user, Room).resolve_including_inactive
+        f = scope_fixtures
+        result = described_class.new(f.no_membership_user, Room).resolve_including_inactive
 
-        expect(result).to contain_exactly(listed_classroom)
+        expect(result).to contain_exactly(f.listed)
       end
 
       it "falls back to the safe default for a nil (signed-out) user" do
+        f = scope_fixtures
         result = described_class.new(nil, Room).resolve_including_inactive
 
-        expect(result).to contain_exactly(listed_classroom)
+        expect(result).to contain_exactly(f.listed)
       end
     end
 
     it "never leaks rooms from another workspace" do
+      f = scope_fixtures
       other_workspace = create(:workspace)
       other_building = create(:building, workspace: other_workspace)
       create(:room, building: other_building, workspace: other_workspace)
 
-      expect(described_class.new(admin_user, Room).resolve_including_inactive)
-        .to contain_exactly(listed_classroom, hidden_classroom, not_in_feed_classroom)
+      expect(described_class.new(f.cast.admin_user, Room).resolve_including_inactive)
+        .to contain_exactly(f.listed, f.hidden, f.not_in_feed)
     end
   end
 end

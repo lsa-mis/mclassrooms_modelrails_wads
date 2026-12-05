@@ -11,9 +11,7 @@ require "rails_helper"
 # reach a building only via room→building nav, never a standalone building
 # index (see BuildingPolicy's header comment).
 RSpec.describe BuildingPolicy do
-  include_context "role matrix"
-
-  let(:hidden_building) { create(:building, :hidden) }
+  extras = { hidden_building: ->(_cast) { create(:building, :hidden) } }
 
   # Brief §14.1 verbatim (Task 4 table). Columns: admin, editor-in-unit,
   # editor-other-unit, viewer. Buildings have no unit/editor-assignment
@@ -36,7 +34,8 @@ RSpec.describe BuildingPolicy do
   building_matrix.each do |action, record_name, *expected|
     building_users.each_with_index do |user_name, i|
       it "#{action} on #{record_name} is #{expected[i]} for #{user_name}" do
-        policy = described_class.new(send(user_name), send(record_name))
+        cast = role_matrix
+        policy = described_class.new(cast.public_send(user_name), matrix_record(cast, record_name, extras))
         expect(policy.public_send(action)).to be expected[i]
       end
     end
@@ -48,7 +47,7 @@ RSpec.describe BuildingPolicy do
   describe "#edit? aliasing" do
     it "mirrors update? for every actor" do
       building_users.each do |user_name|
-        policy = described_class.new(send(user_name), building)
+        policy = described_class.new(role_matrix.public_send(user_name), create(:building))
         expect(policy.edit?).to eq(policy.update?)
       end
     end
@@ -61,30 +60,30 @@ RSpec.describe BuildingPolicy do
     # 2026-07-17 (Dave): the building index is now viewer-visible (supersedes
     # Task 4's admin-only listing), mirroring RoomPolicy#index? = grant.viewer?.
     it "allows an admin" do
-      expect(described_class.new(admin_user, Building).index?).to be true
+      expect(described_class.new(role_matrix.admin_user, Building).index?).to be true
     end
 
     it "allows an editor (viewer-or-above browses the directory)" do
-      expect(described_class.new(editor_user, Building).index?).to be true
+      expect(described_class.new(role_matrix.editor_user, Building).index?).to be true
     end
 
     it "allows a viewer" do
-      expect(described_class.new(viewer_user, Building).index?).to be true
+      expect(described_class.new(role_matrix.viewer_user, Building).index?).to be true
     end
   end
 
   # Gates the admin-only "show hidden buildings" toggle on the index.
   describe "#view_inactive?" do
     it "allows an admin" do
-      expect(described_class.new(admin_user, Building).view_inactive?).to be true
+      expect(described_class.new(role_matrix.admin_user, Building).view_inactive?).to be true
     end
 
     it "denies an editor" do
-      expect(described_class.new(editor_user, Building).view_inactive?).to be false
+      expect(described_class.new(role_matrix.editor_user, Building).view_inactive?).to be false
     end
 
     it "denies a viewer" do
-      expect(described_class.new(viewer_user, Building).view_inactive?).to be false
+      expect(described_class.new(role_matrix.viewer_user, Building).view_inactive?).to be false
     end
   end
 end

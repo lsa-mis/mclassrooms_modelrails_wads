@@ -32,20 +32,14 @@ RSpec.describe DirectoryScoped, type: :controller do
     end
   end
 
-  let(:workspace) { create(:workspace, slug: "directory-test", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
   describe "signed-in request" do
-    let(:user) { create(:user) }
-    let!(:session_record) { user.sessions.create!(user_agent: "RSpec", ip_address: "127.0.0.1") }
-
-    before { cookies.signed[:session_id] = session_record.id }
-
     it "sets Current.workspace to the shared workspace (observable in the response)" do
+      workspace = create(:workspace, slug: "directory-test", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      user = create(:user)
+      session_record = user.sessions.create!(user_agent: "RSpec", ip_address: "127.0.0.1")
+        cookies.signed[:session_id] = session_record.id
       get :index
       expect(response.body).to eq(workspace.slug)
     end
@@ -53,21 +47,23 @@ RSpec.describe DirectoryScoped, type: :controller do
 
   describe "unauthenticated request" do
     it "redirects to sign-in instead of setting a workspace" do
+      workspace = create(:workspace, slug: "directory-test", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
       get :index
       expect(response).to redirect_to("/session/new")
     end
   end
 
   describe "suspended shared workspace" do
-    let(:user) { create(:user) }
-    let!(:session_record) { user.sessions.create!(user_agent: "RSpec", ip_address: "127.0.0.1") }
-
-    before do
+    it "redirects to root with the locked notice instead of raising" do
+      workspace = create(:workspace, slug: "directory-test", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      user = create(:user)
+      session_record = user.sessions.create!(user_agent: "RSpec", ip_address: "127.0.0.1")
       cookies.signed[:session_id] = session_record.id
       workspace.suspend!
-    end
-
-    it "redirects to root with the locked notice instead of raising" do
       get :index
       expect(response).to redirect_to("/")
       expect(flash[:alert]).to eq(I18n.t("workspaces.locked_notice"))
@@ -75,10 +71,12 @@ RSpec.describe DirectoryScoped, type: :controller do
   end
 
   describe "shared workspace slug resolves to nothing kept" do
-    let(:user) { create(:user) }
-    let!(:session_record) { user.sessions.create!(user_agent: "RSpec", ip_address: "127.0.0.1") }
-
-    before do
+    it "redirects to root with the not_found notice instead of a 500" do
+      workspace = create(:workspace, slug: "directory-test", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      user = create(:user)
+      session_record = user.sessions.create!(user_agent: "RSpec", ip_address: "127.0.0.1")
       cookies.signed[:session_id] = session_record.id
       # Simulates a discarded shared workspace. Workspace#discard! itself is
       # guarded against this (raises HomeWorkspaceProtectedError for the
@@ -88,9 +86,6 @@ RSpec.describe DirectoryScoped, type: :controller do
       # a stale/misconfigured TENANCY_SHARED_WORKSPACE_SLUG would hit the
       # same branch).
       workspace.update_column(:discarded_at, Time.current)
-    end
-
-    it "redirects to root with the not_found notice instead of a 500" do
       get :index
       expect(response).to redirect_to("/")
       expect(flash[:alert]).to eq(I18n.t("workspaces.not_found"))

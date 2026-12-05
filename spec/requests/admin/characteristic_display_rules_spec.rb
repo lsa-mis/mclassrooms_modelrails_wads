@@ -1,49 +1,23 @@
 require "rails_helper"
 
-# MClassrooms Phase 5 Task 11 (Brief §11.4/§14.1): admin CRUD for the
-# icon/category-override/filterable/team-learning overrides keyed to a
-# characteristic's normalized short_code. Every mutation flows through
-# Curation::Apply (spec D13), so the record write and its ActivityLog commit
-# or roll back together in ONE transaction.
-#
-# Mirrors spec/requests/admin/announcements_spec.rb's tenancy setup and reuses
-# "an admin-only action" (spec/support/shared_examples/admin_only_action.rb)
-# for the denial matrix. CharacteristicDisplayRulePolicy denies every action
-# to a non-admin unconditionally — no editor carve-out — so an editor and a
-# plain viewer are both proven denied rather than assumed equivalent.
-#
-# Flashes are asserted by value, not merely redirected past: a redirect-only
-# assertion cannot tell a wrong locale key from a right one
-# (spec/code_smells/flash_messages_are_asserted_spec.rb).
+# Admin CRUD for characteristic display rules; admin-only end to end.
 RSpec.describe "Admin characteristic display rules", type: :request do
-  let(:workspace) { create(:workspace, slug: "characteristic-rules-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
   # CodeNormalizer downcases and strips every non-alphanumeric character, so
   # what goes in as "PHYSLAB" is stored — and rendered — as "physlab". Chosen
   # to be distinctive: asserting on a short code that collides with an
   # icon_key ("wifi") would pass on the wrong substring.
-  let!(:rule) { create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi") }
-
-  let(:valid_params) do
-    { characteristic_display_rule: { short_code: "PROJ", icon_key: "projector",
-                                     category_override: "Technology", filterable: "1", team_learning: "0" } }
-  end
-
   describe "GET /admin/characteristic_display_rules" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :get }
-        let(:request_path) { admin_characteristic_display_rules_path }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :get, admin_characteristic_display_rules_path)
       end
     end
 
     it "returns 200 for an admin, listing the workspace's rules" do
+      workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+      rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
       sign_in(membership_with("admin"))
 
       get admin_characteristic_display_rules_path
@@ -56,6 +30,8 @@ RSpec.describe "Admin characteristic display rules", type: :request do
     # workspace's overrides off this page — there is no default_scope doing it
     # ambiently, so the scope has to be proven.
     it "does not list a rule belonging to another workspace" do
+      workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+      rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
       foreign = create(:characteristic_display_rule, short_code: "FOREIGNCODE")
       sign_in(membership_with("admin"))
 
@@ -67,14 +43,16 @@ RSpec.describe "Admin characteristic display rules", type: :request do
 
   describe "GET /admin/characteristic_display_rules/new" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :get }
-        let(:request_path) { new_admin_characteristic_display_rule_path }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :get, new_admin_characteristic_display_rule_path)
       end
     end
 
     it "returns 200 for an admin" do
+      workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+      rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
       sign_in(membership_with("admin"))
 
       get new_admin_characteristic_display_rule_path
@@ -85,18 +63,22 @@ RSpec.describe "Admin characteristic display rules", type: :request do
 
   describe "POST /admin/characteristic_display_rules" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :post }
-        let(:request_path) { admin_characteristic_display_rules_path }
-        let(:request_params) { valid_params }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+        valid_params = { characteristic_display_rule: { short_code: "PROJ", icon_key: "projector",
+                                         category_override: "Technology", filterable: "1", team_learning: "0" } }
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :post, admin_characteristic_display_rules_path, valid_params)
       end
     end
 
     describe "as an admin" do
-      before { sign_in(membership_with("admin")) }
-
       it "creates the rule, says so, and writes exactly one audited ActivityLog row" do
+        workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+        rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
+        valid_params = { characteristic_display_rule: { short_code: "PROJ", icon_key: "projector",
+                                         category_override: "Technology", filterable: "1", team_learning: "0" } }
+          sign_in(membership_with("admin"))
         expect {
           post admin_characteristic_display_rules_path, params: valid_params
         }.to change(CharacteristicDisplayRule, :count).by(1)
@@ -118,6 +100,9 @@ RSpec.describe "Admin characteristic display rules", type: :request do
       end
 
       it "rejects a duplicate short_code with 422, no new record, and no ActivityLog" do
+        workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+        rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
+          sign_in(membership_with("admin"))
         duplicate = { characteristic_display_rule: { short_code: rule.short_code, icon_key: "wifi" } }
 
         expect {
@@ -134,14 +119,17 @@ RSpec.describe "Admin characteristic display rules", type: :request do
 
   describe "GET /admin/characteristic_display_rules/:id/edit" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :get }
-        let(:request_path) { edit_admin_characteristic_display_rule_path(rule) }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+        rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :get, edit_admin_characteristic_display_rule_path(rule))
       end
     end
 
     it "returns 200 for an admin" do
+      workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+      rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
       sign_in(membership_with("admin"))
 
       get edit_admin_characteristic_display_rule_path(rule)
@@ -156,6 +144,8 @@ RSpec.describe "Admin characteristic display rules", type: :request do
     # turbo_stream/json), so the admin learns nothing about whether that id
     # exists in some other workspace.
     it "refuses a rule belonging to another workspace, disclosing nothing" do
+      workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+      rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
       foreign = create(:characteristic_display_rule, short_code: "FOREIGNCODE")
       sign_in(membership_with("admin"))
 
@@ -169,18 +159,19 @@ RSpec.describe "Admin characteristic display rules", type: :request do
 
   describe "PATCH /admin/characteristic_display_rules/:id" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :patch }
-        let(:request_path) { admin_characteristic_display_rule_path(rule) }
-        let(:request_params) { { characteristic_display_rule: { icon_key: "denied" } } }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+        rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :patch, admin_characteristic_display_rule_path(rule), { characteristic_display_rule: { icon_key: "denied" } })
       end
     end
 
     describe "as an admin" do
-      before { sign_in(membership_with("admin")) }
-
       it "updates the rule, says so, and writes exactly one audited ActivityLog row" do
+        workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+        rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
+          sign_in(membership_with("admin"))
         expect {
           patch admin_characteristic_display_rule_path(rule),
             params: { characteristic_display_rule: { icon_key: "projector" } }
@@ -197,6 +188,9 @@ RSpec.describe "Admin characteristic display rules", type: :request do
       end
 
       it "rejects a blank short_code with 422 and leaves the record alone" do
+        workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+        rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
+          sign_in(membership_with("admin"))
         expect {
           patch admin_characteristic_display_rule_path(rule),
             params: { characteristic_display_rule: { short_code: "" } }
@@ -210,17 +204,19 @@ RSpec.describe "Admin characteristic display rules", type: :request do
 
   describe "DELETE /admin/characteristic_display_rules/:id" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :delete }
-        let(:request_path) { admin_characteristic_display_rule_path(rule) }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+        rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :delete, admin_characteristic_display_rule_path(rule))
       end
     end
 
     describe "as an admin" do
-      before { sign_in(membership_with("admin")) }
-
       it "deletes the rule, says so, and writes exactly one audited ActivityLog row" do
+        workspace = stub_shared_workspace("characteristic-rules-spec-workspace")
+        rule = create(:characteristic_display_rule, workspace: workspace, short_code: "PHYSLAB", icon_key: "wifi")
+          sign_in(membership_with("admin"))
         expect {
           delete admin_characteristic_display_rule_path(rule)
         }.to change(CharacteristicDisplayRule, :count).by(-1)

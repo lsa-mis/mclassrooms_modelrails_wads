@@ -1,46 +1,20 @@
 require "rails_helper"
 
-# MClassrooms Phase 5 Task 11 (Brief §11.4/§14.1): admin CRUD for the
-# department_group -> display_name overrides consumed wherever a unit's
-# human-facing name renders (RoomSearch.unit_options,
-# Admin::EditorAssignmentsController#workspace_units). Every mutation flows
-# through Curation::Apply (spec D13), so the record write and its ActivityLog
-# commit or roll back together in ONE transaction.
-#
-# Mirrors spec/requests/admin/announcements_spec.rb's tenancy setup and reuses
-# "an admin-only action" for the denial matrix. UnitDisplayNamePolicy denies
-# every action to a non-admin unconditionally — no editor carve-out — so an
-# editor and a plain viewer are both proven denied.
-#
-# Flashes are asserted by value, not merely redirected past
-# (spec/code_smells/flash_messages_are_asserted_spec.rb).
+# Admin CRUD for unit display names; admin-only end to end.
 RSpec.describe "Admin unit display names", type: :request do
-  let(:workspace) { create(:workspace, slug: "unit-display-names-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:display_name) do
-    create(:unit_display_name, workspace: workspace,
-                               department_group: "LSAPHYS", display_name: "Department of Physics")
-  end
-
-  let(:valid_params) do
-    { unit_display_name: { department_group: "LSACHEM", display_name: "Department of Chemistry" } }
-  end
-
   describe "GET /admin/unit_display_names" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :get }
-        let(:request_path) { admin_unit_display_names_path }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :get, admin_unit_display_names_path)
       end
     end
 
     it "returns 200 for an admin, listing the workspace's overrides" do
+      workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+      display_name = create(:unit_display_name, workspace: workspace,
+                                 department_group: "LSAPHYS", display_name: "Department of Physics")
       sign_in(membership_with("admin"))
 
       get admin_unit_display_names_path
@@ -52,6 +26,9 @@ RSpec.describe "Admin unit display names", type: :request do
     # for_current_workspace (CLAUDE.md deviation #1) is what keeps another
     # workspace's overrides off this page — no default_scope does it ambiently.
     it "does not list an override belonging to another workspace" do
+      workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+      display_name = create(:unit_display_name, workspace: workspace,
+                                 department_group: "LSAPHYS", display_name: "Department of Physics")
       foreign = create(:unit_display_name, display_name: "Foreign Faculty Of Elsewhere")
       sign_in(membership_with("admin"))
 
@@ -63,14 +40,17 @@ RSpec.describe "Admin unit display names", type: :request do
 
   describe "GET /admin/unit_display_names/new" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :get }
-        let(:request_path) { new_admin_unit_display_name_path }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :get, new_admin_unit_display_name_path)
       end
     end
 
     it "returns 200 for an admin" do
+      workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+      display_name = create(:unit_display_name, workspace: workspace,
+                                 department_group: "LSAPHYS", display_name: "Department of Physics")
       sign_in(membership_with("admin"))
 
       get new_admin_unit_display_name_path
@@ -81,18 +61,21 @@ RSpec.describe "Admin unit display names", type: :request do
 
   describe "POST /admin/unit_display_names" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :post }
-        let(:request_path) { admin_unit_display_names_path }
-        let(:request_params) { valid_params }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        valid_params = { unit_display_name: { department_group: "LSACHEM", display_name: "Department of Chemistry" } }
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :post, admin_unit_display_names_path, valid_params)
       end
     end
 
     describe "as an admin" do
-      before { sign_in(membership_with("admin")) }
-
       it "creates the override, says so, and writes exactly one audited ActivityLog row" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        display_name = create(:unit_display_name, workspace: workspace,
+                                   department_group: "LSAPHYS", display_name: "Department of Physics")
+        valid_params = { unit_display_name: { department_group: "LSACHEM", display_name: "Department of Chemistry" } }
+          sign_in(membership_with("admin"))
         expect {
           post admin_unit_display_names_path, params: valid_params
         }.to change(UnitDisplayName, :count).by(1)
@@ -114,6 +97,10 @@ RSpec.describe "Admin unit display names", type: :request do
       end
 
       it "rejects a duplicate department_group with 422, no new record, and no ActivityLog" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        display_name = create(:unit_display_name, workspace: workspace,
+                                   department_group: "LSAPHYS", display_name: "Department of Physics")
+          sign_in(membership_with("admin"))
         duplicate = { unit_display_name: { department_group: display_name.department_group,
                                            display_name: "Physics, again" } }
 
@@ -128,6 +115,10 @@ RSpec.describe "Admin unit display names", type: :request do
       end
 
       it "rejects a blank display_name with 422 and no new record" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        display_name = create(:unit_display_name, workspace: workspace,
+                                   department_group: "LSAPHYS", display_name: "Department of Physics")
+          sign_in(membership_with("admin"))
         expect {
           post admin_unit_display_names_path,
             params: { unit_display_name: { department_group: "LSAMATH", display_name: "" } }
@@ -140,14 +131,19 @@ RSpec.describe "Admin unit display names", type: :request do
 
   describe "GET /admin/unit_display_names/:id/edit" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :get }
-        let(:request_path) { edit_admin_unit_display_name_path(display_name) }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        display_name = create(:unit_display_name, workspace: workspace,
+                                 department_group: "LSAPHYS", display_name: "Department of Physics")
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :get, edit_admin_unit_display_name_path(display_name))
       end
     end
 
     it "returns 200 for an admin" do
+      workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+      display_name = create(:unit_display_name, workspace: workspace,
+                                 department_group: "LSAPHYS", display_name: "Department of Physics")
       sign_in(membership_with("admin"))
 
       get edit_admin_unit_display_name_path(display_name)
@@ -162,6 +158,9 @@ RSpec.describe "Admin unit display names", type: :request do
     # turbo_stream/json), so the admin learns nothing about whether that id
     # exists in some other workspace.
     it "refuses an override belonging to another workspace, disclosing nothing" do
+      workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+      display_name = create(:unit_display_name, workspace: workspace,
+                                 department_group: "LSAPHYS", display_name: "Department of Physics")
       foreign = create(:unit_display_name, display_name: "Foreign Faculty Of Elsewhere")
       sign_in(membership_with("admin"))
 
@@ -175,18 +174,21 @@ RSpec.describe "Admin unit display names", type: :request do
 
   describe "PATCH /admin/unit_display_names/:id" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :patch }
-        let(:request_path) { admin_unit_display_name_path(display_name) }
-        let(:request_params) { { unit_display_name: { display_name: "Denied edit" } } }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        display_name = create(:unit_display_name, workspace: workspace,
+                                 department_group: "LSAPHYS", display_name: "Department of Physics")
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :patch, admin_unit_display_name_path(display_name), { unit_display_name: { display_name: "Denied edit" } })
       end
     end
 
     describe "as an admin" do
-      before { sign_in(membership_with("admin")) }
-
       it "updates the override, says so, and writes exactly one audited ActivityLog row" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        display_name = create(:unit_display_name, workspace: workspace,
+                                   department_group: "LSAPHYS", display_name: "Department of Physics")
+          sign_in(membership_with("admin"))
         expect {
           patch admin_unit_display_name_path(display_name),
             params: { unit_display_name: { display_name: "Physics & Astronomy" } }
@@ -203,6 +205,10 @@ RSpec.describe "Admin unit display names", type: :request do
       end
 
       it "rejects a blank display_name with 422 and leaves the record alone" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        display_name = create(:unit_display_name, workspace: workspace,
+                                   department_group: "LSAPHYS", display_name: "Department of Physics")
+          sign_in(membership_with("admin"))
         expect {
           patch admin_unit_display_name_path(display_name), params: { unit_display_name: { display_name: "" } }
         }.not_to change(ActivityLog, :count)
@@ -215,17 +221,21 @@ RSpec.describe "Admin unit display names", type: :request do
 
   describe "DELETE /admin/unit_display_names/:id" do
     %i[viewer editor].each do |role|
-      it_behaves_like "an admin-only action" do
-        let(:actor) { role == :editor ? editor_actor : membership_with("viewer") }
-        let(:http_method) { :delete }
-        let(:request_path) { admin_unit_display_name_path(display_name) }
+      it "denies a non-admin with the standard not-authorized redirect + alert" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        display_name = create(:unit_display_name, workspace: workspace,
+                                 department_group: "LSAPHYS", display_name: "Department of Physics")
+        actor = role == :editor ? editor_actor : membership_with("viewer")
+        expect_admin_only_denial(actor, :delete, admin_unit_display_name_path(display_name))
       end
     end
 
     describe "as an admin" do
-      before { sign_in(membership_with("admin")) }
-
       it "deletes the override, says so, and writes exactly one audited ActivityLog row" do
+        workspace = stub_shared_workspace("unit-display-names-spec-workspace")
+        display_name = create(:unit_display_name, workspace: workspace,
+                                   department_group: "LSAPHYS", display_name: "Department of Physics")
+          sign_in(membership_with("admin"))
         expect {
           delete admin_unit_display_name_path(display_name)
         }.to change(UnitDisplayName, :count).by(-1)

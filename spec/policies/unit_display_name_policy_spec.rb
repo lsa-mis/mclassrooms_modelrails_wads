@@ -4,9 +4,7 @@ require "rails_helper"
 # reference-data configuration is an admin-only console end to end, no
 # editor carve-out (mirrors spec/policies/announcement_policy_spec.rb).
 RSpec.describe UnitDisplayNamePolicy do
-  include_context "role matrix"
-
-  let(:unit_display_name) { create(:unit_display_name, workspace: workspace) }
+  extras = { unit_display_name: ->(cast) { create(:unit_display_name, workspace: cast.workspace) } }
 
   unit_display_name_matrix = [
     [ :index?,   :unit_display_name, true, false, false, false ],
@@ -22,7 +20,8 @@ RSpec.describe UnitDisplayNamePolicy do
   unit_display_name_matrix.each do |action, record_name, *expected|
     unit_display_name_users.each_with_index do |user_name, i|
       it "#{action} on #{record_name} is #{expected[i]} for #{user_name}" do
-        policy = described_class.new(send(user_name), send(record_name))
+        cast = role_matrix
+        policy = described_class.new(cast.public_send(user_name), matrix_record(cast, record_name, extras))
         expect(policy.public_send(action)).to be expected[i]
       end
     end

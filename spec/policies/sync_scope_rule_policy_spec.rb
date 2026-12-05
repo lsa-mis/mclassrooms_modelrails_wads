@@ -4,9 +4,7 @@ require "rails_helper"
 # reference-data configuration is an admin-only console end to end, no
 # editor carve-out (mirrors spec/policies/announcement_policy_spec.rb).
 RSpec.describe SyncScopeRulePolicy do
-  include_context "role matrix"
-
-  let(:sync_scope_rule) { create(:sync_scope_rule, workspace: workspace) }
+  extras = { sync_scope_rule: ->(cast) { create(:sync_scope_rule, workspace: cast.workspace) } }
 
   sync_scope_rule_matrix = [
     [ :index?,   :sync_scope_rule, true, false, false, false ],
@@ -22,7 +20,8 @@ RSpec.describe SyncScopeRulePolicy do
   sync_scope_rule_matrix.each do |action, record_name, *expected|
     sync_scope_rule_users.each_with_index do |user_name, i|
       it "#{action} on #{record_name} is #{expected[i]} for #{user_name}" do
-        policy = described_class.new(send(user_name), send(record_name))
+        cast = role_matrix
+        policy = described_class.new(cast.public_send(user_name), matrix_record(cast, record_name, extras))
         expect(policy.public_send(action)).to be expected[i]
       end
     end
