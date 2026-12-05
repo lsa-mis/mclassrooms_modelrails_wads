@@ -1,9 +1,0 @@
-# Documented exceptions for the CI image scan (.github/workflows/image_scan.yml).
-# Every entry needs a rationale and a `Revisit:` trigger — enforced by
-# spec/code_smells/template_invariants_spec.rb.
-
-# json 2.18.3 still ships INSIDE Ruby 4.0.10 as a default gem (re-checked on the
-# 4.0.10 bump; no 2.18.x is patched); Gemfile.lock pins json 3.1.0 and Bundler activates
-# it at runtime, so the vulnerable copy is dormant until a Ruby patch replaces it.
-# Revisit: on the next Ruby 4.0.x patch (bump .tool-versions), or 2026-12-01.
-CVE-2026-33210
