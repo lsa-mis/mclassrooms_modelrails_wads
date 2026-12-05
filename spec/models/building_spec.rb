@@ -46,25 +46,32 @@ RSpec.describe Building, type: :model do
   end
 
   describe "visibility scopes (D6: sync-owned in_feed vs. curation-owned hidden_at)" do
-    let!(:listed_building) { create(:building, in_feed: true, hidden_at: nil) }
-    let!(:in_feed_but_hidden) { create(:building, in_feed: true, hidden_at: Time.current) }
-    let!(:not_in_feed_and_visible) { create(:building, in_feed: false, hidden_at: nil) }
-    let!(:not_in_feed_and_hidden) { create(:building, in_feed: false, hidden_at: Time.current) }
-
     describe ".listed" do
       it "includes only records that are in_feed AND not hidden" do
+        listed_building = create(:building, in_feed: true, hidden_at: nil)
+        in_feed_but_hidden = create(:building, in_feed: true, hidden_at: Time.current)
+        not_in_feed_and_visible = create(:building, in_feed: false, hidden_at: nil)
+        not_in_feed_and_hidden = create(:building, in_feed: false, hidden_at: Time.current)
         expect(Building.listed).to contain_exactly(listed_building)
       end
     end
 
     describe ".hidden" do
       it "includes every record with a hidden_at, regardless of in_feed" do
+        listed_building = create(:building, in_feed: true, hidden_at: nil)
+        in_feed_but_hidden = create(:building, in_feed: true, hidden_at: Time.current)
+        not_in_feed_and_visible = create(:building, in_feed: false, hidden_at: nil)
+        not_in_feed_and_hidden = create(:building, in_feed: false, hidden_at: Time.current)
         expect(Building.hidden).to contain_exactly(in_feed_but_hidden, not_in_feed_and_hidden)
       end
     end
 
     describe ".not_in_feed" do
       it "includes every record with in_feed false, regardless of hidden_at" do
+        listed_building = create(:building, in_feed: true, hidden_at: nil)
+        in_feed_but_hidden = create(:building, in_feed: true, hidden_at: Time.current)
+        not_in_feed_and_visible = create(:building, in_feed: false, hidden_at: nil)
+        not_in_feed_and_hidden = create(:building, in_feed: false, hidden_at: Time.current)
         expect(Building.not_in_feed).to contain_exactly(not_in_feed_and_visible, not_in_feed_and_hidden)
       end
     end
