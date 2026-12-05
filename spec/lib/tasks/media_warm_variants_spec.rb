@@ -8,9 +8,6 @@ require "rake"
 # idempotent (processed is create-or-find), so the duplicate-action hazard
 # load_tasks introduces is harmless here.
 RSpec.describe "media:warm_variants" do
-  let(:workspace) { create(:workspace, slug: "warm-rake-ws", personal: false) }
-  let(:room)      { create(:room, workspace: workspace) }
-
   before(:all) { RakeTasks.load_once }
   before { Rake::Task["media:warm_variants"].reenable }
 
@@ -34,6 +31,8 @@ RSpec.describe "media:warm_variants" do
   end
 
   it "warms every declared variant for the workspace's assets" do
+    workspace = create(:workspace, slug: "warm-rake-ws", personal: false)
+    room = create(:room, workspace: workspace)
     asset = create(:media_asset, owner: room, workspace: workspace)
 
     run(workspace.slug)

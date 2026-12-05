@@ -31,22 +31,22 @@ RSpec.describe "GET /test_login", type: :request do
     end
   end
 
-  let!(:shared_workspace) { create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
-  end
-
   describe "route presence" do
     it "is drawn when TEST_LOGIN_TOKEN is configured outside production" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
       expect(Rails.application.routes.url_helpers).to respond_to(:test_login_path)
     end
   end
 
   describe "with the correct token" do
     it "creates the test user, establishes a session, and redirects to root" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
       expect {
         get "/test_login", params: { token: test_token }
       }.to change(User, :count).by(1)
@@ -61,6 +61,10 @@ RSpec.describe "GET /test_login", type: :request do
     end
 
     it "joins the shared workspace as Viewer by default" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
       get "/test_login", params: { token: test_token }
 
       user = User.find_by!(email_address: test_login_email)
@@ -69,6 +73,10 @@ RSpec.describe "GET /test_login", type: :request do
     end
 
     it "is idempotent: a repeated login reuses the same user and membership" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
       get "/test_login", params: { token: test_token }
       first_user_id = User.find_by!(email_address: test_login_email).id
 
@@ -81,6 +89,10 @@ RSpec.describe "GET /test_login", type: :request do
     end
 
     it "recovers from a concurrent RecordNotUnique race (same shape as Role.system_default!)" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
       call_count = 0
       allow(User).to receive(:find_or_create_by!).and_wrap_original do |original_method, *args, &block|
         call_count += 1
@@ -107,6 +119,10 @@ RSpec.describe "GET /test_login", type: :request do
       before { ENV["TEST_LOGIN_ADMIN"] = "true" }
 
       it "grants Admin membership" do
+        shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+        allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
         get "/test_login", params: { token: test_token }
 
         user = User.find_by!(email_address: test_login_email)
@@ -115,6 +131,10 @@ RSpec.describe "GET /test_login", type: :request do
       end
 
       it "stays Admin across a repeated login (idempotent upgrade)" do
+        shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+        allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+        allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
         get "/test_login", params: { token: test_token }
         get "/test_login", params: { token: test_token }
 
@@ -124,6 +144,10 @@ RSpec.describe "GET /test_login", type: :request do
     end
 
     it "downgrades back to Viewer once TEST_LOGIN_ADMIN is unset" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
       ENV["TEST_LOGIN_ADMIN"] = "true"
       get "/test_login", params: { token: test_token }
       user = User.find_by!(email_address: test_login_email)
@@ -137,6 +161,10 @@ RSpec.describe "GET /test_login", type: :request do
 
   describe "with the wrong token" do
     it "404s, creates no user, and establishes no session" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
       expect {
         get "/test_login", params: { token: "wrong-token" }
       }.not_to change(User, :count)
@@ -148,6 +176,10 @@ RSpec.describe "GET /test_login", type: :request do
 
   describe "with no token param" do
     it "404s and creates no user" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
       expect {
         get "/test_login"
       }.not_to change(User, :count)
@@ -158,6 +190,10 @@ RSpec.describe "GET /test_login", type: :request do
 
   describe "when the configured token is unset at request time (route already drawn)" do
     it "fails closed with 404 rather than raising" do
+      shared_workspace = create(:workspace, slug: "mclassrooms", name: "MClassrooms", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(shared_workspace.slug)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_join_role).and_return("viewer")
       ENV.delete("TEST_LOGIN_TOKEN")
 
       expect {

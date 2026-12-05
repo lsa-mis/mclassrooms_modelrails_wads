@@ -14,15 +14,6 @@ RSpec.describe "Sync::RunPipeline full pipeline integration (Task 13)" do
     original.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
   end
 
-  let(:workspace) { create(:workspace) }
-
-  before do
-    Current.workspace = workspace
-    # In scope for every example: only campus "100" (MLB/AH). DEDC
-    # (campus "250", building_info_page2.json) is filtered out.
-    create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
-  end
-
   def run_pipeline(**) = Sync::RunPipeline.call(**)
 
   def phase_for(run, key) = run.sync_phases.find_by!(key: key)
@@ -89,6 +80,11 @@ RSpec.describe "Sync::RunPipeline full pipeline integration (Task 13)" do
 
   describe "a full successful run against the complete fixture set" do
     it "runs the 6 core phases to success with plausible counters" do
+      workspace = create(:workspace)
+      Current.workspace = workspace
+      # In scope for every example: only campus "100" (MLB/AH). DEDC
+      # (campus "250", building_info_page2.json) is filtered out.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       stub_full_feed_set
 
       run = run_pipeline
@@ -126,6 +122,11 @@ RSpec.describe "Sync::RunPipeline full pipeline integration (Task 13)" do
     end
 
     it "populates every model with the fixture-derived data (campuses/buildings/floors/units/rooms/characteristics/contacts)" do
+      workspace = create(:workspace)
+      Current.workspace = workspace
+      # In scope for every example: only campus "100" (MLB/AH). DEDC
+      # (campus "250", building_info_page2.json) is filtered out.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       stub_full_feed_set
 
       run_pipeline
@@ -176,6 +177,11 @@ RSpec.describe "Sync::RunPipeline full pipeline integration (Task 13)" do
     end
 
     it "recomputes Setting.capacity_filter_max from the ingested seat counts (D12)" do
+      workspace = create(:workspace)
+      Current.workspace = workspace
+      # In scope for every example: only campus "100" (MLB/AH). DEDC
+      # (campus "250", building_info_page2.json) is filtered out.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       stub_full_feed_set
 
       run_pipeline
@@ -194,6 +200,11 @@ RSpec.describe "Sync::RunPipeline full pipeline integration (Task 13)" do
       # so the stale room below belongs to a building Sync::UpdateRooms
       # actually walks (any building not in the feed would make this
       # spec require a rooms-feed stub of its own).
+      workspace = create(:workspace)
+      Current.workspace = workspace
+      # In scope for every example: only campus "100" (MLB/AH). DEDC
+      # (campus "250", building_info_page2.json) is filtered out.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       mlb_building = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Old MLB Name")
       stale_room = create(:room, :hidden, workspace: workspace, building: mlb_building,
         rmrecnbr: "9999999", facility_code: nil, in_feed: true)
@@ -238,6 +249,11 @@ RSpec.describe "Sync::RunPipeline full pipeline integration (Task 13)" do
     it "completes successfully while hard-deletes, deactivations, and clears/removals are all previewed, not executed" do
       # One stale, unreferenced Campus — would normally be hard-deleted
       # (Task 7, the sync's ONE hard-delete).
+      workspace = create(:workspace)
+      Current.workspace = workspace
+      # In scope for every example: only campus "100" (MLB/AH). DEDC
+      # (campus "250", building_info_page2.json) is filtered out.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       create(:campus, workspace: workspace, code: "999", description: "Retired Campus")
 
       # Pre-seed MLB (see the idempotency example above for why) plus three
