@@ -1,21 +1,19 @@
 require "rails_helper"
 
 RSpec.describe RoomPresenter do
-  let(:building) do
-    create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
-  end
-  let(:room) do
-    create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
-                  instructional_seat_count: 40, ada_seat_count: nil)
-  end
-
   describe "#capacity_line" do
     it "interpolates the instructional and ADA seat counts" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       room.update!(ada_seat_count: 5)
       expect(described_class.new(room).capacity_line).to eq(I18n.t("rooms.show.capacity", students: 40, ada: 5))
     end
 
     it "coerces a nil ADA seat count to 0" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       expect(room.ada_seat_count).to be_nil
       expect(described_class.new(room).capacity_line).to eq(I18n.t("rooms.show.capacity", students: 40, ada: 0))
     end
@@ -23,6 +21,9 @@ RSpec.describe RoomPresenter do
 
   describe "#media_summary" do
     it "lists the room's panorama and photo count" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       room.panorama.attach(io: File.open(Rails.root.join("spec/fixtures/files/room.jpg")), filename: "pano.jpg", content_type: "image/jpeg")
 
       expect(described_class.new(room).media_summary(photo_count: 2))
@@ -30,12 +31,18 @@ RSpec.describe RoomPresenter do
     end
 
     it "says when the room has neither" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       expect(described_class.new(room).media_summary(photo_count: 0)).to eq(I18n.t("rooms.edit.media_strip_none"))
     end
   end
 
   describe "#stage_photos" do
     it "is the first five photos in gallery order, loaded once" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       photos = [ 3, 1, 6, 2, 5, 4 ].map { create(:media_asset, owner: room, workspace: room.workspace, position: it) }
       presenter = described_class.new(room)
 
@@ -46,6 +53,9 @@ RSpec.describe RoomPresenter do
 
   describe "#chips" do
     it "sorts chips by short_code regardless of creation order" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:room_characteristic, room: room, code: "c1", short_code: "zzz")
       create(:room_characteristic, room: room, code: "c2", short_code: "mmm")
       create(:room_characteristic, room: room, code: "c3", short_code: "aaa")
@@ -54,6 +64,9 @@ RSpec.describe RoomPresenter do
     end
 
     it "builds a chip's label/description from the characteristic's own attributes" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:room_characteristic, room: room, code: "c1", short_code: "whiteboard",
                                     description: "Whiteboard", long_description: "Wall-mounted dry-erase board")
 
@@ -69,6 +82,9 @@ RSpec.describe RoomPresenter do
     it "appends the registrar's original label to a humanized chip's tooltip" do
       # movetablet is renamed to "Tablet armchairs" by the override map; the
       # vendor's own "Moveable Tablet Chair" is preserved in parentheses.
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:room_characteristic, room: room, code: "c1", short_code: "movetablet",
                                     description: "Seating: Moveable Tablet Chair",
                                     long_description: "Movable chairs with a tablet writing surface.")
@@ -79,6 +95,9 @@ RSpec.describe RoomPresenter do
     end
 
     it "surfaces the registrar's original label alone when a humanized chip has no glossary description" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:room_characteristic, room: room, code: "c1", short_code: "movetablet",
                                     description: "Seating: Moveable Tablet Chair", long_description: nil)
 
@@ -88,6 +107,9 @@ RSpec.describe RoomPresenter do
     end
 
     it "falls back to FALLBACK_ICON when the characteristic has no matching display rule at all" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:room_characteristic, room: room, code: "c1", short_code: "norule")
 
       chip = described_class.new(room).chips.first
@@ -96,6 +118,9 @@ RSpec.describe RoomPresenter do
     end
 
     it "falls back to FALLBACK_ICON when the rule's icon_key is blank" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:characteristic_display_rule, workspace: room.workspace, short_code: "blankicon", icon_key: nil)
       create(:room_characteristic, room: room, code: "c1", short_code: "blankicon")
 
@@ -104,6 +129,9 @@ RSpec.describe RoomPresenter do
     end
 
     it "falls back to FALLBACK_ICON when the rule's icon_key isn't a registered icon" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:characteristic_display_rule, workspace: room.workspace, short_code: "badicon", icon_key: "not_a_real_icon")
       create(:room_characteristic, room: room, code: "c1", short_code: "badicon")
 
@@ -112,6 +140,9 @@ RSpec.describe RoomPresenter do
     end
 
     it "uses the rule's icon_key when it names a real registered icon" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:characteristic_display_rule, workspace: room.workspace, short_code: "network", icon_key: "globe_alt")
       create(:room_characteristic, room: room, code: "c1", short_code: "network")
 
@@ -139,12 +170,18 @@ RSpec.describe RoomPresenter do
   # one mental model across both pages.
   describe "feature grouping" do
     it "lands a rule-less characteristic in #other_features" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:room_characteristic, room: room, code: "c1", short_code: "mystery")
 
       expect(described_class.new(room).other_features.map(&:short_code)).to eq(%w[mystery])
     end
 
     it "lands an override OUTSIDE the question-group vocabulary in #other_features instead of dropping it" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:characteristic_display_rule, workspace: room.workspace, short_code: "mystery", category_override: "Recording")
       create(:room_characteristic, room: room, code: "c1", short_code: "mystery")
 
@@ -152,6 +189,9 @@ RSpec.describe RoomPresenter do
     end
 
     it "groups chips by CharacteristicDisplayRule#category_override, data-driven across all four question groups" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:characteristic_display_rule, workspace: room.workspace, short_code: "whiteboard", category_override: "Write on")
       create(:characteristic_display_rule, workspace: room.workspace, short_code: "projector", category_override: "Show & present")
       create(:characteristic_display_rule, workspace: room.workspace, short_code: "capture", category_override: "Recorded & accessible")
@@ -168,6 +208,9 @@ RSpec.describe RoomPresenter do
     end
 
     it "picks team_learning rules into #team_based_learning across categories, without removing them from their own category" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:characteristic_display_rule, workspace: room.workspace, short_code: "clicker",
                                             category_override: "Show & present", team_learning: true)
       create(:characteristic_display_rule, workspace: room.workspace, short_code: "podtable",
@@ -184,6 +227,9 @@ RSpec.describe RoomPresenter do
 
   describe "#share_text" do
     it "joins display name, full address, capacity line, and URL with an em dash separator" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       presenter = described_class.new(room, url: "https://example.edu/rooms/1")
 
       expect(presenter.share_text.split(" — ")).to eq(
@@ -192,6 +238,9 @@ RSpec.describe RoomPresenter do
     end
 
     it "omits a nil URL rather than leaving a trailing separator" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       presenter = described_class.new(room, url: nil)
 
       expect(presenter.share_text.split(" — ")).to eq(
@@ -202,6 +251,7 @@ RSpec.describe RoomPresenter do
 
   describe "#thumbnail" do
     it "prefers the flat panorama render over the bare panorama and the gallery" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
       room = create(:room, :with_flat_panorama, :with_panorama, building: building)
       create(:media_asset, owner: room, workspace: room.workspace)
 
@@ -209,6 +259,7 @@ RSpec.describe RoomPresenter do
     end
 
     it "falls back to the panorama's :poster variant when no flat render has landed" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
       room = create(:room, :with_panorama, building: building)
       create(:media_asset, owner: room, workspace: room.workspace)
 
@@ -222,6 +273,9 @@ RSpec.describe RoomPresenter do
     it "falls back to the subject-ranked first gallery image when no panorama is attached" do
       # Same tie construction as the gallery_ordered spec: subject rank must
       # beat position, so the LOWER-positioned rack shot still loses to front.
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       create(:media_asset, owner: room, workspace: room.workspace, position: 5, subject: "rack")
       front = create(:media_asset, owner: room, workspace: room.workspace, position: 9, subject: "front")
 
@@ -229,12 +283,16 @@ RSpec.describe RoomPresenter do
     end
 
     it "is nil when the room has no media at all" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       expect(described_class.new(room).thumbnail).to be_nil
     end
   end
 
   describe "#thumbnail_variant" do
     it "resolves the requested named variant off the flat panorama render" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
       room = create(:room, :with_flat_panorama, building: building)
 
       card  = described_class.new(room).thumbnail_variant(:card)
@@ -246,6 +304,7 @@ RSpec.describe RoomPresenter do
     end
 
     it "serves the panorama's :poster variant regardless of the requested name when only the bare equirect exists" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
       room = create(:room, :with_panorama, building: building)
 
       variant = described_class.new(room).thumbnail_variant(:card)
@@ -256,6 +315,9 @@ RSpec.describe RoomPresenter do
     end
 
     it "resolves the requested variant off the subject-ranked first gallery image otherwise" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       front = create(:media_asset, owner: room, workspace: room.workspace, subject: "front")
 
       variant = described_class.new(room).thumbnail_variant(:card)
@@ -265,6 +327,9 @@ RSpec.describe RoomPresenter do
     end
 
     it "is nil when the room has no media at all" do
+      building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+      room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                    instructional_seat_count: 40, ada_seat_count: nil)
       expect(described_class.new(room).thumbnail_variant(:card)).to be_nil
     end
   end
@@ -284,6 +349,9 @@ RSpec.describe RoomPresenter do
 
     context "a minimal room (no floor, unit, contact, or attachments)" do
       it "produces the room-show JSON shape with nil department/contacts and no media URLs" do
+        building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+        room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                      instructional_seat_count: 40, ada_seat_count: nil)
         json = described_class.new(room, url: "https://example.edu/rooms/1").as_json
 
         expect(json).to include(
@@ -311,22 +379,17 @@ RSpec.describe RoomPresenter do
     end
 
     context "a fully populated room" do
-      let(:floor) { create(:floor, building: building, label: "2") }
-      let(:unit) { create(:unit, workspace: room.workspace, department_group: "ENGIN", description: "Engineering raw descr") }
-
-      before do
-        # UnitDisplayName override so `department[:description]` (Unit#display_name)
-        # is provably distinct from the raw `description` column mapped to
-        # `group_description` — proves the presenter maps the right field to
-        # each JSON key rather than accidentally aliasing the same value twice.
+      it "populates floor_label, department, characteristics, contacts, and media URLs" do
+        building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+        room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                      instructional_seat_count: 40, ada_seat_count: nil)
+        floor = create(:floor, building: building, label: "2")
+        unit = create(:unit, workspace: room.workspace, department_group: "ENGIN", description: "Engineering raw descr")
         create(:unit_display_name, workspace: room.workspace, department_group: "ENGIN", display_name: "College of Engineering")
         room.update!(floor: floor, unit: unit)
         create(:room_characteristic, room: room, code: "c1", short_code: "wifi")
         create(:room_contact, room: room)
         create(:media_asset, owner: room, position: 1)
-      end
-
-      it "populates floor_label, department, characteristics, contacts, and media URLs" do
         json = described_class.new(room).as_json
 
         expect(json[:floor_label]).to eq("2")
@@ -369,6 +432,9 @@ RSpec.describe RoomPresenter do
     # is the deliverable, so it keeps the original-blob URL.
     context "media attachments (representations, not blobs)" do
       it "serves the panorama as a :texture representation" do
+        building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+        room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                      instructional_seat_count: 40, ada_seat_count: nil)
         room.panorama.attach(
           io: File.open(Rails.root.join("spec/fixtures/files/equirect.png")),
           filename: "pano.png",
@@ -383,6 +449,9 @@ RSpec.describe RoomPresenter do
       end
 
       it "serves an image seating chart as a :lightbox representation" do
+        building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+        room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                      instructional_seat_count: 40, ada_seat_count: nil)
         room.seating_chart.attach(
           io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")),
           filename: "seating.png",
@@ -397,6 +466,9 @@ RSpec.describe RoomPresenter do
       end
 
       it "serves a flat-panorama room's thumbnail_url as a :thumb representation" do
+        building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+        room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                      instructional_seat_count: 40, ada_seat_count: nil)
         room.flat_panorama.attach(
           io: File.open(Rails.root.join("spec/fixtures/files/equirect.png")),
           filename: "flat.png",
@@ -411,6 +483,9 @@ RSpec.describe RoomPresenter do
       end
 
       it "keeps a PDF seating chart on its original blob URL" do
+        building = create(:building, name: "Mason Hall", address: "419 S State St", city: "Ann Arbor", state: "MI", zip: "48109")
+        room = create(:room, building: building, facility_code: "MLB1200", nickname: "Aud 3",
+                      instructional_seat_count: 40, ada_seat_count: nil)
         room.seating_chart.attach(
           io: File.open(Rails.root.join("spec/fixtures/files/seating_chart.pdf")),
           filename: "seating.pdf",

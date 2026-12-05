@@ -8,11 +8,6 @@ require "rails_helper"
 RSpec.describe PanoramaIngest do
   include ClassroomBuilders
 
-  let!(:workspace) { create(:workspace, slug: "pano-ingest-ws", personal: false) }
-  let!(:building)  { create(:building, name: "Mason Hall", workspace: workspace) }
-  let!(:covered)   { classroom(building, "1200", 80) }
-  let!(:bare)      { classroom(building, "2330", 20) }
-
   around do |example|
     Dir.mktmpdir("panos") do |dir|
       @dir = dir
@@ -25,9 +20,13 @@ RSpec.describe PanoramaIngest do
   end
 
   it "attaches matching files by rmrecnbr without pre-processing a variant" do
+    workspace = create(:workspace, slug: "pano-ingest-ws", personal: false)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    covered = classroom(building, "1200", 80)
+    bare = classroom(building, "2330", 20)
     add_pano(covered.rmrecnbr)
 
-    result = run_ingest
+    result = run_ingest(workspace)
 
     expect(covered.reload.panorama).to be_attached
     expect(covered.panorama.filename.to_s).to eq("#{covered.rmrecnbr}.jpg")
@@ -47,43 +46,59 @@ RSpec.describe PanoramaIngest do
     # jpeg" file now attaches and validates cleanly. An undecodable panorama
     # is still caught, just later — RenderFlatPanoramaJob stamps a
     # flat_render_failed_at tombstone, visible via panoramas:flat_status.
+    workspace = create(:workspace, slug: "pano-ingest-ws", personal: false)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    covered = classroom(building, "1200", 80)
+    bare = classroom(building, "2330", 20)
     File.write(File.join(@dir, "#{covered.rmrecnbr}.jpg"), "not a jpeg")
 
-    result = run_ingest
+    result = run_ingest(workspace)
 
     expect(result.errors).to be_empty
     expect(result.attached).to contain_exactly("#{covered.rmrecnbr}.jpg")
   end
 
   it "reports files with no matching room and listed rooms with no panorama" do
+    workspace = create(:workspace, slug: "pano-ingest-ws", personal: false)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    covered = classroom(building, "1200", 80)
+    bare = classroom(building, "2330", 20)
     add_pano(covered.rmrecnbr)
     add_pano("9999999") # no such room
 
-    result = run_ingest
+    result = run_ingest(workspace)
 
     expect(result.unmatched_files).to contain_exactly("9999999.jpg")
     expect(result.rooms_without_panorama).to contain_exactly(bare)
   end
 
   it "skips already-attached rooms unless replace:, then replaces" do
+    workspace = create(:workspace, slug: "pano-ingest-ws", personal: false)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    covered = classroom(building, "1200", 80)
+    bare = classroom(building, "2330", 20)
     add_pano(covered.rmrecnbr)
-    run_ingest
+    run_ingest(workspace)
     original_blob = covered.reload.panorama.blob
 
-    result = run_ingest
+    result = run_ingest(workspace)
     expect(result.skipped_existing).to contain_exactly("#{covered.rmrecnbr}.jpg")
     expect(covered.reload.panorama.blob).to eq(original_blob)
 
-    result = run_ingest(replace: true)
+    result = run_ingest(workspace, replace: true)
     expect(result.replaced).to contain_exactly("#{covered.rmrecnbr}.jpg")
     expect(covered.reload.panorama.blob).not_to eq(original_blob)
   end
 
   it "attaches nothing on dry_run but still reports both lists as-if" do
+    workspace = create(:workspace, slug: "pano-ingest-ws", personal: false)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    covered = classroom(building, "1200", 80)
+    bare = classroom(building, "2330", 20)
     add_pano(covered.rmrecnbr)
     add_pano("9999999")
 
-    result = run_ingest(dry_run: true)
+    result = run_ingest(workspace, dry_run: true)
 
     expect(covered.reload.panorama).not_to be_attached
     expect(result.attached).to contain_exactly("#{covered.rmrecnbr}.jpg")
@@ -93,6 +108,10 @@ RSpec.describe PanoramaIngest do
   end
 
   it "isolates per-file failures into errors and keeps going" do
+    workspace = create(:workspace, slug: "pano-ingest-ws", personal: false)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    covered = classroom(building, "1200", 80)
+    bare = classroom(building, "2330", 20)
     add_pano(covered.rmrecnbr)
     add_pano(bare.rmrecnbr)
     # Force an I/O failure for one file alone. content_type is hardcoded at
@@ -104,7 +123,7 @@ RSpec.describe PanoramaIngest do
     File.delete(covered_path)
     Dir.mkdir(covered_path)
 
-    result = run_ingest
+    result = run_ingest(workspace)
 
     expect(result.errors.size).to eq(1)
     expect(result.errors.first).to include(covered.rmrecnbr)
@@ -112,12 +131,16 @@ RSpec.describe PanoramaIngest do
   end
 
   it "never touches rooms in another workspace" do
+    workspace = create(:workspace, slug: "pano-ingest-ws", personal: false)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    covered = classroom(building, "1200", 80)
+    bare = classroom(building, "2330", 20)
     other_ws = create(:workspace, slug: "pano-other-ws", personal: false)
     other_building = create(:building, name: "Angell Hall", workspace: other_ws)
     foreign = classroom(other_building, "3000", 300)
     add_pano(foreign.rmrecnbr)
 
-    result = run_ingest
+    result = run_ingest(workspace)
 
     expect(foreign.reload.panorama).not_to be_attached
     expect(result.unmatched_files).to contain_exactly("#{foreign.rmrecnbr}.jpg")

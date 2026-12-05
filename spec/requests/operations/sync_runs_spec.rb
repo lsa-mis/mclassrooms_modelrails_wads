@@ -3,19 +3,15 @@ require "rails_helper"
 RSpec.describe "Operations sync runs", type: :request do
   include ActiveJob::TestHelper
 
-  let(:operator) { create(:user).tap { |u| Operatorship.grant!(user: u) } }
-  let(:workspace) { create(:workspace, slug: "ops-sync-workspace", personal: false) }
-
-  def failed_run = create(:sync_run, workspace:, status: :failed, started_at: 1.hour.ago, finished_at: 50.minutes.ago)
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-    sign_in(operator)
-  end
+  def failed_run(workspace) = create(:sync_run, workspace:, status: :failed, started_at: 1.hour.ago, finished_at: 50.minutes.ago)
 
   describe "GET /operations/sync_runs" do
     it "shows the history with run-now and retry controls" do
-      failed = failed_run
+      workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+      sign_in(operator)
+      failed = failed_run(workspace)
       create(:sync_run, status: :failed, started_at: 1.hour.ago)
 
       get operations_sync_runs_path
@@ -27,7 +23,11 @@ RSpec.describe "Operations sync runs", type: :request do
     end
 
     it "offers Retry only on the most recent run" do
-      older = failed_run
+      workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+      sign_in(operator)
+      older = failed_run(workspace)
       newest = create(:sync_run, workspace:, status: :failed, started_at: 10.minutes.ago, finished_at: 5.minutes.ago)
 
       get operations_sync_runs_path
@@ -37,6 +37,10 @@ RSpec.describe "Operations sync runs", type: :request do
     end
 
     it "is listed last in the operations nav, marked as the current page" do
+      workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+      sign_in(operator)
       get operations_sync_runs_path
 
       links = page.all("nav[aria-label='#{I18n.t('operations.area.nav_label')}'] a")
@@ -45,6 +49,10 @@ RSpec.describe "Operations sync runs", type: :request do
     end
 
     it "says a sync is running, and still offers Run now in case that run was left by a stopped worker" do
+      workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+      sign_in(operator)
       create(:sync_run, workspace:, status: :running, started_at: 1.minute.ago)
 
       get operations_sync_runs_path
@@ -54,6 +62,10 @@ RSpec.describe "Operations sync runs", type: :request do
     end
 
     it "shows a running sync's step, a progress bar and the usual duration, and subscribes to live updates" do
+      workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+      sign_in(operator)
       create(:sync_run, workspace:, status: :succeeded, started_at: 1.day.ago, finished_at: 1.day.ago + 14.minutes)
       run = create(:sync_run, workspace:, status: :running, started_at: 3.minutes.ago)
       create(:sync_phase, sync_run: run, key: "campuses", status: :succeeded)
@@ -70,6 +82,10 @@ RSpec.describe "Operations sync runs", type: :request do
     end
 
     it "shows how far the running step has got, and each run's change count" do
+      workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+      sign_in(operator)
       create(:sync_run, workspace:, status: :succeeded, started_at: 1.day.ago, finished_at: 1.day.ago + 14.minutes)
       run = create(:sync_run, workspace:, status: :running, started_at: 6.minutes.ago)
       create(:sync_phase, sync_run: run, key: "rooms", status: :succeeded, counters: { "updated" => 1_204, "api_calls" => 161 })
@@ -86,7 +102,11 @@ RSpec.describe "Operations sync runs", type: :request do
 
   describe "GET /operations/sync_runs/:id" do
     it "shows a failed run's phases with a retry control" do
-      run = failed_run
+      workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+      sign_in(operator)
+      run = failed_run(workspace)
       create(:sync_phase, sync_run: run, key: "rooms", status: :failed, error_messages: [ "gateway timed out" ])
 
       get operations_sync_run_path(run)
@@ -96,6 +116,10 @@ RSpec.describe "Operations sync runs", type: :request do
     end
 
     it "lists what a finished sync changed" do
+      workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+      sign_in(operator)
       run = create(:sync_run, workspace:, status: :succeeded, started_at: 1.hour.ago, finished_at: 50.minutes.ago)
       create(:sync_phase, sync_run: run, key: "rooms", status: :succeeded, counters: { "created" => 1, "updated" => 3, "api_calls" => 161 })
       create(:sync_phase, sync_run: run, key: "contacts", status: :succeeded, counters: { "updated" => 1 })
@@ -108,6 +132,10 @@ RSpec.describe "Operations sync runs", type: :request do
     end
 
     it "says when a finished sync changed nothing, and that a dry run's changes are hypothetical" do
+      workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+      sign_in(operator)
       real = create(:sync_run, workspace:, status: :succeeded, started_at: 2.hours.ago, finished_at: 110.minutes.ago)
       create(:sync_phase, sync_run: real, key: "rooms", status: :succeeded, counters: { "api_calls" => 161 })
       dry = create(:sync_run, workspace:, status: :succeeded, dry_run: true, started_at: 1.hour.ago, finished_at: 50.minutes.ago)
@@ -124,6 +152,10 @@ RSpec.describe "Operations sync runs", type: :request do
     end
 
     it "does not show a run from a workspace other than the directory" do
+      workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+      sign_in(operator)
       get operations_sync_run_path(create(:sync_run))
 
       expect(response).to have_http_status(:redirect)
@@ -133,6 +165,10 @@ RSpec.describe "Operations sync runs", type: :request do
 
 describe "POST /operations/sync_runs" do
   it "requests the directory sync for this operator" do
+    workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+    sign_in(operator)
     allow(SyncRunJob).to receive(:request).and_return(:queued)
 
     post operations_sync_runs_path
@@ -143,6 +179,10 @@ describe "POST /operations/sync_runs" do
   end
 
   it "says nothing new started when a sync is already queued or running" do
+    workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+    sign_in(operator)
     allow(SyncRunJob).to receive(:request).and_return(:already_running)
 
     post operations_sync_runs_path
@@ -151,6 +191,10 @@ describe "POST /operations/sync_runs" do
   end
 
   it "says so when the job cannot be queued" do
+    workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+    sign_in(operator)
     allow(SyncRunJob).to receive(:request).and_return(:not_queued)
 
     post operations_sync_runs_path
@@ -161,7 +205,11 @@ end
 
 describe "POST /operations/sync_runs/:id/resumption" do
   it "requests a retry of the most recent failed run" do
-    run = failed_run
+    workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+    sign_in(operator)
+    run = failed_run(workspace)
     allow(SyncRunJob).to receive(:request).and_return(:queued)
 
     post operations_sync_run_resumption_path(run)
@@ -172,7 +220,11 @@ describe "POST /operations/sync_runs/:id/resumption" do
   end
 
   it "refuses a run that is not the most recent, or did not fail" do
-    older = failed_run
+    workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+    sign_in(operator)
+    older = failed_run(workspace)
     create(:sync_run, workspace:, status: :succeeded, started_at: 10.minutes.ago, finished_at: 5.minutes.ago)
     allow(SyncRunJob).to receive(:request)
 
@@ -183,7 +235,11 @@ describe "POST /operations/sync_runs/:id/resumption" do
   end
 
   it "says nothing new started when a sync is already queued or running" do
-    run = failed_run
+    workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+    sign_in(operator)
+    run = failed_run(workspace)
     allow(SyncRunJob).to receive(:request).and_return(:already_running)
 
     post operations_sync_run_resumption_path(run)
@@ -192,7 +248,11 @@ describe "POST /operations/sync_runs/:id/resumption" do
   end
 
   it "says so when the retry cannot be queued" do
-    run = failed_run
+    workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+    sign_in(operator)
+    run = failed_run(workspace)
     allow(SyncRunJob).to receive(:request).and_return(:not_queued)
 
     post operations_sync_run_resumption_path(run)
@@ -202,8 +262,12 @@ describe "POST /operations/sync_runs/:id/resumption" do
 end
 
   it "lists both operator actions in the activity ledger under their own kind" do
+    workspace = create(:workspace, slug: "ops-sync-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    operator = create(:user).tap { |u| Operatorship.grant!(user: u) }
+    sign_in(operator)
     allow(Sync::RunPipeline).to receive(:call) { |run:| run }
-    SyncRunJob.perform_now(workspace, resume: failed_run, requested_by: operator)
+    SyncRunJob.perform_now(workspace, resume: failed_run(workspace), requested_by: operator)
     SyncRunJob.perform_now(workspace, requested_by: operator)
 
     get operations_activity_logs_path(kind: "sync_run")

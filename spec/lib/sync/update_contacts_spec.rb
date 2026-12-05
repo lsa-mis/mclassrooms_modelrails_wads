@@ -40,19 +40,9 @@ RSpec.describe Sync::UpdateContacts do
     original.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
   end
 
-  let(:workspace) { create(:workspace) }
-  let(:run) { create(:sync_run, workspace: workspace) }
   # No-op sleeper, exactly like update_facility_ids_spec.rb's rationale: the
   # 429-retry example below would otherwise really sleep 61s.
-  let(:client) { UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { })) }
-  let!(:building) { create(:building, workspace: workspace) }
-
-  before do
-    Current.workspace = workspace
-    stub_um_token(scope: "classrooms")
-  end
-
-  def phase = run.sync_phases.find_by!(key: "contacts")
+  def phase(run) = run.sync_phases.find_by!(key: "contacts")
 
   def stub_contacts(facility_code: "MLB1200", fixture: "contacts_MLB1200.json")
     stub_um_get("/aa/ClassroomList/v2/Classrooms/#{facility_code}/Contacts", fixture: fixture)
@@ -60,6 +50,12 @@ RSpec.describe Sync::UpdateContacts do
 
   describe "upserting the room's single RoomContact" do
     it "creates a RoomContact with both the scheduling and support blocks" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
       stub_contacts
 
@@ -78,10 +74,16 @@ RSpec.describe Sync::UpdateContacts do
         support_email: "lsa.support@umich.edu",
         support_url: "https://lsa.umich.edu/support"
       )
-      expect(phase.counters).to include("updated" => 1, "api_calls" => 1, "rate_limit_sleeps" => 0)
+      expect(phase(run).counters).to include("updated" => 1, "api_calls" => 1, "rate_limit_sleeps" => 0)
     end
 
     it "updates the room's existing RoomContact in place rather than duplicating it" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
       existing = create(:room_contact, workspace: workspace, room: room, scheduling_name: "Old Scheduling Office")
       stub_contacts
@@ -95,6 +97,12 @@ RSpec.describe Sync::UpdateContacts do
 
   describe %(absent fields coerce to nil, never "") do
     it "stores nil for a space-padded field" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
       stub_contacts
 
@@ -104,6 +112,12 @@ RSpec.describe Sync::UpdateContacts do
     end
 
     it "stores nil for a space-padded value, and for keys omitted entirely" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "AH0100")
       stub_contacts(facility_code: "AH0100", fixture: "contacts_AH0100.json")
 
@@ -124,6 +138,12 @@ RSpec.describe Sync::UpdateContacts do
 
   describe "only facility-coded rooms are fetched" do
     it "never requests the endpoint for a room without a facility_code" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
       create(:room, workspace: workspace, building: building, facility_code: nil)
       stub_contacts
@@ -131,12 +151,18 @@ RSpec.describe Sync::UpdateContacts do
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(phase.counters).to include("api_calls" => 1)
+      expect(phase(run).counters).to include("api_calls" => 1)
     end
   end
 
   describe "idempotency" do
     it "reports 0 updated on a second run against unchanged data" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
       stub_contacts
 
@@ -144,13 +170,19 @@ RSpec.describe Sync::UpdateContacts do
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(counter(phase, :updated)).to eq(0)
+      expect(counter(phase(run), :updated)).to eq(0)
       expect(RoomContact.where(room: room).count).to eq(1)
     end
   end
 
   describe "per-room 429 retry (Brief §6.1 phase 4)" do
     it "retries after a transient 429 from a room's contacts endpoint and still succeeds" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200")
       url = "#{UmApiStubs::DEFAULT_BASE_URL}/aa/ClassroomList/v2/Classrooms/MLB1200/Contacts"
       stub_request(:get, url).to_return(
@@ -162,7 +194,7 @@ RSpec.describe Sync::UpdateContacts do
 
       expect(result).to be_success
       expect(room.reload.room_contact.scheduling_name).to eq("LSA Classroom Scheduling")
-      expect(counter(phase, :rate_limit_sleeps)).to eq(1)
+      expect(counter(phase(run), :rate_limit_sleeps)).to eq(1)
     end
   end
 end

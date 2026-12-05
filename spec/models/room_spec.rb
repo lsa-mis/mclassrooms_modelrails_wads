@@ -318,15 +318,18 @@ RSpec.describe Room, type: :model do
   describe "flat panorama lifecycle" do
     include ActiveJob::TestHelper   # NOT globally included in this suite
 
-    let(:workspace) { create(:workspace, slug: "flat-purge-ws", personal: false) }
-    let(:room) do
-      create(:room, :with_equirect_panorama,
-             building: create(:building, workspace: workspace), workspace: workspace)
+    def room_with_flat_panorama
+      workspace = create(:workspace, slug: "flat-purge-ws", personal: false)
+      room = nil
+      perform_enqueued_jobs do
+        room = create(:room, :with_equirect_panorama,
+                      building: create(:building, workspace: workspace), workspace: workspace)
+      end
+      room
     end
 
-    before { perform_enqueued_jobs { room } }
-
     it "purges the flat render when the panorama is removed" do
+      room = room_with_flat_panorama
       expect(room.reload.flat_panorama).to be_attached
 
       perform_enqueued_jobs { room.update!(remove_panorama: "1") }
@@ -337,6 +340,7 @@ RSpec.describe Room, type: :model do
     end
 
     it "leaves the render alone when the checkbox is unchecked" do
+      room = room_with_flat_panorama
       perform_enqueued_jobs { room.update!(remove_panorama: "0") }
 
       expect(room.reload.flat_panorama).to be_attached
@@ -345,6 +349,7 @@ RSpec.describe Room, type: :model do
     # The cascade is scoped to the PANORAMA slot: removing a different
     # attachment must not take the flat render down with it.
     it "purges the seating chart but leaves the flat panorama render alone" do
+      room = room_with_flat_panorama
       room.seating_chart.attach(io: Rails.root.join("spec/fixtures/files/room.jpg").open,
                                 filename: "room.jpg", content_type: "image/jpeg")
       room.save!
@@ -357,6 +362,7 @@ RSpec.describe Room, type: :model do
     end
 
     it "replaces the render when the panorama is replaced" do
+      room = room_with_flat_panorama
       original = room.reload.flat_panorama.blob.id
 
       perform_enqueued_jobs do
@@ -377,6 +383,7 @@ RSpec.describe Room, type: :model do
     # rectilinear view of a photo that is no longer attached to it, with
     # data-panorama-preview-source cheerfully reporting "flat_render".
     it "purges the stale render when the replacement panorama cannot be rendered" do
+      room = room_with_flat_panorama
       expect(room.reload.flat_panorama).to be_attached
 
       perform_enqueued_jobs do
@@ -392,6 +399,7 @@ RSpec.describe Room, type: :model do
 
     describe "#flat_render_current?" do
       it "is false when the stamped blob's file is gone" do
+        room = room_with_flat_panorama
         expect(room.reload.flat_render_current?).to be(true)
 
         blob = room.flat_panorama.blob
@@ -401,6 +409,7 @@ RSpec.describe Room, type: :model do
       end
 
       it "is false when the render was made under a different projection recipe" do
+        room = room_with_flat_panorama
         expect(room.reload.flat_render_current?).to be(true)
 
         allow(Panorama::Rectilinear).to receive(:signature).and_return("hfov90-aspect2-w1024")

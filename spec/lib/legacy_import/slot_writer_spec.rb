@@ -4,17 +4,21 @@ RSpec.describe LegacyImport::SlotWriter do
   include_context "legacy export"
 
   describe ".attachable" do
-    let(:export) do
-      export_tree.media(model: "Room", record_id: 2_000_001, attachment_name: "room_image", fixture: "avatar.png")
-      legacy_export
-    end
-    let(:entry) { export.media("Room").first }
-
     it "returns the attachable hash for a file matching the manifest checksum" do
+      export = begin
+        export_tree.media(model: "Room", record_id: 2_000_001, attachment_name: "room_image", fixture: "avatar.png")
+        legacy_export
+      end
+      entry = export.media("Room").first
       expect(described_class.attachable(export, entry)).to include(filename: "avatar.png", content_type: "image/png")
     end
 
     it "raises Mismatch for a file whose bytes changed after the manifest was written" do
+      export = begin
+        export_tree.media(model: "Room", record_id: 2_000_001, attachment_name: "room_image", fixture: "avatar.png")
+        legacy_export
+      end
+      entry = export.media("Room").first
       export
       FileUtils.cp(file_fixture("room.jpg"), export.file(entry["path"]))
 

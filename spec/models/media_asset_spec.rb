@@ -1,11 +1,11 @@
 require "rails_helper"
 
 RSpec.describe MediaAsset do
-  let(:workspace) { create(:workspace) }
-  let(:room) { create(:room, workspace: workspace) }
   it_behaves_like "a tenanted directory record", :media_asset
 
   it "belongs to any owner polymorphically and is tenanted" do
+    workspace = create(:workspace)
+    room = create(:room, workspace: workspace)
     asset = create(:media_asset, owner: room, workspace: workspace)
 
     expect(asset.owner).to eq(room)
@@ -14,6 +14,7 @@ RSpec.describe MediaAsset do
   end
 
   it "requires an owner" do
+    workspace = create(:workspace)
     expect(build(:media_asset, owner: nil, workspace: workspace)).not_to be_valid
   end
 
@@ -23,6 +24,8 @@ RSpec.describe MediaAsset do
     end
 
     it "rejects a zero position" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       asset = build(:media_asset, owner: room, workspace: workspace, position: 0)
 
       expect(asset).not_to be_valid
@@ -30,6 +33,8 @@ RSpec.describe MediaAsset do
     end
 
     it "orders by position then id" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       c = create(:media_asset, owner: room, workspace: workspace, position: 2)
       a = create(:media_asset, owner: room, workspace: workspace, position: 1)
       b = create(:media_asset, owner: room, workspace: workspace, position: 1)
@@ -40,6 +45,8 @@ RSpec.describe MediaAsset do
 
   describe "image attachment" do
     it "requires an attached image" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       asset = build(:media_asset, owner: room, workspace: workspace)
       asset.image.detach
 
@@ -48,10 +55,14 @@ RSpec.describe MediaAsset do
     end
 
     it "accepts a small PNG" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       expect(build(:media_asset, owner: room, workspace: workspace)).to be_valid
     end
 
     it "rejects a PDF" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       asset = build(:media_asset, owner: room, workspace: workspace)
       asset.image.attach(io: StringIO.new("fake pdf content"),
                          filename: "gallery.pdf", content_type: "application/pdf")
@@ -61,6 +72,8 @@ RSpec.describe MediaAsset do
     end
 
     it "rejects an oversized (11MB) PNG" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       asset = build(:media_asset, owner: room, workspace: workspace)
       asset.image.attach(io: StringIO.new("x" * 11.megabytes),
                          filename: "gallery.png", content_type: "image/png")
@@ -71,6 +84,8 @@ RSpec.describe MediaAsset do
   end
 
   it "takes its owner's workspace when built through the owner without one" do
+    workspace = create(:workspace)
+    room = create(:room, workspace: workspace)
     asset = room.gallery.build(position: 1)
     asset.image.attach(io: file_fixture("room.jpg").open, filename: "room.jpg", content_type: "image/jpeg")
 
@@ -79,6 +94,8 @@ RSpec.describe MediaAsset do
   end
 
   it "rejects an asset whose workspace differs from its owner's" do
+    workspace = create(:workspace)
+    room = create(:room, workspace: workspace)
     other = create(:workspace)
     asset = build(:media_asset, owner: room, workspace: other)
 
@@ -89,6 +106,8 @@ RSpec.describe MediaAsset do
   # D9 caps the gallery at five in the UI (RoomsController#build_blank_gallery),
   # never in the schema — the model must not second-guess that.
   it "does not cap the number of assets an owner may have" do
+    workspace = create(:workspace)
+    room = create(:room, workspace: workspace)
     6.times { |n| create(:media_asset, owner: room, workspace: workspace, position: n + 1) }
 
     expect(room.gallery.count).to eq(6)
@@ -96,12 +115,16 @@ RSpec.describe MediaAsset do
 
   describe "subject" do
     it "accepts a subject in the owner's vocabulary and rejects one outside it" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       expect(build(:media_asset, owner: room, workspace: workspace, subject: "rack")).to be_valid
       expect(build(:media_asset, owner: room, workspace: workspace, subject: "spaceship")).not_to be_valid
       expect(build(:media_asset, owner: room, workspace: workspace, subject: nil)).to be_valid
     end
 
     it "reads back a retired subject that is already persisted" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       asset = create(:media_asset, owner: room, workspace: workspace, subject: "inner_door")
       stub_const("Room::SUBJECTS", Room::SUBJECTS.merge(
         inner_door: { key: "media.derived_alt.room.inner_door", retired: true }
@@ -112,6 +135,8 @@ RSpec.describe MediaAsset do
     end
 
     it "ranks by subject, then position, with unclassified last" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       unclassified = create(:media_asset, owner: room, workspace: workspace, position: 1, subject: nil)
       rack         = create(:media_asset, owner: room, workspace: workspace, position: 5, subject: "rack")
       front        = create(:media_asset, owner: room, workspace: workspace, position: 9, subject: "front")
@@ -127,6 +152,8 @@ RSpec.describe MediaAsset do
     # must fall back the unsaved row's id to Infinity so it sorts last
     # instead of raising.
     it "does not raise when an unsaved asset ties a persisted one on [subject, position]" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       persisted = create(:media_asset, owner: room, workspace: workspace, position: 3, subject: "rack")
       unsaved   = build(:media_asset, owner: room, workspace: workspace, position: 3, subject: "rack")
       # Stub rather than `room.gallery << unsaved`: appending to a has_many
@@ -141,6 +168,7 @@ RSpec.describe MediaAsset do
 
   describe "derived alt" do
     it "derives alt from the subject, describing the picture on the page" do
+      workspace = create(:workspace)
       room = create(:room, workspace: workspace, building: create(:building, name: "North Quad"), room_number: "1185")
       asset = create(:media_asset, :needs_alt, owner: room, workspace: workspace, subject: "rack")
 
@@ -149,12 +177,16 @@ RSpec.describe MediaAsset do
     end
 
     it "falls back to today's generic string when unclassified" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       asset = create(:media_asset, :imported, owner: room, workspace: workspace)
 
       expect(asset.alt_for(:image)).to eq(I18n.t("media.derived_alt.gallery_image", room: room.display_name))
     end
 
     it "suffixes positionally when two assets derive the same alt" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       a = create(:media_asset, :needs_alt, owner: room, workspace: workspace, subject: "rack", position: 4)
       b = create(:media_asset, :needs_alt, owner: room, workspace: workspace, subject: "rack", position: 5)
 
@@ -163,6 +195,8 @@ RSpec.describe MediaAsset do
     end
 
     it "never suffixes authored alt" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       create(:media_asset, owner: room, workspace: workspace, subject: "rack", image_alt: "Authored one")
       other = create(:media_asset, owner: room, workspace: workspace, subject: "rack", image_alt: "Authored two")
 
@@ -175,6 +209,8 @@ RSpec.describe MediaAsset do
     # association already does — the same hazard Room#gallery_ordered guards
     # against for [subject, position] ties, one task earlier.
     it "does not raise for an unsaved asset with persisted same-subject siblings, and numbers it last" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       create(:media_asset, :needs_alt, owner: room, workspace: workspace, subject: "rack", position: 1)
       create(:media_asset, :needs_alt, owner: room, workspace: workspace, subject: "rack", position: 2)
       unsaved = build(:media_asset, :needs_alt, owner: room, workspace: workspace, subject: "rack", position: 3)
@@ -184,6 +220,8 @@ RSpec.describe MediaAsset do
     end
 
     it "refuses to interpolate a blank owner name into alt text" do
+      workspace = create(:workspace)
+      room = create(:room, workspace: workspace)
       asset = build(:media_asset, :needs_alt, owner: room, workspace: workspace, subject: "rack")
       allow(room).to receive(:media_owner_name).and_return("")
 

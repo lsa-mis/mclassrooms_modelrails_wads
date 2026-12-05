@@ -8,23 +8,15 @@ require "rails_helper"
 # share button relabeled to its honest job (Copy link). Same tenancy pattern
 # as spec/requests/rooms_spec.rb.
 RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
-  let(:workspace) { create(:workspace, slug: "room-page-spec", personal: false) }
-
-  before do
+  it "renders the branded empty band (no error wording, no tabs) when the room has no media" do
+    workspace = create(:workspace, slug: "room-page-spec", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:viewer)   { membership_with("viewer") }
-  let(:building) { create(:building, workspace: workspace, name: "Mason Hall") }
-  let!(:room) do
-    create(:room, building: building, workspace: workspace,
+    viewer = membership_with("viewer")
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    room = create(:room, building: building, workspace: workspace,
            facility_code: "MAS1401", instructional_seat_count: 45)
-  end
-
-  before { sign_in(viewer) }
-
-  it "renders the branded empty band (no error wording, no tabs) when the room has no media" do
+      sign_in(viewer)
     get room_path(room)
 
     band = page.find("[data-testid='empty-media-band']")
@@ -34,6 +26,14 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
   end
 
   it "keeps the empty band free of editing affordances on the view page, even for an admin" do
+    workspace = create(:workspace, slug: "room-page-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    viewer = membership_with("viewer")
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    room = create(:room, building: building, workspace: workspace,
+           facility_code: "MAS1401", instructional_seat_count: 45)
+      sign_in(viewer)
     sign_in(membership_with("admin"))
     get room_path(room)
 
@@ -42,6 +42,14 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
   end
 
   it "renders the media stage with the identity overlay (h1) when a panorama exists" do
+    workspace = create(:workspace, slug: "room-page-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    viewer = membership_with("viewer")
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    room = create(:room, building: building, workspace: workspace,
+           facility_code: "MAS1401", instructional_seat_count: 45)
+      sign_in(viewer)
     attach_panorama!(room)
     get room_path(room)
 
@@ -67,6 +75,14 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
   end
 
   it "renders the photos chip only when both panorama and photos exist, panes hidden not removed" do
+    workspace = create(:workspace, slug: "room-page-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    viewer = membership_with("viewer")
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    room = create(:room, building: building, workspace: workspace,
+           facility_code: "MAS1401", instructional_seat_count: 45)
+      sign_in(viewer)
     attach_panorama!(room)
     create(:media_asset, owner: room, workspace: workspace)
     get room_path(room)
@@ -86,6 +102,14 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
   # the fields that exist.
   describe "contact cards" do
     it "collapses to a single honest line when no contact exists" do
+      workspace = create(:workspace, slug: "room-page-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      room = create(:room, building: building, workspace: workspace,
+             facility_code: "MAS1401", instructional_seat_count: 45)
+        sign_in(viewer)
       get room_path(room)
 
       expect(page).to have_text(I18n.t("rooms.show.contacts.none"))
@@ -95,6 +119,14 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
     end
 
     it "renders only the fields that are present" do
+      workspace = create(:workspace, slug: "room-page-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      room = create(:room, building: building, workspace: workspace,
+             facility_code: "MAS1401", instructional_seat_count: 45)
+        sign_in(viewer)
       room.create_room_contact!(workspace: workspace, scheduling_email: "lsa-scheduling@umich.edu")
       get room_path(room)
 
@@ -107,6 +139,14 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
   end
 
   it "keeps documents and location in the rail and relabels share to Copy link" do
+    workspace = create(:workspace, slug: "room-page-spec", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    viewer = membership_with("viewer")
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    room = create(:room, building: building, workspace: workspace,
+           facility_code: "MAS1401", instructional_seat_count: 45)
+      sign_in(viewer)
     floor = create(:floor, building: building, label: "1")
     room.update!(floor: floor)
     building.update!(address: "419 State St", city: "Ann Arbor", state: "MI", zip: "48109")
@@ -122,7 +162,7 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
   describe "panorama pane image" do
     include ActiveJob::TestHelper
 
-    def attach_equirect_panorama!
+    def attach_equirect_panorama!(room)
       perform_enqueued_jobs do
         room.panorama.attach(io: Rails.root.join("spec/fixtures/files/equirect.png").open,
                              filename: "pano.png", content_type: "image/png")
@@ -140,11 +180,19 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
     # is only reachable with it cleared. The old assertion did not notice: it
     # compared the rendered alt to room.alt_for(:panorama), which returned the
     # authored string on both paths.
-    def clear_authored_alt! = room.update!(panorama_alt: nil)
+    def clear_authored_alt!(room) = room.update!(panorama_alt: nil)
 
     it "serves the flat render, proxied, and describes it as the opening frame" do
-      clear_authored_alt!
-      attach_equirect_panorama!
+      workspace = create(:workspace, slug: "room-page-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      room = create(:room, building: building, workspace: workspace,
+             facility_code: "MAS1401", instructional_seat_count: 45)
+        sign_in(viewer)
+      clear_authored_alt!(room)
+      attach_equirect_panorama!(room)
 
       get room_path(room)
 
@@ -164,7 +212,15 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
     end
 
     it "falls back to the poster variant when the render has not landed" do
-      clear_authored_alt!
+      workspace = create(:workspace, slug: "room-page-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      room = create(:room, building: building, workspace: workspace,
+             facility_code: "MAS1401", instructional_seat_count: 45)
+        sign_in(viewer)
+      clear_authored_alt!(room)
       room.panorama.attach(io: Rails.root.join("spec/fixtures/files/equirect.png").open,
                            filename: "pano.png", content_type: "image/png")
       expect(room.reload.flat_panorama).not_to be_attached
@@ -187,8 +243,16 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
     # room; that is more useful to a screen reader user than an accurate
     # description of a 100-degree crop, so the flat path must NOT override it.
     it "leaves an authored alt alone on the flat-render path" do
+      workspace = create(:workspace, slug: "room-page-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      room = create(:room, building: building, workspace: workspace,
+             facility_code: "MAS1401", instructional_seat_count: 45)
+        sign_in(viewer)
       room.update!(panorama_alt: "Tiered lecture hall with a chalkboard wall")
-      attach_equirect_panorama!
+      attach_equirect_panorama!(room)
 
       get room_path(room)
 
@@ -201,7 +265,15 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
     # strip — but it will visibly jump on Load, so it must not report itself as
     # "flat_render", which the docs define as "matches the viewer".
     it "flags a render made under a different projection recipe as stale" do
-      attach_equirect_panorama!
+      workspace = create(:workspace, slug: "room-page-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      room = create(:room, building: building, workspace: workspace,
+             facility_code: "MAS1401", instructional_seat_count: 45)
+        sign_in(viewer)
+      attach_equirect_panorama!(room)
       allow(Panorama::Rectilinear).to receive(:signature).and_return("hfov90-aspect2-w1024")
 
       get room_path(room)
@@ -216,6 +288,14 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
     # but different operator actions, and conflating them made the doc's own
     # next step "open a Rails console".
     it "distinguishes a permanently failed render from one that has not run yet" do
+      workspace = create(:workspace, slug: "room-page-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      room = create(:room, building: building, workspace: workspace,
+             facility_code: "MAS1401", instructional_seat_count: 45)
+        sign_in(viewer)
       perform_enqueued_jobs do
         room.panorama.attach(io: Rails.root.join("spec/fixtures/files/room.jpg").open,
                              filename: "not_equirect.jpg", content_type: "image/jpeg")
@@ -233,7 +313,15 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
     # derives vfov from its container's aspect. A stage of any other ratio
     # object-covers the render and crops the framing the projection matched.
     it "pins the stage aspect and the camera to the projection's constants" do
-      attach_equirect_panorama!
+      workspace = create(:workspace, slug: "room-page-spec", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      viewer = membership_with("viewer")
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      room = create(:room, building: building, workspace: workspace,
+             facility_code: "MAS1401", instructional_seat_count: 45)
+        sign_in(viewer)
+      attach_equirect_panorama!(room)
 
       get room_path(room)
 

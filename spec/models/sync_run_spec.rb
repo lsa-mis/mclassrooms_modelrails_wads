@@ -55,9 +55,8 @@ RSpec.describe SyncRun, type: :model do
   end
 
   describe ".history_for and .inventory_for" do
-    let(:workspace) { create(:workspace) }
-
     it "returns the workspace's newest fourteen runs, newest first" do
+      workspace = create(:workspace)
       runs = 16.times.map { |i| create(:sync_run, workspace:, status: :succeeded, started_at: i.hours.ago) }
       create(:sync_run, status: :succeeded, started_at: 1.minute.ago)
 
@@ -65,6 +64,7 @@ RSpec.describe SyncRun, type: :model do
     end
 
     it "counts the workspace's listed buildings and rooms, and its classrooms" do
+      workspace = create(:workspace)
       building = create(:building, workspace:)
       create(:room, building:, workspace:, room_type: "Classroom", facility_code: "MLB1", instructional_seat_count: 30)
       create(:room, building:, workspace:, room_type: "Classroom", facility_code: "MLB2", instructional_seat_count: 30, hidden_at: Time.current)
@@ -114,9 +114,8 @@ RSpec.describe SyncRun, type: :model do
   end
 
   describe "#retryable?" do
-    let(:workspace) { create(:workspace) }
-
     it "is true only for the workspace's most recent run, and only when it failed" do
+      workspace = create(:workspace)
       older = create(:sync_run, workspace:, status: :failed, started_at: 2.days.ago, finished_at: 2.days.ago)
       newest = create(:sync_run, workspace:, status: :failed, started_at: 1.day.ago, finished_at: 1.day.ago)
       create(:sync_run, status: :failed, started_at: 1.hour.ago)
@@ -126,6 +125,7 @@ RSpec.describe SyncRun, type: :model do
     end
 
     it "is false for the most recent run when it did not fail" do
+      workspace = create(:workspace)
       run = create(:sync_run, workspace:, status: :succeeded, started_at: 1.day.ago, finished_at: 1.day.ago)
 
       expect(run).not_to be_retryable
@@ -133,10 +133,9 @@ RSpec.describe SyncRun, type: :model do
   end
 
   describe "progress" do
-    let(:workspace) { create(:workspace) }
-    let(:run) { create(:sync_run, workspace:, status: :running, started_at: 5.minutes.ago) }
-
     it "counts finished core steps and names the one running" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace:, status: :running, started_at: 5.minutes.ago)
       create(:sync_phase, sync_run: run, key: "campuses", status: :succeeded)
       create(:sync_phase, sync_run: run, key: "buildings", status: :succeeded)
       rooms = create(:sync_phase, sync_run: run, key: "rooms", status: :running)
@@ -145,6 +144,8 @@ RSpec.describe SyncRun, type: :model do
     end
 
     it "counts the running step's share of its items toward the bar" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace:, status: :running, started_at: 5.minutes.ago)
       %w[campuses buildings rooms].each { create(:sync_phase, sync_run: run, key: it, status: :succeeded) }
       facility_ids = create(:sync_phase, sync_run: run, key: "facility_ids", status: :running)
 
@@ -154,6 +155,8 @@ RSpec.describe SyncRun, type: :model do
     end
 
     it "lists the changes each step made, in step order, leaving out calls and skips" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace:, status: :running, started_at: 5.minutes.ago)
       create(:sync_phase, sync_run: run, key: "contacts", counters: { "updated" => 1, "api_calls" => 461 })
       create(:sync_phase, sync_run: run, key: "rooms", counters: { "created" => 1, "updated" => 3, "deactivated" => 0, "skipped" => 2 })
 
@@ -162,6 +165,7 @@ RSpec.describe SyncRun, type: :model do
     end
 
     it "takes the typical duration from the newest finished real sync" do
+      workspace = create(:workspace)
       create(:sync_run, workspace:, status: :succeeded, started_at: 2.days.ago, finished_at: 2.days.ago + 30.minutes)
       create(:sync_run, workspace:, status: :succeeded, started_at: 1.day.ago, finished_at: 1.day.ago + 14.minutes)
       create(:sync_run, workspace:, status: :succeeded, dry_run: true, started_at: 1.hour.ago, finished_at: 1.hour.ago + 1.minute)
@@ -171,6 +175,8 @@ RSpec.describe SyncRun, type: :model do
     end
 
     it "broadcasts a refresh to the workspace sync stream when a run or step changes" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace:, status: :running, started_at: 5.minutes.ago)
       stream = [ workspace, :sync_runs ].map { |s| s.try(:to_gid_param) || s.to_param }.join(":")
       run
 

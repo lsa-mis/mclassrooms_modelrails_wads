@@ -7,9 +7,6 @@ require "rails_helper"
 RSpec.describe "panoramas:render_flat" do
   include ActiveJob::TestHelper
 
-  let(:workspace) { create(:workspace, slug: "backfill-ws", personal: false) }
-  let(:building)  { create(:building, workspace: workspace) }
-
   before(:all) { RakeTasks.load_once }
   before { Rake::Task["panoramas:render_flat"].reenable }
   # config/initializers/flat_panorama_callbacks.rb auto-enqueues
@@ -51,6 +48,8 @@ RSpec.describe "panoramas:render_flat" do
   end
 
   it "renders rooms whose flat render is missing" do
+    workspace = create(:workspace, slug: "backfill-ws", personal: false)
+    building = create(:building, workspace: workspace)
     room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
 
     run(WORKSPACE: workspace.slug, INLINE: "1")
@@ -59,6 +58,8 @@ RSpec.describe "panoramas:render_flat" do
   end
 
   it "touches nothing on a dry run" do
+    workspace = create(:workspace, slug: "backfill-ws", personal: false)
+    building = create(:building, workspace: workspace)
     room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
 
     run(WORKSPACE: workspace.slug, INLINE: "1", DRY_RUN: "1")
@@ -67,6 +68,8 @@ RSpec.describe "panoramas:render_flat" do
   end
 
   it "renders only the room named by ROOM" do
+    workspace = create(:workspace, slug: "backfill-ws", personal: false)
+    building = create(:building, workspace: workspace)
     target = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
     other  = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
 
@@ -77,6 +80,8 @@ RSpec.describe "panoramas:render_flat" do
   end
 
   it "skips fresh rooms unless forced" do
+    workspace = create(:workspace, slug: "backfill-ws", personal: false)
+    building = create(:building, workspace: workspace)
     room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
     RenderFlatPanoramaJob.perform_now(room.id)
     original = room.reload.flat_panorama.blob.id
@@ -90,6 +95,8 @@ RSpec.describe "panoramas:render_flat" do
   end
 
   it "enqueues rather than rendering when INLINE is absent" do
+    workspace = create(:workspace, slug: "backfill-ws", personal: false)
+    building = create(:building, workspace: workspace)
     room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
     clear_enqueued_jobs
 
@@ -132,6 +139,8 @@ RSpec.describe "panoramas:render_flat" do
   # EXCLUDES a tombstoned room outright unless force — see the "to render: 0
   # of 0" it prints below without FORCE).
   it "re-renders a room whose render previously failed when FORCE is set" do
+    workspace = create(:workspace, slug: "backfill-ws", personal: false)
+    building = create(:building, workspace: workspace)
     room = create(:room, :with_panorama, building: building, workspace: workspace)
     RenderFlatPanoramaJob.perform_now(room.id)
     first_stamp = room.reload.panorama.blob.metadata["flat_render_failed_at"]
@@ -166,6 +175,8 @@ RSpec.describe "panoramas:render_flat" do
   # from FlatPanoramaTasks.scope. This is the one example that actually
   # exercises tenant isolation.
   it "only touches rooms in the requested WORKSPACE" do
+    workspace = create(:workspace, slug: "backfill-ws", personal: false)
+    building = create(:building, workspace: workspace)
     other_workspace = create(:workspace, slug: "other-backfill-ws", personal: false)
     other_building  = create(:building, workspace: other_workspace)
     other_room = create(:room, :with_equirect_panorama, building: other_building, workspace: other_workspace)
@@ -192,6 +203,8 @@ RSpec.describe "panoramas:render_flat" do
     # and is the direct evidence: delete `candidates.first(limit)` and the
     # first pass prints "to render: 2 of 2".
     it "renders only LIMIT of the outstanding rooms" do
+      workspace = create(:workspace, slug: "backfill-ws", personal: false)
+      building = create(:building, workspace: workspace)
       2.times { create(:room, :with_equirect_panorama, building: building, workspace: workspace) }
 
       output = run_capturing(WORKSPACE: workspace.slug, INLINE: "1", LIMIT: "1")
@@ -209,6 +222,8 @@ RSpec.describe "panoramas:render_flat" do
     # LIMIT is ever parsed. A bare `raise_error(SystemExit)` therefore passes
     # for a run that never reached the code under test at all.
     it "aborts on a non-numeric LIMIT rather than silently rendering nothing" do
+      workspace = create(:workspace, slug: "backfill-ws", personal: false)
+      building = create(:building, workspace: workspace)
       create(:room, :with_equirect_panorama, building: building, workspace: workspace)
 
       expect { run(WORKSPACE: workspace.slug, INLINE: "1", LIMIT: "abc") }
@@ -216,6 +231,8 @@ RSpec.describe "panoramas:render_flat" do
     end
 
     it "aborts on LIMIT=0 rather than silently rendering nothing" do
+      workspace = create(:workspace, slug: "backfill-ws", personal: false)
+      building = create(:building, workspace: workspace)
       create(:room, :with_equirect_panorama, building: building, workspace: workspace)
 
       expect { run(WORKSPACE: workspace.slug, INLINE: "1", LIMIT: "0") }
@@ -225,9 +242,6 @@ RSpec.describe "panoramas:render_flat" do
 end
 
 RSpec.describe "panoramas:flat_status" do
-  let(:workspace) { create(:workspace, slug: "status-ws", personal: false) }
-  let(:building)  { create(:building, workspace: workspace) }
-
   before(:all) { RakeTasks.load_once }
   before { Rake::Task["panoramas:flat_status"].reenable }
 
@@ -240,7 +254,7 @@ RSpec.describe "panoramas:flat_status" do
     ENV["WORKSPACE"] = saved if saved
   end
 
-  def run_status
+  def run_status(workspace)
     ENV["WORKSPACE"] = workspace.slug
     captured = StringIO.new
     original = $stdout
@@ -256,6 +270,8 @@ RSpec.describe "panoramas:flat_status" do
   # "orphaned flat: 0", which a broken query also returns. This exercises all
   # four room states the task's counts are supposed to keep disjoint.
   it "separates healthy, stale, tombstoned, and orphaned rooms" do
+    workspace = create(:workspace, slug: "status-ws", personal: false)
+    building = create(:building, workspace: workspace)
     healthy = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
     RenderFlatPanoramaJob.perform_now(healthy.id)
 
@@ -271,7 +287,7 @@ RSpec.describe "panoramas:flat_status" do
     # orphan count and nowhere else.
     create(:room, :with_flat_panorama, building: building, workspace: workspace)
 
-    output = run_status
+    output = run_status(workspace)
 
     expect(output).to match(/^with panorama: 3$/)
     expect(output).to match(/^missing\/stale: 1$/)

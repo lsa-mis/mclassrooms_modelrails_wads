@@ -9,26 +9,14 @@ require "rails_helper"
 # and spec/system/rooms/show_spec.rb (shared-posture stub + workspace-scoped
 # building/room fixtures + sign_in_via_form).
 RSpec.describe "Room media stage", type: :system do
-  let!(:workspace) { create(:workspace, slug: "directory", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let!(:building) { create(:building, workspace: workspace) }
-  let(:user) { create(:user) }
-
   # Scopes the axe sweep to the full WCAG 2.2 conformance set (A + AA + AAA),
   # same pattern as show_spec.rb.
-  let(:axe_options) { AxeAccessibility::DEFAULT_AXE_OPTIONS.dup }
-
   # count() `:media_asset` rows on `room`, position 1..count in creation
   # order so MediaAsset.ordered (position, id) yields a deterministic index.
   # `descriptions` maps a 0-based gallery index to an image_description
   # (caption) — assets not named there keep the factory's blank description,
   # which is what exercises the "count-only badge" behavior.
-  def create_media_assets(room, count, descriptions: {})
+  def create_media_assets(room, count, descriptions: {}, workspace:)
     count.times do |i|
       create(:media_asset, owner: room, workspace: workspace, position: i + 1,
              image_description: descriptions[i])
@@ -36,8 +24,13 @@ RSpec.describe "Room media stage", type: :system do
   end
 
   it "defaults to pano mode with the photos chip when both media exist" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    user = create(:user)
     room = create(:room, :with_panorama, building: building, workspace: workspace)
-    create_media_assets(room, 2)
+    create_media_assets(room, 2, workspace:)
     sign_in_via_form(user)
     visit room_path(room)
 
@@ -54,6 +47,11 @@ RSpec.describe "Room media stage", type: :system do
   # popout, which pano-only rooms have no trigger for) pins the regression at
   # its source so it can't come back silently.
   it "does not mount the gallery/modal controllers on a pano-only room" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    user = create(:user)
     room = create(:room, :with_panorama, building: building, workspace: workspace)
     sign_in_via_form(user)
     visit room_path(room)
@@ -71,8 +69,13 @@ RSpec.describe "Room media stage", type: :system do
   # button the user just activated. A keyboard user pressing Enter on the
   # chip was losing focus to <body> instead of landing on its replacement.
   it "moves focus to the replacement button when the chip toggles mode" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    user = create(:user)
     room = create(:room, :with_panorama, building: building, workspace: workspace)
-    create_media_assets(room, 2)
+    create_media_assets(room, 2, workspace:)
     sign_in_via_form(user)
     visit room_path(room)
 
@@ -93,8 +96,13 @@ RSpec.describe "Room media stage", type: :system do
   # time the dialog closes — `.focus()` on a hidden element silently no-ops
   # and focus fell through to <body>.
   it "restores focus to the now-current slide, not <body>, after closing the popout following in-popout navigation" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    user = create(:user)
     room = create(:room, building: building, workspace: workspace)
-    create_media_assets(room, 3)
+    create_media_assets(room, 3, workspace:)
     sign_in_via_form(user)
     visit room_path(room)
 
@@ -110,8 +118,13 @@ RSpec.describe "Room media stage", type: :system do
   end
 
   it "chip toggles to photo mode and back, and the pano element is never re-created" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    user = create(:user)
     room = create(:room, :with_panorama, building: building, workspace: workspace)
-    create_media_assets(room, 2)
+    create_media_assets(room, 2, workspace:)
     sign_in_via_form(user)
     visit room_path(room)
 
@@ -138,8 +151,13 @@ RSpec.describe "Room media stage", type: :system do
     # Photos-only room: starts in photo mode already, so this example can
     # focus purely on prev/next + keyboard behavior (mode toggling is
     # covered above).
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    user = create(:user)
     room = create(:room, building: building, workspace: workspace)
-    create_media_assets(room, 3, descriptions: { 1 => "Front row seating" })
+    create_media_assets(room, 3, descriptions: { 1 => "Front row seating" }, workspace:)
     sign_in_via_form(user)
     visit room_path(room)
 
@@ -160,8 +178,13 @@ RSpec.describe "Room media stage", type: :system do
   end
 
   it "clicking the photo opens the popout at the same index and navigation syncs back" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    user = create(:user)
     room = create(:room, building: building, workspace: workspace)
-    create_media_assets(room, 3)
+    create_media_assets(room, 3, workspace:)
     sign_in_via_form(user)
     visit room_path(room)
 
@@ -184,8 +207,13 @@ RSpec.describe "Room media stage", type: :system do
   end
 
   it "starts in photo mode without a chip when the room has no panorama" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    user = create(:user)
     room = create(:room, building: building, workspace: workspace)
-    create_media_assets(room, 2)
+    create_media_assets(room, 2, workspace:)
     sign_in_via_form(user)
     visit room_path(room)
 
@@ -196,8 +224,13 @@ RSpec.describe "Room media stage", type: :system do
   end
 
   it "shows count-only badge when the caption is blank" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    user = create(:user)
     room = create(:room, building: building, workspace: workspace)
-    create_media_assets(room, 2) # no descriptions -> every caption is blank
+    create_media_assets(room, 2, workspace:) # no descriptions -> every caption is blank
     sign_in_via_form(user)
     visit room_path(room)
 
@@ -206,8 +239,14 @@ RSpec.describe "Room media stage", type: :system do
   end
 
   it "is axe-clean in photo mode and with the popout open" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace)
+    user = create(:user)
+    axe_options = AxeAccessibility::DEFAULT_AXE_OPTIONS.dup
     room = create(:room, :with_panorama, building: building, workspace: workspace)
-    create_media_assets(room, 2)
+    create_media_assets(room, 2, workspace:)
     sign_in_via_form(user)
     visit room_path(room)
     ensure_light_mode

@@ -3,29 +3,23 @@
 require "rails_helper"
 
 RSpec.describe "Lexxy's alternative text dialog", type: :system do
-  let!(:workspace) { create(:workspace, slug: "lexxy-alt-text-workspace", personal: false) }
-  let(:admin) do
-    create(:user).tap do |user|
-      Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
-    end
-  end
-  let(:blob) do
-    ActiveStorage::Blob.create_and_upload!(io: Rails.root.join("spec/fixtures/files/avatar.png").open,
-      filename: "canoe.png", content_type: "image/png")
-  end
-  let!(:announcement) do
-    url = Rails.application.routes.url_helpers.rails_blob_path(blob, only_path: true)
-    create(:announcement, workspace: workspace, slot: "home_page",
-      body: "<p>Trip</p>#{ActionText::Attachment.from_attachable(blob, url: url).to_html}")
-  end
-
-  before do
+  def signed_in_image_announcement
+    workspace = create(:workspace, slug: "lexxy-alt-text-workspace", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    blob = ActiveStorage::Blob.create_and_upload!(io: Rails.root.join("spec/fixtures/files/avatar.png").open,
+      filename: "canoe.png", content_type: "image/png")
+    url = Rails.application.routes.url_helpers.rails_blob_path(blob, only_path: true)
+    announcement = create(:announcement, workspace: workspace, slot: "home_page",
+      body: "<p>Trip</p>#{ActionText::Attachment.from_attachable(blob, url: url).to_html}")
+    admin = create(:user)
+    Membership.find_by!(user: admin, workspace: workspace).update!(role: Role.system_default!("admin"))
     sign_in_via_form(admin)
+    announcement
   end
 
   it "takes the workspace's colours, with Save as the one filled button, in both themes" do
+    announcement = signed_in_image_announcement
     visit edit_admin_announcement_path(announcement)
     find("lexxy-editor figure img").click
     find("lexxy-editor button.lexxy-attachment-toolbar__alternative-text").click
@@ -41,6 +35,7 @@ RSpec.describe "Lexxy's alternative text dialog", type: :system do
   end
 
   it "names the ALT button with the word it shows (WCAG 2.5.3 Label in Name)" do
+    announcement = signed_in_image_announcement
     visit edit_admin_announcement_path(announcement)
     find("lexxy-editor figure img").click
     button = find("lexxy-editor button.lexxy-attachment-toolbar__alternative-text")
@@ -49,6 +44,7 @@ RSpec.describe "Lexxy's alternative text dialog", type: :system do
   end
 
   it "lets an author describe an image, in an AAA dialog, and the description reaches the page" do
+    announcement = signed_in_image_announcement
     visit edit_admin_announcement_path(announcement)
     find("lexxy-editor figure img").click
     find("lexxy-editor button.lexxy-attachment-toolbar__alternative-text").click
@@ -69,6 +65,7 @@ RSpec.describe "Lexxy's alternative text dialog", type: :system do
   end
 
   it "reaches the dialog from the keyboard alone, through Alt+F10, and hands focus back to ALT" do
+    announcement = signed_in_image_announcement
     visit edit_admin_announcement_path(announcement)
     expect(page).to have_css("lexxy-editor figure img")
     page.execute_script("arguments[0].focus()", find_button(I18n.t("admin.announcements.form.submit")))

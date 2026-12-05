@@ -11,34 +11,40 @@ require "rails_helper"
 # not on Role#name (the display label), so a fork that localizes/renames the
 # display name doesn't silently break admin detection.
 RSpec.describe RoleResolver do
-  let(:workspace) { create(:workspace) }
-  let(:unit) { create(:unit) }
-  let(:user) { create(:user) }
-
-  before { Current.workspace = workspace }
-
-  def grant_membership(slug)
+  def grant_membership(slug, workspace, user)
     create(:membership, user: user, workspace: workspace, role: Role.system_default!(slug))
   end
 
   it "returns a non-viewer null grant for nil user" do
+    workspace = create(:workspace)
+      Current.workspace = workspace
     grant = described_class.for(nil)
     expect([ grant.admin?, grant.viewer?, grant.editor? ]).to all(be false)
   end
 
   it "is viewer-only for a kept membership with no assignments" do
-    grant_membership(:viewer)
+    workspace = create(:workspace)
+    user = create(:user)
+      Current.workspace = workspace
+    grant_membership(:viewer, workspace, user)
     grant = described_class.for(user)
     expect([ grant.viewer?, grant.editor?, grant.admin? ]).to eq([ true, false, false ])
   end
 
   it "is admin for the admin and owner role slugs" do
-    grant_membership(:admin)
+    workspace = create(:workspace)
+    user = create(:user)
+      Current.workspace = workspace
+    grant_membership(:admin, workspace, user)
     expect(described_class.for(user).admin?).to be true
   end
 
   it "is editor with unit ids when EditorAssignments exist" do
-    grant_membership(:viewer)
+    workspace = create(:workspace)
+    unit = create(:unit)
+    user = create(:user)
+      Current.workspace = workspace
+    grant_membership(:viewer, workspace, user)
     create(:editor_assignment, user: user, unit: unit)
     grant = described_class.for(user)
     expect(grant.editor?).to be true
@@ -46,24 +52,35 @@ RSpec.describe RoleResolver do
   end
 
   it "nullifies editor grants when the membership is discarded" do
-    grant_membership(:viewer).deactivate!
+    workspace = create(:workspace)
+    unit = create(:unit)
+    user = create(:user)
+      Current.workspace = workspace
+    grant_membership(:viewer, workspace, user).deactivate!
     create(:editor_assignment, user: user, unit: unit)
     expect(described_class.for(user).editor?).to be false
   end
 
   describe "#can_edit_room?" do
-    before do
-      grant_membership(:viewer)
-      create(:editor_assignment, user: user, unit: unit)
-    end
-
     it "is true only for rooms in an assigned unit" do
+      workspace = create(:workspace)
+      unit = create(:unit)
+      user = create(:user)
+        Current.workspace = workspace
+      grant_membership(:viewer, workspace, user)
+      create(:editor_assignment, user: user, unit: unit)
       grant = described_class.for(user)
       expect(grant.can_edit_room?(build(:room, unit: unit))).to be true
       expect(grant.can_edit_room?(build(:room, unit: create(:unit)))).to be false
     end
 
     it "is false for room.unit_id nil unless admin (blank department group => admin-only)" do
+      workspace = create(:workspace)
+      unit = create(:unit)
+      user = create(:user)
+        Current.workspace = workspace
+      grant_membership(:viewer, workspace, user)
+      create(:editor_assignment, user: user, unit: unit)
       expect(described_class.for(user).can_edit_room?(build(:room, unit: nil))).to be false
       admin = create(:user)
       create(:membership, user: admin, workspace: workspace, role: Role.system_default!(:admin))
@@ -72,7 +89,11 @@ RSpec.describe RoleResolver do
   end
 
   it "reads the database on every call (no caching across grants)" do
-    grant_membership(:viewer)
+    workspace = create(:workspace)
+    unit = create(:unit)
+    user = create(:user)
+      Current.workspace = workspace
+    grant_membership(:viewer, workspace, user)
     expect(described_class.for(user).editor?).to be false
     create(:editor_assignment, user: user, unit: unit)
     expect(described_class.for(user).editor?).to be true
@@ -84,9 +105,12 @@ RSpec.describe RoleResolver do
   # TenancyConfig.shared_workspace instead — mirrors the stubbing pattern
   # spec/policies/room_policy_spec.rb already uses for the same method.
   it "falls back to TenancyConfig.shared_workspace when Current.workspace is nil" do
+    workspace = create(:workspace)
+    user = create(:user)
+      Current.workspace = workspace
     Current.workspace = nil
     allow(TenancyConfig).to receive(:shared_workspace).and_return(workspace)
-    grant_membership(:admin)
+    grant_membership(:admin, workspace, user)
 
     expect(described_class.for(user).admin?).to be true
   end
