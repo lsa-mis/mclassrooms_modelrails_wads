@@ -24,25 +24,17 @@ RSpec.describe "Product navigation", type: :system do
   # alone only exercises axe's 3 AAA-only rules, not the baseline
   # label/button-name/aria-* rules tagged wcag2a/wcag2aa that AAA conformance
   # (WCAG 2.2 §5) still requires.
-  let(:axe_options) { { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } } }
-
-  let!(:workspace) { create(:workspace, slug: "directory", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  def promote_to_admin!(user)
+  def promote_to_admin!(user, workspace)
     Membership.find_by!(user: user, workspace: workspace).update!(role: Role.system_default!("admin"))
   end
 
   describe "Find a Room entry point" do
-    let(:user) { create(:user) }
-
-    before { sign_in_via_form(user) }
-
     it "shows a Find a Room link for a plain viewer that navigates to the directory" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      user = create(:user)
+        sign_in_via_form(user)
       visit root_path
       # Scoped to "header", not "header nav" — shared/_admin_nav renders its
       # own nested <nav aria-label="Admin navigation">, so an admin-visible
@@ -56,6 +48,11 @@ RSpec.describe "Product navigation", type: :system do
     end
 
     it "does NOT show the Admin menu for a plain viewer" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      user = create(:user)
+        sign_in_via_form(user)
       visit root_path
       within("header") do
         expect(page).to have_no_text(I18n.t("navigation.admin.label"))
@@ -64,21 +61,27 @@ RSpec.describe "Product navigation", type: :system do
   end
 
   describe "Admin menu" do
-    let(:user) { create(:user) }
-
-    before do
-      sign_in_via_form(user)
-      promote_to_admin!(user)
-      visit root_path
-    end
-
     it "also shows the Find a Room link for an admin" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      user = create(:user)
+      sign_in_via_form(user)
+      promote_to_admin!(user, workspace)
+      visit root_path
       within("header") do
         expect(page).to have_link(I18n.t("navigation.find_a_room"), href: find_a_room_path)
       end
     end
 
     it "opens to reveal every admin section link at its exact href, and each navigates" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      user = create(:user)
+      sign_in_via_form(user)
+      promote_to_admin!(user, workspace)
+      visit root_path
       click_button I18n.t("navigation.admin.label")
 
       within "#admin-nav-panel" do
@@ -98,25 +101,27 @@ RSpec.describe "Product navigation", type: :system do
   end
 
   describe "Building breadcrumb on a room's show page" do
-    let!(:building) { create(:building, name: "Mason Hall", workspace: workspace) }
-    let!(:room) do
-      create(:room, building: building, workspace: workspace, room_number: "1200",
-             facility_code: "MAS1200", instructional_seat_count: 80)
-    end
-    let(:user) { create(:user) }
-
-    before { sign_in_via_form(user) }
-
     it "shows the building name as a real link for a viewer when the building is not hidden" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, name: "Mason Hall", workspace: workspace)
+      room = create(:room, building: building, workspace: workspace, room_number: "1200",
+             facility_code: "MAS1200", instructional_seat_count: 80)
+      user = create(:user)
+        sign_in_via_form(user)
       visit room_path(room)
       expect(page).to have_link(building.display_name, href: building_path(building))
     end
   end
 
   describe "accessibility (axe AAA, both themes)" do
-    let(:user) { create(:user) }
-
     it "the header passes for a plain viewer" do
+      axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      user = create(:user)
       sign_in_via_form(user)
       visit root_path
 
@@ -125,8 +130,13 @@ RSpec.describe "Product navigation", type: :system do
     end
 
     it "the header passes for an admin with the Admin menu OPEN" do
+      axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      user = create(:user)
       sign_in_via_form(user)
-      promote_to_admin!(user)
+      promote_to_admin!(user, workspace)
       visit root_path
 
       click_button I18n.t("navigation.admin.label")

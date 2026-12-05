@@ -65,23 +65,12 @@ RSpec.describe Sync::UpdateFacilityIds do
     original.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
   end
 
-  let(:workspace) { create(:workspace) }
-  let(:run) { create(:sync_run, workspace: workspace) }
   # A no-op sleeper avoids a REAL 61s sleep in the 429-retry example below —
   # UmApi::Client.new's default RateLimiter uses Kernel.sleep, which every
   # other phase spec gets away with only because none of them ever trips a
   # 429. sleep_count still increments normally (real bookkeeping), so
   # `rate_limit_sleeps` assertions below have teeth.
-  let(:client) { UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { })) }
-  let!(:campus) { create(:campus, workspace: workspace, code: "100") }
-  let!(:building) { create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046") }
-
-  before do
-    Current.workspace = workspace
-    stub_um_token(scope: "classrooms")
-  end
-
-  def phase = run.sync_phases.find_by!(key: "facility_ids")
+  def phase(run) = run.sync_phases.find_by!(key: "facility_ids")
 
   def stub_facility_list(fixture: "classroom_list.json")
     stub_um_get("/aa/ClassroomList/v2/Classrooms", fixture: fixture, query: { "$start_index" => "0", "$count" => "1000" })
@@ -101,6 +90,13 @@ RSpec.describe Sync::UpdateFacilityIds do
 
   describe "matching discovered rmrecnbrs to existing rooms" do
     it "sets facility_code and campus on a matched room" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       german = create(:room, workspace: workspace, building: building, rmrecnbr: "2005046",
         facility_code: nil, campus: nil)
       stub_crosswalk
@@ -113,14 +109,21 @@ RSpec.describe Sync::UpdateFacilityIds do
       expect(german.facility_code_normalized).to eq("mlb1200")
       expect(german.campus).to eq(campus)
 
-      expect(phase).to be_succeeded
+      expect(phase(run)).to be_succeeded
       # api_calls: 1 (facility list) + 1 (MLB1200's Characteristics) = 2.
-      expect(phase.counters).to include("updated" => 1, "api_calls" => 2, "rate_limit_sleeps" => 0)
-      expect(counter(phase, :created)).to eq(0)
-      expect(counter(phase, :skipped)).to eq(0)
+      expect(phase(run).counters).to include("updated" => 1, "api_calls" => 2, "rate_limit_sleeps" => 0)
+      expect(counter(phase(run), :created)).to eq(0)
+      expect(counter(phase(run), :skipped)).to eq(0)
     end
 
     it "does not set instructional_seat_count — that source moved to Sync::UpdateRooms (sync-fix Task 4)" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       german = create(:room, workspace: workspace, building: building, rmrecnbr: "2005046",
         facility_code: nil, instructional_seat_count: 60)
       stub_crosswalk
@@ -131,6 +134,13 @@ RSpec.describe Sync::UpdateFacilityIds do
     end
 
     it "matches a second facility against a second room independently" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       create(:room, workspace: workspace, building: building, rmrecnbr: "2005046", facility_code: nil)
       ah = create(:room, workspace: workspace, building: building, rmrecnbr: "2005090", facility_code: nil)
       stub_facility_list(fixture: "classroom_list_two_facilities.json")
@@ -143,16 +153,30 @@ RSpec.describe Sync::UpdateFacilityIds do
     end
 
     it "does not count a no-op update when the discovered facility_code matches what's already stored" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       create(:room, workspace: workspace, building: building, rmrecnbr: "2005046",
         facility_code: "MLB1200", campus: campus)
       stub_crosswalk
 
       described_class.call(run: run, client: client)
 
-      expect(counter(phase, :updated)).to eq(0)
+      expect(counter(phase(run), :updated)).to eq(0)
     end
 
     it "skips a discovered rmrecnbr with no matching room, without creating one" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       stub_crosswalk
 
       result = described_class.call(run: run, client: client)
@@ -160,8 +184,8 @@ RSpec.describe Sync::UpdateFacilityIds do
       expect(result).to be_success
       expect(Room.for_current_workspace.exists?(rmrecnbr: "2005046")).to be false
       expect(Room.for_current_workspace.count).to eq(0)
-      expect(counter(phase, :skipped)).to eq(1)
-      expect(phase.warnings).to include(a_string_matching(/2005046/))
+      expect(counter(phase(run), :skipped)).to eq(1)
+      expect(phase(run).warnings).to include(a_string_matching(/2005046/))
     end
 
     # sync-fix Task 4 / sync-fix-plan.md §6 Risks: "a real facility can have
@@ -171,20 +195,34 @@ RSpec.describe Sync::UpdateFacilityIds do
     # skip-on-no-match path (which never fires here, since there is nothing
     # to iterate).
     it "treats a facility whose Characteristics response is empty as undiscoverable, without raising" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       stub_facility_list
       stub_facility_characteristics(fixture: "characteristics_empty.json")
 
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(phase).to be_succeeded
-      expect(counter(phase, :skipped)).to eq(0)
-      expect(counter(phase, :updated)).to eq(0)
+      expect(phase(run)).to be_succeeded
+      expect(counter(phase(run), :skipped)).to eq(0)
+      expect(counter(phase(run), :updated)).to eq(0)
     end
   end
 
   describe "clear-not-deactivate (spec D7)" do
     it "clears facility_code on a room previously coded but not rediscovered this run, leaving in_feed untouched" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       stale = create(:room, workspace: workspace, building: building, rmrecnbr: "9999999",
         facility_code: "OLD9999", in_feed: true)
       stub_crosswalk
@@ -196,10 +234,17 @@ RSpec.describe Sync::UpdateFacilityIds do
       expect(stale.facility_code).to be_nil
       expect(stale.facility_code_normalized).to be_nil
       expect(stale.in_feed).to be true
-      expect(phase.counters).to include("cleared" => 1)
+      expect(phase(run).counters).to include("cleared" => 1)
     end
 
     it "never touches a non-classroom room that never had a facility_code" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       office = create(:room, workspace: workspace, building: building, rmrecnbr: "8888888",
         facility_code: nil, room_type: "Office", in_feed: true)
       stub_crosswalk
@@ -208,29 +253,42 @@ RSpec.describe Sync::UpdateFacilityIds do
 
       expect(office.reload.facility_code).to be_nil
       expect(office.reload.in_feed).to be true
-      expect(counter(phase, :cleared)).to eq(0)
+      expect(counter(phase(run), :cleared)).to eq(0)
     end
 
     it "does not clear a room whose rmrecnbr was rediscovered this run" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       german = create(:room, workspace: workspace, building: building, rmrecnbr: "2005046", facility_code: "MLB1200")
       stub_crosswalk
 
       described_class.call(run: run, client: client)
 
       expect(german.reload.facility_code).to eq("MLB1200")
-      expect(counter(phase, :cleared)).to eq(0)
+      expect(counter(phase(run), :cleared)).to eq(0)
     end
 
     describe "a facility still on the list that couldn't be read" do
-      let!(:german) { create(:room, workspace: workspace, building: building, rmrecnbr: "2005046", facility_code: "MLB1200") }
-      let!(:ah) { create(:room, workspace: workspace, building: building, rmrecnbr: "2005090", facility_code: "AH0100") }
-
       before do
         stub_facility_list(fixture: "classroom_list_two_facilities.json")
         stub_facility_characteristics(facility_id: "MLB1200", fixture: "characteristics_MLB1200.json")
       end
 
       it "keeps its rooms' facility codes when its Characteristics fetch fails" do
+        workspace = create(:workspace)
+        run = create(:sync_run, workspace: workspace)
+        client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+        campus = create(:campus, workspace: workspace, code: "100")
+        building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+        Current.workspace = workspace
+        stub_um_token(scope: "classrooms")
+        german = create(:room, workspace: workspace, building: building, rmrecnbr: "2005046", facility_code: "MLB1200")
+        ah = create(:room, workspace: workspace, building: building, rmrecnbr: "2005090", facility_code: "AH0100")
         stub_request(:get, "#{UmApiStubs::DEFAULT_BASE_URL}/aa/ClassroomList/v2/Classrooms/AH0100/Characteristics")
           .to_return(status: 500, body: "")
 
@@ -238,11 +296,20 @@ RSpec.describe Sync::UpdateFacilityIds do
 
         expect(result).to be_success
         expect(ah.reload.facility_code).to eq("AH0100")
-        expect(counter(phase, :cleared)).to eq(0)
-        expect(phase.warnings).to include(a_string_matching(/AH0100/))
+        expect(counter(phase(run), :cleared)).to eq(0)
+        expect(phase(run).warnings).to include(a_string_matching(/AH0100/))
       end
 
       it "keeps its rooms' facility codes when its Characteristics rows carry no usable room number" do
+        workspace = create(:workspace)
+        run = create(:sync_run, workspace: workspace)
+        client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+        campus = create(:campus, workspace: workspace, code: "100")
+        building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+        Current.workspace = workspace
+        stub_um_token(scope: "classrooms")
+        german = create(:room, workspace: workspace, building: building, rmrecnbr: "2005046", facility_code: "MLB1200")
+        ah = create(:room, workspace: workspace, building: building, rmrecnbr: "2005090", facility_code: "AH0100")
         stub_request(:get, "#{UmApiStubs::DEFAULT_BASE_URL}/aa/ClassroomList/v2/Classrooms/AH0100/Characteristics")
           .to_return(status: 200, headers: UmApiStubs::JSON_RESPONSE_HEADERS,
                      body: { Classrooms: { Classroom: [ { RmRecNbr: nil, Chrstc: 301 }, { RmRecNbr: "", Chrstc: 302 } ] } }.to_json)
@@ -251,23 +318,38 @@ RSpec.describe Sync::UpdateFacilityIds do
 
         expect(result).to be_success
         expect(ah.reload.facility_code).to eq("AH0100")
-        expect(counter(phase, :cleared)).to eq(0)
-        expect(counter(phase, :skipped)).to eq(0)
+        expect(counter(phase(run), :cleared)).to eq(0)
+        expect(counter(phase(run), :skipped)).to eq(0)
       end
 
       it "keeps its rooms' facility codes when its Characteristics response is empty" do
+        workspace = create(:workspace)
+        run = create(:sync_run, workspace: workspace)
+        client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+        campus = create(:campus, workspace: workspace, code: "100")
+        building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+        Current.workspace = workspace
+        stub_um_token(scope: "classrooms")
+        german = create(:room, workspace: workspace, building: building, rmrecnbr: "2005046", facility_code: "MLB1200")
+        ah = create(:room, workspace: workspace, building: building, rmrecnbr: "2005090", facility_code: "AH0100")
         stub_facility_characteristics(facility_id: "AH0100", fixture: "characteristics_empty.json")
 
         result = described_class.call(run: run, client: client)
 
         expect(result).to be_success
         expect(ah.reload.facility_code).to eq("AH0100")
-        expect(counter(phase, :cleared)).to eq(0)
+        expect(counter(phase(run), :cleared)).to eq(0)
       end
     end
 
     describe "dry run (Brief §6.1 API_UPDATE_DELETE_DRY_RUN)" do
       it "reports the would-clear list without writing, and does not touch in_feed" do
+        workspace = create(:workspace)
+        client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+        campus = create(:campus, workspace: workspace, code: "100")
+        building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+        Current.workspace = workspace
+        stub_um_token(scope: "classrooms")
         dry_run = create(:sync_run, workspace: workspace, dry_run: true)
         stale = create(:room, workspace: workspace, building: building, rmrecnbr: "9999998",
           facility_code: "OLD8888", in_feed: true)
@@ -289,6 +371,13 @@ RSpec.describe Sync::UpdateFacilityIds do
 
   describe "empty-feed guard" do
     it "skips the clear sweep when every facility's rows lack a usable room number" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       kept = create(:room, workspace: workspace, building: building, rmrecnbr: "7777777",
         facility_code: "KEEP7777", in_feed: true)
       stub_facility_list
@@ -300,11 +389,18 @@ RSpec.describe Sync::UpdateFacilityIds do
 
       expect(result).to be_success
       expect(kept.reload.facility_code).to eq("KEEP7777")
-      expect(counter(phase, :cleared)).to eq(0)
-      expect(phase.warnings).to include(a_string_matching(/zero rows/i))
+      expect(counter(phase(run), :cleared)).to eq(0)
+      expect(phase(run).warnings).to include(a_string_matching(/zero rows/i))
     end
 
     it "does not clear any facility_code and warns when the facility list feed returns zero rows" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       untouched = create(:room, workspace: workspace, building: building, rmrecnbr: "7777777",
         facility_code: "KEEP7777", in_feed: true)
       stub_facility_list(fixture: "classroom_list_empty.json")
@@ -312,10 +408,10 @@ RSpec.describe Sync::UpdateFacilityIds do
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(phase).to be_succeeded
+      expect(phase(run)).to be_succeeded
       expect(untouched.reload.facility_code).to eq("KEEP7777")
-      expect(counter(phase, :cleared)).to eq(0)
-      expect(phase.warnings).to include(a_string_matching(/zero rows/i))
+      expect(counter(phase(run), :cleared)).to eq(0)
+      expect(phase(run).warnings).to include(a_string_matching(/zero rows/i))
     end
   end
 
@@ -327,6 +423,13 @@ RSpec.describe Sync::UpdateFacilityIds do
   # 429 on one retries only that one call.
   describe "backoff_429 retry (Brief §6.1 phase 4)" do
     it "retries after a transient 429 from the facility list endpoint and still succeeds" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       german = create(:room, workspace: workspace, building: building, rmrecnbr: "2005046", facility_code: nil)
       url = "#{UmApiStubs::DEFAULT_BASE_URL}/aa/ClassroomList/v2/Classrooms"
       stub_request(:get, url)
@@ -341,10 +444,17 @@ RSpec.describe Sync::UpdateFacilityIds do
 
       expect(result).to be_success
       expect(german.reload.facility_code).to eq("MLB1200")
-      expect(counter(phase, :rate_limit_sleeps)).to eq(1)
+      expect(counter(phase(run), :rate_limit_sleeps)).to eq(1)
     end
 
     it "retries after a transient 429 from a single facility's Characteristics endpoint, without re-fetching the facility list" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       german = create(:room, workspace: workspace, building: building, rmrecnbr: "2005046", facility_code: nil)
       list_stub = stub_facility_list
       url = "#{UmApiStubs::DEFAULT_BASE_URL}/aa/ClassroomList/v2/Classrooms/MLB1200/Characteristics"
@@ -357,13 +467,20 @@ RSpec.describe Sync::UpdateFacilityIds do
 
       expect(result).to be_success
       expect(german.reload.facility_code).to eq("MLB1200")
-      expect(counter(phase, :rate_limit_sleeps)).to eq(1)
+      expect(counter(phase(run), :rate_limit_sleeps)).to eq(1)
       expect(list_stub).to have_been_requested.once
     end
   end
 
   describe "capacity_filter_max recompute (D12)" do
     it "recomputes Setting.capacity_filter_max from seat counts Sync::UpdateRooms already persisted" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       create(:room, workspace: workspace, building: building, rmrecnbr: "2005046",
         room_type: "Classroom", facility_code: nil, instructional_seat_count: 60)
       stub_crosswalk
@@ -375,6 +492,13 @@ RSpec.describe Sync::UpdateFacilityIds do
     end
 
     it "does not recompute capacity_filter_max when the phase fails mid-run" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       Setting.capacity_filter_max = 50
       create(:room, workspace: workspace, building: building, rmrecnbr: "2005046", facility_code: nil)
       stub_crosswalk
@@ -383,13 +507,20 @@ RSpec.describe Sync::UpdateFacilityIds do
       result = described_class.call(run: run, client: client)
 
       expect(result).not_to be_success
-      expect(phase).to be_failed
+      expect(phase(run)).to be_failed
       expect(Setting.capacity_filter_max).to eq(50)
     end
   end
 
   describe "idempotency" do
     it "reports 0 updated/cleared/skipped on a second run against the same feed" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      campus = create(:campus, workspace: workspace, code: "100")
+      building = create(:building, workspace: workspace, campus: campus, bldrecnbr: "1005046")
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       create(:room, workspace: workspace, building: building, rmrecnbr: "2005046", facility_code: nil)
       stub_crosswalk
 
@@ -397,9 +528,9 @@ RSpec.describe Sync::UpdateFacilityIds do
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(counter(phase, :updated)).to eq(0)
-      expect(counter(phase, :cleared)).to eq(0)
-      expect(counter(phase, :skipped)).to eq(0)
+      expect(counter(phase(run), :updated)).to eq(0)
+      expect(counter(phase(run), :cleared)).to eq(0)
+      expect(counter(phase(run), :skipped)).to eq(0)
     end
   end
 end

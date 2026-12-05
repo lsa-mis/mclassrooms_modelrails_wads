@@ -61,19 +61,7 @@ RSpec.describe Sync::UpdateRooms do
     original.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
   end
 
-  let(:workspace) { create(:workspace) }
-  let(:run) { create(:sync_run, workspace: workspace) }
-  let(:client) { UmApi::Client.new }
-  let!(:building_mlb) { create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building") }
-  let!(:building_ah) { create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall") }
-
-  before do
-    Current.workspace = workspace
-    stub_um_token(scope: "buildings")
-    stub_um_token(scope: "department")
-  end
-
-  def phase = run.sync_phases.find_by!(key: "rooms")
+  def phase(run) = run.sync_phases.find_by!(key: "rooms")
 
   def stub_departments_feed
     stub_um_get("/bf/Department/v2/DeptData", fixture: "departments.json",
@@ -87,6 +75,14 @@ RSpec.describe Sync::UpdateRooms do
 
   describe "all room types (Brief §14.2)" do
     it "ingests every room type across every building, including Office and Class Laboratory" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -99,12 +95,20 @@ RSpec.describe Sync::UpdateRooms do
       expect(Room.for_current_workspace.pluck(:room_type))
         .to contain_exactly("Classroom", "Class Laboratory", "Office", "Classroom")
 
-      expect(phase).to be_succeeded
-      expect(phase.counters).to include("created" => 4, "api_calls" => 4, "rate_limit_sleeps" => 0)
-      expect(counter(phase, :updated)).to eq(0)
+      expect(phase(run)).to be_succeeded
+      expect(phase(run).counters).to include("created" => 4, "api_calls" => 4, "rate_limit_sleeps" => 0)
+      expect(counter(phase(run), :updated)).to eq(0)
     end
 
     it "denormalizes building_name, room_number, square_feet, room_type, and sets in_feed true" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -126,6 +130,14 @@ RSpec.describe Sync::UpdateRooms do
     # (already carried by rooms_1005046.json) is now the ONLY source for a
     # room's instructional_seat_count.
     it "sets instructional_seat_count from RoomInfo's RoomStationCount" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -139,6 +151,14 @@ RSpec.describe Sync::UpdateRooms do
 
   describe "floor_id (D10)" do
     it "creates a floor once per (building, label) and links each room to it" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -155,6 +175,14 @@ RSpec.describe Sync::UpdateRooms do
     # (see rooms_1005046.json), not an already-normalized "3" — this fails
     # if the leading zero is ever passed through unstripped.
     it "strips a leading zero off FloorNumber via normalize_floor_label" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -166,6 +194,14 @@ RSpec.describe Sync::UpdateRooms do
     end
 
     it "reuses the same floor across runs instead of creating a duplicate" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -182,6 +218,14 @@ RSpec.describe Sync::UpdateRooms do
 
   describe "unit_id (Brief §14.1) — blank department group means admin-only, no unit" do
     it "leaves unit_id nil for a room with a blank department group" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -204,6 +248,14 @@ RSpec.describe Sync::UpdateRooms do
     # description-keying this forks into 2+ Units and this example fails;
     # under code-keying all three rooms collapse to ONE Unit.
     it "collapses departments sharing a group CODE into one Unit even when their descriptions differ" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -227,6 +279,14 @@ RSpec.describe Sync::UpdateRooms do
     # silently fell through to the raw description — a dead override. This
     # pins that the override now resolves.
     it "lets a code-keyed UnitDisplayName override drive the created Unit's display_name" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       create(:unit_display_name, workspace: workspace, department_group: "COLLEGE_OF_LSA", display_name: "LSA")
       stub_departments_feed
       stub_department_fallback
@@ -241,6 +301,14 @@ RSpec.describe Sync::UpdateRooms do
 
   describe "department enrichment — bulk preload + per-id fallback" do
     it "enriches a room whose department id is in the bulk preload" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -255,6 +323,14 @@ RSpec.describe Sync::UpdateRooms do
     end
 
     it "falls back to a per-department fetch when a room's dept id is missing from the preload" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       fallback_stub = stub_department_fallback
       stub_rooms_feed
@@ -277,6 +353,14 @@ RSpec.describe Sync::UpdateRooms do
     # WebMock's disable_net_connect! would raise on that unstubbed request
     # and this example would fail.
     it "requests the department preload endpoint exactly once for the whole run" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       preload_stub = stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -296,6 +380,14 @@ RSpec.describe Sync::UpdateRooms do
       # for the wrong reason. Running the phase for real once establishes an
       # exact baseline, then a single field is mutated out from under it —
       # the only genuine change the second run should detect.
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -306,8 +398,8 @@ RSpec.describe Sync::UpdateRooms do
 
       expect(result).to be_success
       expect(Room.for_current_workspace.find_by!(rmrecnbr: "2005046").square_feet).to eq(850)
-      expect(counter(phase, :created)).to eq(0)
-      expect(phase.counters).to include("updated" => 1)
+      expect(counter(phase(run), :created)).to eq(0)
+      expect(phase(run).counters).to include("updated" => 1)
     end
   end
 
@@ -320,6 +412,14 @@ RSpec.describe Sync::UpdateRooms do
     end
 
     it "looks up each building's rooms and floors once, not once per room, and units once per run" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -331,6 +431,14 @@ RSpec.describe Sync::UpdateRooms do
     end
 
     it "asks the gateway about a department missing from the preload once per run, however many rooms name it" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       fallback_stub = stub_department_fallback
       stub_um_get("/bf/Buildings/v2/RoomInfo/1005046", fixture: "rooms_1005046_two_chemistry.json",
@@ -347,6 +455,14 @@ RSpec.describe Sync::UpdateRooms do
 
   describe "idempotency" do
     it "reports 0 created/updated/deactivated on a second run against the same feed" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stub_departments_feed
       stub_department_fallback
       stub_rooms_feed
@@ -355,15 +471,23 @@ RSpec.describe Sync::UpdateRooms do
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(counter(phase, :created)).to eq(0)
-      expect(counter(phase, :updated)).to eq(0)
-      expect(counter(phase, :deactivated)).to eq(0)
+      expect(counter(phase(run), :created)).to eq(0)
+      expect(counter(phase(run), :updated)).to eq(0)
+      expect(counter(phase(run), :deactivated)).to eq(0)
       expect(Room.for_current_workspace.count).to eq(4)
     end
   end
 
   describe "deactivation sweep (Brief §6.1 phase 3 / §8.4 — deactivate, never delete)" do
     it "deactivates a pre-existing room absent from every building's feed" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       absent = create(:room, workspace: workspace, building: building_mlb, rmrecnbr: "9999999", in_feed: true)
       stub_departments_feed
       stub_department_fallback
@@ -373,10 +497,18 @@ RSpec.describe Sync::UpdateRooms do
 
       expect(result).to be_success
       expect(absent.reload.in_feed).to be false
-      expect(phase.counters).to include("deactivated" => 1)
+      expect(phase(run).counters).to include("deactivated" => 1)
     end
 
     it "reactivates a room that reappears in the feed" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       reappearing = create(:room, workspace: workspace, building: building_mlb, rmrecnbr: "2005046", in_feed: false)
       stub_departments_feed
       stub_department_fallback
@@ -395,6 +527,14 @@ RSpec.describe Sync::UpdateRooms do
     # (already committed) while stale_second raised — exactly the
     # half-deactivated state Brief §6.1's "all-or-nothing" rules out.
     it "rolls back every deactivation in the batch when one raises mid-sweep" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       stale_first = create(:room, workspace: workspace, building: building_mlb, rmrecnbr: "9999001", in_feed: true)
       stale_second = create(:room, workspace: workspace, building: building_mlb, rmrecnbr: "9999002", in_feed: true)
       stub_departments_feed
@@ -418,6 +558,14 @@ RSpec.describe Sync::UpdateRooms do
     end
 
     it "skips the sweep and warns instead of deactivating every room when every building's feed returns zero rows" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       untouched = create(:room, workspace: workspace, building: building_mlb, rmrecnbr: "9999003", in_feed: true)
       stub_departments_feed
       stub_um_get("/bf/Buildings/v2/RoomInfo/1005046", fixture: "rooms_empty.json",
@@ -428,15 +576,23 @@ RSpec.describe Sync::UpdateRooms do
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(phase).to be_succeeded
+      expect(phase(run)).to be_succeeded
       expect(untouched.reload.in_feed).to be true
-      expect(counter(phase, :deactivated)).to eq(0)
-      expect(phase.warnings).to include(a_string_matching(/zero rows/i))
+      expect(counter(phase(run), :deactivated)).to eq(0)
+      expect(phase(run).warnings).to include(a_string_matching(/zero rows/i))
     end
   end
 
   describe "D6: hidden_at is never touched by this phase" do
     it "leaves a hidden room's hidden_at intact when it is deactivated" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       hidden = create(:room, :hidden, workspace: workspace, building: building_mlb, rmrecnbr: "9999004", in_feed: true)
       original_hidden_at = hidden.hidden_at
       stub_departments_feed
@@ -451,6 +607,14 @@ RSpec.describe Sync::UpdateRooms do
     end
 
     it "leaves a hidden room's hidden_at intact when it reactivates" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       hidden = create(:room, :hidden, workspace: workspace, building: building_mlb, rmrecnbr: "2005046", in_feed: false)
       original_hidden_at = hidden.hidden_at
       stub_departments_feed
@@ -467,6 +631,13 @@ RSpec.describe Sync::UpdateRooms do
 
   describe "dry run (Brief §6.1 API_UPDATE_DELETE_DRY_RUN)" do
     it "does not deactivate but records the count and warns with the rmrecnbr" do
+      workspace = create(:workspace)
+      client = UmApi::Client.new
+      building_mlb = create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building")
+      building_ah = create(:building, workspace: workspace, bldrecnbr: "1005090", name: "Angell Hall")
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      stub_um_token(scope: "department")
       dry_run = create(:sync_run, workspace: workspace, dry_run: true)
       stale = create(:room, workspace: workspace, building: building_mlb, rmrecnbr: "9999005", in_feed: true)
       stub_departments_feed

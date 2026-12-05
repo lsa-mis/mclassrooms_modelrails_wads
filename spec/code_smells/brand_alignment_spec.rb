@@ -1,9 +1,7 @@
 require "rails_helper"
 
 RSpec.describe "Brand alignment" do
-  let(:brand_css) { Rails.root.join("app/assets/tailwind/tokens/_brand.css").read }
-
-  def primary(shade)
+  def primary(shade, brand_css)
     match = brand_css.match(/--primary-#{shade}:\s*oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)\s*\)/)
     raise ArgumentError, "no oklch --primary-#{shade} in _brand.css" unless match
 
@@ -19,7 +17,8 @@ RSpec.describe "Brand alignment" do
   end
 
   it "uses the brand's hue as the default identity hue" do
-    expect(Identity::DEFAULT_HUE).to eq(primary(900).last.round)
+    brand_css = Rails.root.join("app/assets/tailwind/tokens/_brand.css").read
+    expect(Identity::DEFAULT_HUE).to eq(primary(900, brand_css).last.round)
   end
 
   it "defaults new workspaces and users to that hue" do
@@ -28,6 +27,7 @@ RSpec.describe "Brand alignment" do
   end
 
   it "colors email buttons and links with the brand's interactive shade" do
-    expect(MailerTheme::INTERACTIVE).to eq(srgb_hex(*primary(800)))
+    brand_css = Rails.root.join("app/assets/tailwind/tokens/_brand.css").read
+    expect(MailerTheme::INTERACTIVE).to eq(srgb_hex(*primary(800, brand_css)))
   end
 end

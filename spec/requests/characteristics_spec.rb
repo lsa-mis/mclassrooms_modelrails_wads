@@ -1,25 +1,18 @@
 require "rails_helper"
 
 RSpec.describe "GET /filters-glossary", type: :request do
-  let(:workspace) { create(:workspace, slug: "characteristics-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  def viewer
+  def viewer(workspace)
     user = create(:user)
     membership = Membership.find_by!(user: user, workspace: workspace)
     membership.update!(role: Role.system_default!("viewer"))
     user
   end
 
-  let(:building) { create(:building, workspace: workspace) }
-  let(:room) { create(:room, building: building, workspace: workspace) }
-
   describe "unauthenticated" do
     it "redirects to sign-in instead of rendering the glossary" do
+      workspace = create(:workspace, slug: "characteristics-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
       get filters_glossary_path
 
       expect(response).to redirect_to(new_session_path)
@@ -28,10 +21,15 @@ RSpec.describe "GET /filters-glossary", type: :request do
 
   describe "signed in" do
     it "returns 200 with a category heading, an entry label, its short_code, and its long_description" do
+      workspace = create(:workspace, slug: "characteristics-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace)
       create(:room_characteristic, room: room, workspace: workspace, short_code: "projector",
              description: "Media: Projector", long_description: "A ceiling-mounted digital projector.")
 
-      sign_in(viewer)
+      sign_in(viewer(workspace))
       get filters_glossary_path
 
       expect(response).to have_http_status(:ok)
@@ -49,11 +47,16 @@ RSpec.describe "GET /filters-glossary", type: :request do
     # doesn't normalize short_code itself, only CharacteristicDisplayRule
     # does (before_validation), per CodeNormalizer's header comment.
     it "still includes a characteristic marked filterable: false" do
+      workspace = create(:workspace, slug: "characteristics-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace)
       create(:room_characteristic, room: room, workspace: workspace, short_code: "projector",
              description: "Media: Projector", long_description: "Not filterable but still listed here.")
       create(:characteristic_display_rule, workspace: workspace, short_code: "projector", filterable: false)
 
-      sign_in(viewer)
+      sign_in(viewer(workspace))
       get filters_glossary_path
 
       expect(response).to have_http_status(:ok)
@@ -61,12 +64,17 @@ RSpec.describe "GET /filters-glossary", type: :request do
     end
 
     it "lists entries within a group alphabetically by label" do
+      workspace = create(:workspace, slug: "characteristics-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace)
+      room = create(:room, building: building, workspace: workspace)
       create(:room_characteristic, room: room, workspace: workspace, short_code: "whiteboard",
              description: "Media: Whiteboard", long_description: "A whiteboard.")
       create(:room_characteristic, room: room, workspace: workspace, short_code: "projector",
              description: "Media: Projector", long_description: "A projector.")
 
-      sign_in(viewer)
+      sign_in(viewer(workspace))
       get filters_glossary_path
 
       expect(response.body.index("Projector")).to be < response.body.index("Whiteboard")

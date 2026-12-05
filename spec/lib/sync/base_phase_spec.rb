@@ -279,22 +279,21 @@ RSpec.describe Sync::BasePhase do
   describe "progress within a step" do
     include ActiveSupport::Testing::TimeHelpers
 
-    let(:run) { create(:sync_run) }
-
-    def contacts_row = run.sync_phases.find_by!(key: "contacts")
+    def contacts_row(run) = run.sync_phases.find_by!(key: "contacts")
 
     it "saves the total at once and the count done at most every PROGRESS_INTERVAL, with the changes so far" do
+      run = create(:sync_run)
       freeze_time
       seen = []
       script = lambda do |step|
         step.progress_total!(3)
-        seen << [ contacts_row.items_done, contacts_row.items_total ]
+        seen << [ contacts_row(run).items_done, contacts_row(run).items_total ]
         step.count(:updated)
         step.progress!
-        seen << [ contacts_row.items_done, contacts_row.counters ]
+        seen << [ contacts_row(run).items_done, contacts_row(run).counters ]
         travel Sync::BasePhase::PROGRESS_INTERVAL
         step.progress!
-        seen << [ contacts_row.items_done, contacts_row.counters ]
+        seen << [ contacts_row(run).items_done, contacts_row(run).counters ]
         step.progress!
       end
 
@@ -302,10 +301,11 @@ RSpec.describe Sync::BasePhase do
       ProgressTestPhase.call(run:, client: FakeClient.new)
 
       expect(seen).to eq([ [ 0, 3 ], [ 0, {} ], [ 2, { "updated" => 1 } ] ])
-      expect(contacts_row).to have_attributes(status: "succeeded", items_done: 3, items_total: 3)
+      expect(contacts_row(run)).to have_attributes(status: "succeeded", items_done: 3, items_total: 3)
     end
 
     it "leaves a step that never reports progress without a total" do
+      run = create(:sync_run)
       SucceedingTestPhase.call(run:, client: FakeClient.new)
 
       expect(run.sync_phases.find_by!(key: "campuses")).to have_attributes(items_done: nil, items_total: nil)

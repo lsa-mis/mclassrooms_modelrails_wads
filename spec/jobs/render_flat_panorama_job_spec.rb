@@ -10,16 +10,14 @@ require "vips"
 RSpec.describe RenderFlatPanoramaJob do
   include ActiveJob::TestHelper   # NOT globally included in this suite
 
-  let(:workspace) { create(:workspace, slug: "flat-pano-ws", personal: false) }
-  let(:building)  { create(:building, workspace: workspace) }
-  let(:room)      { create(:room, :with_equirect_panorama, building: building, workspace: workspace) }
-
   before { clear_enqueued_jobs }
 
-  def run = described_class.perform_now(room.id)
+  def run(room) = described_class.perform_now(room.id)
 
   describe "the attach hook" do
     it "enqueues a render when a panorama is attached" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
       bare = create(:room, building: building, workspace: workspace)
 
       expect {
@@ -29,6 +27,9 @@ RSpec.describe RenderFlatPanoramaJob do
     end
 
     it "does not enqueue on an unrelated attribute change" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
       room && clear_enqueued_jobs
 
       expect { room.update!(nickname: "Renamed") }.not_to have_enqueued_job(described_class)
@@ -37,6 +38,9 @@ RSpec.describe RenderFlatPanoramaJob do
     # The loop the Room-level callback created: attaching the DERIVED image must
     # not trigger another render.
     it "does not enqueue when the flat panorama itself is attached" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
       room && clear_enqueued_jobs
 
       expect {
@@ -48,7 +52,10 @@ RSpec.describe RenderFlatPanoramaJob do
 
   describe "rendering" do
     it "renders the view and stamps the source key and the projection recipe" do
-      run
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
+      run(room)
 
       room.reload
       expect(room.flat_panorama).to be_attached
@@ -70,7 +77,10 @@ RSpec.describe RenderFlatPanoramaJob do
     # about what a visitor sees on a wide stage at 2x; the second expectation
     # is what fails if the job ever passes a width the recipe does not name.
     it "stores a render at the projection's own dimensions" do
-      run
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
+      run(room)
 
       bytes = room.reload.flat_panorama.blob.download
       image = Vips::Image.new_from_buffer(bytes, "")
@@ -84,32 +94,41 @@ RSpec.describe RenderFlatPanoramaJob do
     # job has returned passes even for an implementation that sets it on the
     # last line, after every tenant-scoped query has already run unscoped.
     it "establishes workspace context before doing any tenant-scoped work" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
       seen = nil
       allow(Panorama::Rectilinear).to receive(:render).and_wrap_original do |original, *args, **opts|
         seen = Current.workspace
         original.call(*args, **opts)
       end
 
-      run
+      run(room)
 
       expect(seen).to eq(workspace)
     end
 
     it "is a no-op when the view is already fresh" do
-      run
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
+      run(room)
       original = room.reload.flat_panorama.blob.id
 
-      run
+      run(room)
 
       expect(room.reload.flat_panorama.blob.id).to eq(original)
     end
 
     it "re-renders when the projection recipe changes" do
-      run
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
+      run(room)
       original = room.reload.flat_panorama.blob.id
       allow(Panorama::Rectilinear).to receive(:signature).and_return("hfov90-aspect2-w1024")
 
-      run
+      run(room)
 
       expect(room.reload.flat_panorama.blob.id).not_to eq(original)
     end
@@ -118,22 +137,30 @@ RSpec.describe RenderFlatPanoramaJob do
     # blob row with a correct stamp and NO FILE. Without this check the room
     # serves a 404 image forever and view_status calls it "up to date".
     it "re-renders when the stamped blob has no file on disk" do
-      run
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
+      run(room)
       blob = room.reload.flat_panorama.blob
       blob.service.delete(blob.key)
 
-      run
+      run(room)
 
       expect(room.reload.flat_panorama.blob.id).not_to eq(blob.id)
     end
 
     it "leaves exactly one attachment after repeated runs" do
-      3.times { run }
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
+      3.times { run(room) }
 
       expect(ActiveStorage::Attachment.where(record: room.reload, name: "flat_panorama").count).to eq(1)
     end
 
     it "does nothing when no panorama is attached" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
       bare = create(:room, building: building, workspace: workspace)
 
       expect { described_class.perform_now(bare.id) }.not_to raise_error
@@ -143,6 +170,8 @@ RSpec.describe RenderFlatPanoramaJob do
     # discard_on is implemented with rescue_from, and perform_now runs rescue
     # handlers — so a discarded error is SWALLOWED here, not raised.
     it "discards a non-equirectangular source and records why" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
       square = create(:room, :with_panorama, building: building, workspace: workspace)
 
       expect { described_class.perform_now(square.id) }.not_to raise_error
@@ -154,6 +183,8 @@ RSpec.describe RenderFlatPanoramaJob do
     end
 
     it "does not retry a source already recorded as permanently failed" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
       square = create(:room, :with_panorama, building: building, workspace: workspace)
       described_class.perform_now(square.id)
 
@@ -162,6 +193,9 @@ RSpec.describe RenderFlatPanoramaJob do
     end
 
     it "discards when the room no longer exists" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
       id = room.id
       room.destroy!
 
@@ -179,6 +213,9 @@ RSpec.describe RenderFlatPanoramaJob do
     # synchronously. Same end state, different reason — only the log tells
     # them apart, and only one of the two is the guard being tested.
     it "discards output when the panorama is purged mid-render" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
       allow(Panorama::Rectilinear).to receive(:render).and_wrap_original do |original, *args, **opts|
         result = original.call(*args, **opts)
         room.panorama.purge
@@ -186,7 +223,7 @@ RSpec.describe RenderFlatPanoramaJob do
       end
       allow(Rails.logger).to receive(:info).and_call_original
 
-      expect { run }.not_to raise_error
+      expect { run(room) }.not_to raise_error
       expect(room.reload.flat_panorama).not_to be_attached
       expect(Rails.logger).to have_received(:info)
         .with(a_string_matching(/superseded mid-render; output discarded/))
@@ -200,6 +237,9 @@ RSpec.describe RenderFlatPanoramaJob do
     # been enqueued and will find nothing wrong to correct. A permanently stale
     # render of a photo nobody can see any more.
     it "discards output when the panorama is replaced mid-render" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
       allow(Panorama::Rectilinear).to receive(:render).and_wrap_original do |original, *args, **opts|
         result = original.call(*args, **opts)
         room.panorama.attach(io: Rails.root.join("spec/fixtures/files/equirect.png").open,
@@ -208,7 +248,7 @@ RSpec.describe RenderFlatPanoramaJob do
       end
       allow(Rails.logger).to receive(:info).and_call_original
 
-      expect { run }.not_to raise_error
+      expect { run(room) }.not_to raise_error
 
       room.reload
       expect(room.panorama).to be_attached
@@ -226,6 +266,8 @@ RSpec.describe RenderFlatPanoramaJob do
     # excludes the room via `candidates`, and the failure report tells the
     # operator to replace the photo they just replaced.
     it "does not tombstone a panorama that was replaced before the failure was recorded" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
       square = create(:room, :with_panorama, building: building, workspace: workspace)
       allow(Rails.logger).to receive(:info).and_call_original
       allow(Panorama::Rectilinear).to receive(:render).and_wrap_original do |_original, *_args, **_opts|
@@ -256,6 +298,9 @@ RSpec.describe RenderFlatPanoramaJob do
     # do NOT wrap this in perform_enqueued_jobs — the factory's own panorama
     # attach already enqueued a render, and performing it re-enters the stub.
     it "purges its own output if the panorama vanishes between the guard and the attach" do
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
       purged = false
       allow(Panorama::Rectilinear).to receive(:signature).and_wrap_original do |original, *args, **opts|
         unless purged
@@ -266,7 +311,7 @@ RSpec.describe RenderFlatPanoramaJob do
       end
       allow(Rails.logger).to receive(:info).and_call_original
 
-      expect { run }.not_to raise_error
+      expect { run(room) }.not_to raise_error
 
       expect(room.reload.flat_panorama).not_to be_attached
       expect(Rails.logger).to have_received(:info)
@@ -284,9 +329,12 @@ RSpec.describe RenderFlatPanoramaJob do
       # string is a legal NOT NULL value at the DB layer (it isn't NULL), so
       # this trips only the `presence: true` validation, not the DB's unique
       # index on rmrecnbr the way reusing another room's value would.
+      workspace = create(:workspace, slug: "flat-pano-ws", personal: false)
+      building = create(:building, workspace: workspace)
+      room = create(:room, :with_equirect_panorama, building: building, workspace: workspace)
       room.update_column(:rmrecnbr, "")
 
-      expect { run }.to raise_error(/flat_panorama did not persist/)
+      expect { run(room) }.to raise_error(/flat_panorama did not persist/)
 
       expect(Room.find(room.id).flat_panorama).not_to be_attached
     end

@@ -52,19 +52,7 @@ RSpec.describe Sync::UpdateBuildings do
     original.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
   end
 
-  let(:workspace) { create(:workspace) }
-  let(:run) { create(:sync_run, workspace: workspace) }
-  let(:client) { UmApi::Client.new }
-
-  before do
-    Current.workspace = workspace
-    stub_um_token(scope: "buildings")
-    # Every SyncScopeRule's `value` is a plain string; campus 100 is the
-    # in-scope campus for every example below unless a test overrides it.
-    create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
-  end
-
-  def phase = run.sync_phases.find_by!(key: "buildings")
+  def phase(run) = run.sync_phases.find_by!(key: "buildings")
 
   def stub_buildings_feed
     page1_stub = stub_um_get("/bf/Buildings/v2/BuildingInfo", fixture: "building_info_page1.json",
@@ -76,6 +64,14 @@ RSpec.describe Sync::UpdateBuildings do
 
   describe "a first run against an empty workspace" do
     it "creates only the campus-100 buildings and reports accurate counters" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       stub_buildings_feed
 
       result = described_class.call(run: run, client: client)
@@ -93,12 +89,20 @@ RSpec.describe Sync::UpdateBuildings do
       expect(mlb.country).to eq("USA")
       expect(mlb.in_feed).to be true
 
-      expect(phase).to be_succeeded
-      expect(phase.counters).to include("created" => 2)
-      expect(counter(phase, :updated)).to eq(0)
+      expect(phase(run)).to be_succeeded
+      expect(phase(run).counters).to include("created" => 2)
+      expect(counter(phase(run), :updated)).to eq(0)
     end
 
     it "stamps a new building with the local Campus matching its BuildingCampusCode" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       campus = create(:campus, workspace: workspace, code: "100")
       stub_buildings_feed
 
@@ -108,6 +112,14 @@ RSpec.describe Sync::UpdateBuildings do
     end
 
     it "excludes a building whose campus is not campus_allow-listed" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       stub_buildings_feed
 
       described_class.call(run: run, client: client)
@@ -116,6 +128,14 @@ RSpec.describe Sync::UpdateBuildings do
     end
 
     it "includes a campus-250 building anyway when it is building_allow-listed" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       create(:sync_scope_rule, workspace: workspace, rule_type: "building_allow", value: "1005200")
       stub_buildings_feed
 
@@ -125,6 +145,14 @@ RSpec.describe Sync::UpdateBuildings do
     end
 
     it "still excludes a building_exclude-listed bldrecnbr even though its campus is allowed" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       create(:sync_scope_rule, workspace: workspace, rule_type: "building_exclude", value: "1005046")
       stub_buildings_feed
 
@@ -135,6 +163,14 @@ RSpec.describe Sync::UpdateBuildings do
     end
 
     it "building_exclude wins even when the same bldrecnbr is ALSO building_allow-listed" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       create(:sync_scope_rule, workspace: workspace, rule_type: "building_allow", value: "1005200")
       create(:sync_scope_rule, workspace: workspace, rule_type: "building_exclude", value: "1005200")
       stub_buildings_feed
@@ -145,6 +181,14 @@ RSpec.describe Sync::UpdateBuildings do
     end
 
     it "enqueues GeocodeBuildingJob only for buildings actually created" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       stub_buildings_feed
 
       expect { described_class.call(run: run, client: client) }
@@ -154,6 +198,14 @@ RSpec.describe Sync::UpdateBuildings do
 
   describe "a second run with one changed field" do
     it "updates only the changed building, counts it, and does not enqueue geocoding for an update" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Stale Name",
         abbreviation: "MLB", address: "812 E Washington St", city: "Ann Arbor", state: "MI",
         zip: "48109", country: "USA", in_feed: true)
@@ -168,11 +220,19 @@ RSpec.describe Sync::UpdateBuildings do
 
       expect(result).to be_success
       expect(Building.for_current_workspace.find_by!(bldrecnbr: "1005046").name).to eq("Modern Languages Building")
-      expect(counter(phase, :created)).to eq(0)
-      expect(phase.counters).to include("updated" => 1)
+      expect(counter(phase(run), :created)).to eq(0)
+      expect(phase(run).counters).to include("updated" => 1)
     end
 
     it "does not count a no-op update when the fetched row matches what's already stored" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       create(:building, workspace: workspace, bldrecnbr: "1005046", name: "Modern Languages Building",
         abbreviation: "MLB", address: "812 E Washington St", city: "Ann Arbor", state: "MI",
         zip: "48109", country: "USA", in_feed: true)
@@ -183,26 +243,42 @@ RSpec.describe Sync::UpdateBuildings do
 
       described_class.call(run: run, client: client)
 
-      expect(counter(phase, :created)).to eq(0)
-      expect(counter(phase, :updated)).to eq(0)
+      expect(counter(phase(run), :created)).to eq(0)
+      expect(counter(phase(run), :updated)).to eq(0)
     end
   end
 
   describe "idempotency" do
     it "reports 0 created/updated on a second run against the same feed" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       stub_buildings_feed
       described_class.call(run: run, client: client)
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(counter(phase, :created)).to eq(0)
-      expect(counter(phase, :updated)).to eq(0)
+      expect(counter(phase(run), :created)).to eq(0)
+      expect(counter(phase(run), :updated)).to eq(0)
       expect(Building.for_current_workspace.count).to eq(2)
     end
   end
 
   describe "D6: hidden_at is never touched by sync" do
     it "leaves a hidden building's hidden_at intact after an update" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       hidden_building = create(:building, :hidden, workspace: workspace, bldrecnbr: "1005046", name: "Old Name")
       original_hidden_at = hidden_building.hidden_at
       stub_buildings_feed
@@ -217,6 +293,14 @@ RSpec.describe Sync::UpdateBuildings do
 
   describe "warn-only absence (Brief §8.4) — buildings are never deleted or deactivated" do
     it "warns naming the bldrecnbr for a pre-existing building absent from the feed, without deleting or flipping in_feed" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       absent = create(:building, workspace: workspace, bldrecnbr: "9999999", name: "Demolished Hall", in_feed: true)
       stub_buildings_feed
 
@@ -225,7 +309,7 @@ RSpec.describe Sync::UpdateBuildings do
       expect(result).to be_success
       expect(Building.for_current_workspace.exists?(id: absent.id)).to be true
       expect(absent.reload.in_feed).to be true
-      expect(phase.warnings).to include(a_string_matching(/9999999/))
+      expect(phase(run).warnings).to include(a_string_matching(/9999999/))
     end
 
     it "does not warn about a building that is present in the feed but filtered out by scope rules" do
@@ -236,16 +320,32 @@ RSpec.describe Sync::UpdateBuildings do
       # or every run would wrongly warn about it. Its pre-existing local
       # row (simulating "previously allowed, since excluded") must also be
       # left untouched — filtered out, not updated.
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       pre_existing = create(:building, workspace: workspace, bldrecnbr: "1005200", name: "Old DEDC Name", in_feed: true)
       stub_buildings_feed
 
       described_class.call(run: run, client: client)
 
-      expect(phase.warnings).not_to include(a_string_matching(/1005200/))
+      expect(phase(run).warnings).not_to include(a_string_matching(/1005200/))
       expect(pre_existing.reload.name).to eq("Old DEDC Name")
     end
 
     it "emits one summary warning instead of one per building when the feed returns zero rows" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new
+      Current.workspace = workspace
+      stub_um_token(scope: "buildings")
+      # Every SyncScopeRule's `value` is a plain string; campus 100 is the
+      # in-scope campus for every example below unless a test overrides it.
+      create(:sync_scope_rule, workspace: workspace, rule_type: "campus_allow", value: "100")
       create(:building, workspace: workspace, bldrecnbr: "1005046", in_feed: true)
       create(:building, workspace: workspace, bldrecnbr: "1005090", in_feed: true)
       stub_um_get("/bf/Buildings/v2/BuildingInfo", fixture: "building_info_empty.json",
@@ -254,9 +354,9 @@ RSpec.describe Sync::UpdateBuildings do
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(phase).to be_succeeded
-      expect(phase.warnings.size).to eq(1)
-      expect(phase.warnings).to include(a_string_matching(/zero rows/i))
+      expect(phase(run)).to be_succeeded
+      expect(phase(run).warnings.size).to eq(1)
+      expect(phase(run).warnings).to include(a_string_matching(/zero rows/i))
     end
   end
 end

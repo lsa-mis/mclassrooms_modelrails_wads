@@ -46,19 +46,9 @@ RSpec.describe Sync::UpdateCharacteristics do
     original.each { |key, value| value.nil? ? ENV.delete(key) : ENV[key] = value }
   end
 
-  let(:workspace) { create(:workspace) }
-  let(:run) { create(:sync_run, workspace: workspace) }
   # No-op sleeper, exactly like update_facility_ids_spec.rb's rationale: the
   # 429-retry example below would otherwise really sleep 61s.
-  let(:client) { UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { })) }
-  let!(:building) { create(:building, workspace: workspace) }
-
-  before do
-    Current.workspace = workspace
-    stub_um_token(scope: "classrooms")
-  end
-
-  def phase = run.sync_phases.find_by!(key: "characteristics")
+  def phase(run) = run.sync_phases.find_by!(key: "characteristics")
 
   def stub_characteristics(facility_code: "MLB1200", fixture: "characteristics_MLB1200.json")
     stub_um_get("/aa/ClassroomList/v2/Classrooms/#{facility_code}/Characteristics", fixture: fixture)
@@ -66,6 +56,12 @@ RSpec.describe Sync::UpdateCharacteristics do
 
   describe "per-room diff" do
     it "creates every characteristic missing from the room" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       stub_characteristics
 
@@ -73,11 +69,17 @@ RSpec.describe Sync::UpdateCharacteristics do
 
       expect(result).to be_success
       expect(room.room_characteristics.pluck(:code)).to contain_exactly("101", "102", "103")
-      expect(phase.counters).to include("added" => 3, "api_calls" => 1, "rate_limit_sleeps" => 0)
-      expect(counter(phase, :removed)).to eq(0)
+      expect(phase(run).counters).to include("added" => 3, "api_calls" => 1, "rate_limit_sleeps" => 0)
+      expect(counter(phase(run), :removed)).to eq(0)
     end
 
     it "deletes a pre-existing characteristic absent from the room's response" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       departed = create(:room_characteristic, workspace: workspace, room: room, code: "OLDCODE", short_code: "Old")
       stub_characteristics
@@ -87,10 +89,16 @@ RSpec.describe Sync::UpdateCharacteristics do
       expect(result).to be_success
       expect(RoomCharacteristic.exists?(departed.id)).to be false
       expect(room.room_characteristics.pluck(:code)).to contain_exactly("101", "102", "103")
-      expect(phase.counters).to include("added" => 3, "removed" => 1)
+      expect(phase(run).counters).to include("added" => 3, "removed" => 1)
     end
 
     it "deletes ALL of a room's characteristics when its response comes back empty" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       create(:room_characteristic, workspace: workspace, room: room, code: "101", short_code: "InstrComp")
       create(:room_characteristic, workspace: workspace, room: room, code: "102", short_code: "LectureCap")
@@ -100,11 +108,17 @@ RSpec.describe Sync::UpdateCharacteristics do
 
       expect(result).to be_success
       expect(room.room_characteristics.count).to eq(0)
-      expect(counter(phase, :added)).to eq(0)
-      expect(phase.counters).to include("removed" => 2)
+      expect(counter(phase(run), :added)).to eq(0)
+      expect(phase(run).counters).to include("removed" => 2)
     end
 
     it "leaves a matched characteristic untouched (no update, no re-save)" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       existing = create(:room_characteristic, workspace: workspace, room: room, code: "101", short_code: "InstrComp")
       stub_characteristics
@@ -117,6 +131,12 @@ RSpec.describe Sync::UpdateCharacteristics do
 
   describe "a facility covering more than one room (sync-fix Task 4: group by RmRecNbr)" do
     it "applies only the characteristics matching each room's own RmRecNbr, never the other room's rows" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room_a = create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       room_b = create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005047")
       stub_characteristics(fixture: "characteristics_MLB1200_multi_room.json")
@@ -131,6 +151,12 @@ RSpec.describe Sync::UpdateCharacteristics do
 
   describe "short-code normalization (Brief §6.1 phase 5)" do
     it "normalizes a non-alphanumeric short code to alphanumerics per the phase-1 rule" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       stub_characteristics
 
@@ -149,6 +175,12 @@ RSpec.describe Sync::UpdateCharacteristics do
     # and a LATER room in the same run is unaffected — the phase still
     # succeeds.
     it "skips a row whose short code normalizes to blank without aborting the rest of the run" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room_a = create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       room_b = create(:room, workspace: workspace, building: building, facility_code: "AH0100", rmrecnbr: "2005090")
       stub_characteristics(facility_code: "MLB1200", fixture: "characteristics_with_blank.json")
@@ -157,14 +189,14 @@ RSpec.describe Sync::UpdateCharacteristics do
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(phase).to be_succeeded
+      expect(phase(run)).to be_succeeded
       # room_a: the valid Chrstc 101 row synced, the blank Chrstc 999 row skipped.
       # Query RoomCharacteristic directly (not room.room_characteristics.count
       # across two Room instances, which trips Bullet's counter-cache advice).
       expect(RoomCharacteristic.where(room: room_a).pluck(:code)).to contain_exactly("101")
       # room_b (processed AFTER room_a) still synced fully — no abort.
       expect(RoomCharacteristic.where(room: room_b).count).to eq(3)
-      expect(counter(phase, :skipped)).to eq(1)
+      expect(counter(phase(run), :skipped)).to eq(1)
     end
   end
 
@@ -176,6 +208,12 @@ RSpec.describe Sync::UpdateCharacteristics do
   # on EQUAL stored values — this pins that the join will match.
   describe "phase-3 join correctness: sync and display-rule short codes converge" do
     it "writes a RoomCharacteristic.short_code equal to a CharacteristicDisplayRule built from the same raw short code" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       stub_characteristics
 
@@ -190,6 +228,12 @@ RSpec.describe Sync::UpdateCharacteristics do
 
   describe "D14: writes touch updated_at so phase 3's derived cache version advances" do
     it "advances RoomCharacteristic.maximum(:updated_at) without any explicit cache-stamp write" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       travel_to(1.day.ago) do
         create(:room_characteristic, workspace: workspace, room: room, code: "OLDCODE", short_code: "Old")
@@ -209,6 +253,12 @@ RSpec.describe Sync::UpdateCharacteristics do
 
   describe "idempotency" do
     it "reports 0 added/0 removed on a second run against the same response" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       room = create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       stub_characteristics
 
@@ -216,14 +266,20 @@ RSpec.describe Sync::UpdateCharacteristics do
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(counter(phase, :added)).to eq(0)
-      expect(counter(phase, :removed)).to eq(0)
+      expect(counter(phase(run), :added)).to eq(0)
+      expect(counter(phase(run), :removed)).to eq(0)
       expect(room.room_characteristics.count).to eq(3)
     end
   end
 
   describe "only facility-coded rooms are fetched" do
     it "never requests the endpoint for a room without a facility_code" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       create(:room, workspace: workspace, building: building, facility_code: nil)
       stub_characteristics
@@ -231,12 +287,18 @@ RSpec.describe Sync::UpdateCharacteristics do
       result = described_class.call(run: run, client: client)
 
       expect(result).to be_success
-      expect(phase.counters).to include("api_calls" => 1)
+      expect(phase(run).counters).to include("api_calls" => 1)
     end
   end
 
   describe "per-room 429 retry (Brief §6.1 phase 4)" do
     it "retries after a transient 429 from a room's characteristics endpoint and still succeeds" do
+      workspace = create(:workspace)
+      run = create(:sync_run, workspace: workspace)
+      client = UmApi::Client.new(rate_limiter: UmApi::RateLimiter.new(sleeper: ->(_seconds) { }))
+      building = create(:building, workspace: workspace)
+      Current.workspace = workspace
+      stub_um_token(scope: "classrooms")
       create(:room, workspace: workspace, building: building, facility_code: "MLB1200", rmrecnbr: "2005046")
       url = "#{UmApiStubs::DEFAULT_BASE_URL}/aa/ClassroomList/v2/Classrooms/MLB1200/Characteristics"
       stub_request(:get, url).to_return(
@@ -248,7 +310,7 @@ RSpec.describe Sync::UpdateCharacteristics do
 
       expect(result).to be_success
       expect(RoomCharacteristic.count).to eq(3)
-      expect(counter(phase, :rate_limit_sleeps)).to eq(1)
+      expect(counter(phase(run), :rate_limit_sleeps)).to eq(1)
     end
   end
 end
