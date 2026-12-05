@@ -2,8 +2,8 @@
 
 # Runs a media ingest (building photos, panoramas) over the example's scratch directory.
 module MediaIngestHelpers
-  def run_ingest(**opts)
-    described_class.call(directory: @dir, workspace: workspace, **opts)
+  def run_ingest(workspace, **opts)
+    described_class.call(directory: @dir, workspace:, **opts)
   end
 end
 

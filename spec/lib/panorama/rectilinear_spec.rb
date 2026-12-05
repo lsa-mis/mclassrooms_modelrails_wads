@@ -22,25 +22,29 @@ RSpec.describe Panorama::Rectilinear do
     end
   end
 
-  let(:source) do
-    path = File.join(@dir, "coord_equirect.png")
-    Vips::Image.xyz(256, 128).bandjoin(Vips::Image.black(256, 128)).cast(:uchar).pngsave(path)
-    path
-  end
-
-  def sample(px, py, width: 64)
+  def sample(px, py, width: 64, source:)
     described_class.project(source, width: width).getpoint(px, py).first(2)
   end
 
   describe ".project" do
     it "renders a 2:1 image at the requested width" do
+      source = begin
+        path = File.join(@dir, "coord_equirect.png")
+        Vips::Image.xyz(256, 128).bandjoin(Vips::Image.black(256, 128)).cast(:uchar).pngsave(path)
+        path
+      end
       image = described_class.project(source, width: 64)
 
       expect([ image.width, image.height ]).to eq([ 64, 32 ])
     end
 
     it "puts the source's centre at the centre of the render" do
-      u, v = sample(32, 16)
+      source = begin
+        path = File.join(@dir, "coord_equirect.png")
+        Vips::Image.xyz(256, 128).bandjoin(Vips::Image.black(256, 128)).cast(:uchar).pngsave(path)
+        path
+      end
+      u, v = sample(32, 16, source:)
 
       expect(u).to be_within(2).of(129)
       expect(v).to be_within(2).of(65)
@@ -50,8 +54,13 @@ RSpec.describe Panorama::Rectilinear do
     # 163.0, and an hfov of 90 instead of 100 lands on 160 — only three units
     # away, so a loose tolerance here would let a wrong constant through.
     it "maps the horizontal extremes to +/-50 degrees of longitude" do
-      right_u, = sample(63, 16)
-      left_u,  = sample(0, 16)
+      source = begin
+        path = File.join(@dir, "coord_equirect.png")
+        Vips::Image.xyz(256, 128).bandjoin(Vips::Image.black(256, 128)).cast(:uchar).pngsave(path)
+        path
+      end
+      right_u, = sample(63, 16, source:)
+      left_u,  = sample(0, 16, source:)
 
       expect(right_u).to be_within(1).of(163),
         "right edge should sample east of centre. If left and right are swapped, " \
@@ -61,8 +70,13 @@ RSpec.describe Panorama::Rectilinear do
 
     # Catches a PITCH sign flip INDEPENDENTLY of yaw.
     it "maps the vertical extremes to +/-30 degrees of latitude" do
-      top_v    = sample(32, 0).last
-      bottom_v = sample(32, 31).last
+      source = begin
+        path = File.join(@dir, "coord_equirect.png")
+        Vips::Image.xyz(256, 128).bandjoin(Vips::Image.black(256, 128)).cast(:uchar).pngsave(path)
+        path
+      end
+      top_v    = sample(32, 0, source:).last
+      bottom_v = sample(32, 31, source:).last
 
       expect(top_v).to be_within(2).of(43),
         "the TOP of the render should sample ABOVE the source's equator (v < 64), got #{top_v}. " \
@@ -77,7 +91,12 @@ RSpec.describe Panorama::Rectilinear do
     # separates them: at the top-right corner the correct projection gives
     # +20.5 deg (v ~ 49), the wrong one +30.0 deg (v ~ 43).
     it "foreshortens off-axis latitude via the hypot term" do
-      corner_v = sample(63, 0).last
+      source = begin
+        path = File.join(@dir, "coord_equirect.png")
+        Vips::Image.xyz(256, 128).bandjoin(Vips::Image.black(256, 128)).cast(:uchar).pngsave(path)
+        path
+      end
+      corner_v = sample(63, 0, source:).last
 
       expect(corner_v).to be_within(2).of(49),
         "off-axis latitude is not foreshortened. phi must divide by hypot(x, f), not by f alone."
@@ -91,10 +110,15 @@ RSpec.describe Panorama::Rectilinear do
     # (93 + 163 = 256) and the outermost rows about its middle (43 + 85 = 128).
     # Drop the offsets and both sums lose exactly one.
     it "samples pixel centres, so the render is symmetric about the source's centre" do
-      left_u,  = sample(0, 16)
-      right_u, = sample(63, 16)
-      top_v    = sample(32, 0).last
-      bottom_v = sample(32, 31).last
+      source = begin
+        path = File.join(@dir, "coord_equirect.png")
+        Vips::Image.xyz(256, 128).bandjoin(Vips::Image.black(256, 128)).cast(:uchar).pngsave(path)
+        path
+      end
+      left_u,  = sample(0, 16, source:)
+      right_u, = sample(63, 16, source:)
+      top_v    = sample(32, 0, source:).last
+      bottom_v = sample(32, 31, source:).last
 
       expect(left_u + right_u).to be_within(0.5).of(256),
         "left+right must straddle the source centre exactly. Off by ~1 means the `+ 0.5` " \
@@ -157,6 +181,11 @@ RSpec.describe Panorama::Rectilinear do
     # "image/webp" on the attach regardless of what bytes it was handed, so
     # that swap would ship JPEGs labelled as WebP with nothing complaining.
     it "returns webp bytes readable back at the requested size" do
+      source = begin
+        path = File.join(@dir, "coord_equirect.png")
+        Vips::Image.xyz(256, 128).bandjoin(Vips::Image.black(256, 128)).cast(:uchar).pngsave(path)
+        path
+      end
       io = described_class.render(source, width: 64)
       image = Vips::Image.new_from_buffer(io.string, "")
 

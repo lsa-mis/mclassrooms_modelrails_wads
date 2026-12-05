@@ -4,9 +4,6 @@ require "rails_helper"
 RSpec.describe "legacy:import" do
   include_context "legacy export"
 
-  let(:workspace) { create(:workspace, slug: "legacy-rake", personal: false) }
-  let!(:room) { create(:room, building: create(:building, workspace:), rmrecnbr: "2196067") }
-
   before(:all) { RakeTasks.load_once }
   before do
     Rake::Task["legacy:import"].reenable
@@ -38,6 +35,8 @@ RSpec.describe "legacy:import" do
   end
 
   it "imports, prints the table and writes the report files" do
+    workspace = create(:workspace, slug: "legacy-rake", personal: false)
+    room = create(:room, building: create(:building, workspace:), rmrecnbr: "2196067")
     output = run(EXPORT: @legacy_export_root, WORKSPACE: "legacy-rake", REPORT_DIR: @report_dir)
 
     expect(room.reload.panorama).to be_attached
@@ -47,6 +46,8 @@ RSpec.describe "legacy:import" do
   end
 
   it "resolves a relative EXPORT path" do
+    workspace = create(:workspace, slug: "legacy-rake", personal: false)
+    room = create(:room, building: create(:building, workspace:), rmrecnbr: "2196067")
     Dir.chdir(File.dirname(@legacy_export_root)) do
       run(EXPORT: File.basename(@legacy_export_root), WORKSPACE: "legacy-rake", REPORT_DIR: @report_dir)
     end
@@ -55,19 +56,27 @@ RSpec.describe "legacy:import" do
   end
 
   it "writes nothing on DRY_RUN" do
+    workspace = create(:workspace, slug: "legacy-rake", personal: false)
+    room = create(:room, building: create(:building, workspace:), rmrecnbr: "2196067")
     expect { run(EXPORT: @legacy_export_root, WORKSPACE: "legacy-rake", REPORT_DIR: @report_dir, DRY_RUN: "1") }
       .not_to change(ActiveStorage::Attachment, :count)
   end
 
   it "requires EXPORT" do
+    workspace = create(:workspace, slug: "legacy-rake", personal: false)
+    room = create(:room, building: create(:building, workspace:), rmrecnbr: "2196067")
     expect { run(WORKSPACE: "legacy-rake") }.to raise_error(SystemExit, /EXPORT=.* is required/)
   end
 
   it "requires a known WORKSPACE" do
+    workspace = create(:workspace, slug: "legacy-rake", personal: false)
+    room = create(:room, building: create(:building, workspace:), rmrecnbr: "2196067")
     expect { run(EXPORT: @legacy_export_root, WORKSPACE: "nope") }.to raise_error(SystemExit, /No kept workspace found for WORKSPACE="nope"/)
   end
 
   it "exits non-zero when the import fails" do
+    workspace = create(:workspace, slug: "legacy-rake", personal: false)
+    room = create(:room, building: create(:building, workspace:), rmrecnbr: "2196067")
     expect { run(EXPORT: @legacy_export_root, WORKSPACE: "legacy-rake", REPORT_DIR: @report_dir, ONLY: "note") }
       .to raise_error(SystemExit, /legacy:import failed: unknown phase/)
   end

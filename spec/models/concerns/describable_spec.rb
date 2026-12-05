@@ -2,14 +2,14 @@ require "rails_helper"
 
 RSpec.describe Describable do
   # MediaAsset is the first real consumer (slot :image).
-  subject(:record) { build(:media_asset, image_alt: nil, image_derived_ok: false) }
-
   describe "#alt_for" do
     it "returns the derived backstop when stored alt is blank" do
+      record = build(:media_asset, image_alt: nil, image_derived_ok: false)
       expect(record.alt_for(:image)).to be_present
     end
 
     it "returns the stored alt when present" do
+      record = build(:media_asset, image_alt: nil, image_derived_ok: false)
       record.image_alt = "Podium close-up, north wall"
       expect(record.alt_for(:image)).to eq("Podium close-up, north wall")
     end
@@ -17,10 +17,12 @@ RSpec.describe Describable do
 
   describe "#description_for" do
     it "is nil when unauthored (no backstop)" do
+      record = build(:media_asset, image_alt: nil, image_derived_ok: false)
       expect(record.description_for(:image)).to be_nil
     end
 
     it "returns the stored description" do
+      record = build(:media_asset, image_alt: nil, image_derived_ok: false)
       record.image_description = "Shows the HDMI and USB-C inputs."
       expect(record.description_for(:image)).to eq("Shows the HDMI and USB-C inputs.")
     end
@@ -28,17 +30,20 @@ RSpec.describe Describable do
 
   describe "#alt_status_for" do
     it "is :authored when stored alt present" do
+      record = build(:media_asset, image_alt: nil, image_derived_ok: false)
       record.image_alt = "x"
       expect(record.alt_status_for(:image)).to eq(:authored)
     end
 
     it "ignores the retired derived-ok flag, so blank alt still needs review" do
+      record = build(:media_asset, image_alt: nil, image_derived_ok: false)
       record.image_derived_ok = true
       expect(record.alt_status_for(:image)).to eq(:needs_review)
       expect(record.needs_alt_review?(:image)).to be(true)
     end
 
     it "is :needs_review by default" do
+      record = build(:media_asset, image_alt: nil, image_derived_ok: false)
       expect(record.alt_status_for(:image)).to eq(:needs_review)
     end
   end
