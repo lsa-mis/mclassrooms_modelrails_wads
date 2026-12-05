@@ -10,21 +10,15 @@ require "rails_helper"
 RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   include ClassroomBuilders
 
-  let(:workspace) { create(:workspace, slug: "redesign-spec-workspace", personal: false) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-  end
-
-  let(:viewer)   { membership_with("viewer") }
-  let(:building) { create(:building, workspace: workspace, name: "Mason Hall") }
-  let(:floor)    { create(:floor, building: building, label: "1") }
-  let!(:room)    { classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor) }
-
-  before { sign_in(viewer) }
-
   it "renders one merged search box instead of separate building/room inputs" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     expect(page).to have_css("input[name='q']")
@@ -36,6 +30,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   # descriptive — the aria-label is a superset of the visible label text
   # (WCAG 2.5.3 Label in Name), and the placeholder is only a hint.
   it "labels search compactly with a descriptive accessible name and prototype placeholder" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     input = page.find("input[name='q']")
@@ -52,6 +54,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "keeps the whole capacity range (min AND max) always visible, out of the More-filters disclosure" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     # 2026-07-16: min+max are one range promoted above the fold — neither is
@@ -66,6 +76,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   # subsequent live filter change (verified in-browser). An over-bound minimum
   # should return an honest "0 rooms found" instead.
   it "leaves capacity inputs unclamped so over-bound values get zero results, not a blocked submit" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     expect(page).to have_css("input[name='capacity_min']:not([max])")
@@ -73,6 +91,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "promotes popular features as chips outside the disclosure, without duplicating them inside" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     expect(page).to have_css("input[type='checkbox'][name='characteristics[]'][value='intrscreen']")
@@ -82,6 +108,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "surfaces the School/College (unit) select in the always-visible filters, not the disclosure, and drops the per-page select" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     expect(page).to have_css("select[name='unit_id']")
@@ -90,6 +124,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "makes the More-filters toggle discoverable with a state-aware label" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     summary = page.find("details#more_filters > summary")
@@ -101,12 +143,28 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "puts the sort select inside the results frame, associated with the filter form" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     expect(page).to have_css("turbo-frame#find_a_room_results select[name='sort'][form='find_a_room_form']")
   end
 
   it "renders applied filters as removable chip links inside the results frame" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path(q: "Mason", capacity_min: "40")
 
     frame = page.find("turbo-frame#find_a_room_results")
@@ -117,12 +175,28 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "no longer renders the buildings card grid" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     expect(page).to have_no_css("turbo-frame#find_a_room_results aside")
   end
 
   it "keeps an sr-only card title, with clear-all and the glossary link OUT of the filter card, and a page subtitle" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path(q: "Mason")
 
     form = page.find("form#find_a_room_form")
@@ -138,6 +212,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "has exactly one clear-all — in the results toolbar — and only when filters are applied" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path(q: "Mason")
     expect(page).to have_link(I18n.t("rooms.filters.reset"), count: 1)
     expect(page.find("turbo-frame#find_a_room_results")).to have_link(I18n.t("rooms.filters.reset"))
@@ -147,6 +229,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "counts only the panel's characteristic filters on the More-filters summary, ignoring promoted chips and now-visible unit/capacity" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path(characteristics: %w[blackout intrscreen], capacity_max: "100", unit_id: "5")
 
     # blackout is the only panel characteristic left: intrscreen is promoted,
@@ -156,6 +246,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "renders a humanized card title, unit·floor meta, and a split capacity number" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     card = page.find("turbo-frame#find_a_room_results li", match: :first)
@@ -172,6 +270,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
 
   it "shows the top four as an emphasized strip and the rest in a count-labeled disclosure" do
     # All in CARD_TAG_CODES: order = projdigit, lecturecap, doccam, whtbrd, chkbrd, teamtables
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     big = classroom(building, "1500", 50,
                     codes: %w[projdigit lecturecap doccam whtbrd chkbrd teamtables], floor: floor)
     big.room_characteristics.find_by(short_code: "projdigit").update!(long_description: "Fixed data projector")
@@ -204,6 +310,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   # ONLY — coarse pointers keep tapping through to the room page (the 2026-07-15
   # mis-tap fix), and keyboard Tab reaches the tooltip either way.
   it "raises the emphasized chip strip above the card's click overlay on hover-capable pointers" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     room.room_characteristics.find_by!(short_code: "intrscreen")
         .update!(long_description: "Interactive touchscreen display")
 
@@ -220,6 +334,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   # filter_form_controller copies it into the [data-panel-badge] holder after
   # each render. Server stays the single source of truth for count + phrasing.
   it "mirrors the panel-applied count inside the results frame for the live badge" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path(characteristics: %w[blackout])
 
     frame = page.find("turbo-frame#find_a_room_results")
@@ -230,6 +352,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "renders an empty mirror and a hidden badge holder when nothing panel-applied" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     expect(page.find("[data-panel-count]", visible: :all).text(:all)).to eq("")
@@ -240,6 +370,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   # Dow Willard H Laboratory" wraps on narrow cards; an admin-set short name
   # is the compactness lever (data, not the acronym allowlist in code).
   it "prefers a curated building short name over the humanized vendor name in card titles" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     building.update!(short_name: "Mason")
 
     get find_a_room_path
@@ -249,6 +387,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "humanizes ALL-CAPS vendor building names in card titles, keeping campus acronyms" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     caps = create(:building, workspace: workspace, name: "CHEMISTRY AND DOW WILLARD H LABORATORY")
     acro = create(:building, workspace: workspace, name: "LSA BUILDING")
     classroom(caps, "1300", 500)
@@ -261,6 +407,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "falls back to the facility-code title with the building in the meta for numberless rooms" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     numberless = create(:room, building: building, workspace: workspace,
                         room_number: nil, facility_code: "MASODD")
 
@@ -276,6 +430,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   # (movetablet ∪ tablesmov), rendered only when a member code exists in the
   # data; its raw member codes never render their own checkboxes.
   it "renders the merged Movable-seating promoted chip instead of its member codes" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     expect(page).to have_css("label[for='characteristics_movableseating']", text: "Movable seating")
@@ -284,6 +446,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "substitutes one Tiered-or-raked checkbox for its member codes in the panel" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     classroom(building, "3001", 120, codes: %w[FloorTier])
     classroom(building, "3002", 240, codes: %w[AudSeat])
 
@@ -302,6 +472,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   # locale (rooms.filters.group_order), not the builder's alphabetical sort —
   # alphabetically "Recorded…" beats "Show…", so this order proves the lever.
   it "orders panel groups by the question-group locale order, not alphabetically" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     { "blackout" => "Show & present", "lecturecap" => "Recorded & accessible" }.each do |code, category|
       create(:characteristic_display_rule, workspace: workspace, short_code: code, category_override: category)
     end
@@ -321,14 +499,19 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   # itself wired to a role="tooltip" bubble, Esc-dismissable. Rendered ONLY
   # when a description exists; no extra tab stops, no trigger buttons.
   describe "filter label description tooltips" do
-    before do
+    it "wires described panel checkboxes to hover/focus tooltips via aria-describedby" do
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      floor = create(:floor, building: building, label: "1")
+      room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       RoomCharacteristic.find_by!(short_code: "blackout")
         .update!(long_description: "Shades or curtains that fully darken the room.")
       RoomCharacteristic.find_by!(short_code: "whtbrd")
         .update!(long_description: "A wall-mounted dry-erase whiteboard.")
-    end
-
-    it "wires described panel checkboxes to hover/focus tooltips via aria-describedby" do
       get find_a_room_path
 
       panel = page.find("details#more_filters")
@@ -341,6 +524,18 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
     end
 
     it "tooltips described promoted chips and skips undescribed labels" do
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      floor = create(:floor, building: building, label: "1")
+      room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+      viewer = membership_with("viewer")
+        sign_in(viewer)
+      RoomCharacteristic.find_by!(short_code: "blackout")
+        .update!(long_description: "Shades or curtains that fully darken the room.")
+      RoomCharacteristic.find_by!(short_code: "whtbrd")
+        .update!(long_description: "A wall-mounted dry-erase whiteboard.")
       get find_a_room_path
 
       # Select the Popular-features fieldset by its legend — the capacity range
@@ -353,6 +548,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "renames vendor group legends through the locale override map" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     classroom(building, "2002", 30, codes: %w[ethrstud]).room_characteristics
       .first.update!(description: "Ethernet Connection: Students")
 
@@ -363,6 +566,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   it "hides the workspace shell on the other directory pages too" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     sidebar = "aside[aria-label='#{I18n.t("workspaces.sidebar.aria_label")}']"
 
     get buildings_path
@@ -376,6 +587,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   # bar, section-nav strip) is workspace-member chrome whose links make no
   # sense to a viewer finding a room (Dave, 2026-07-11).
   it "renders full-width, without the workspace sidebar shell" do
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, workspace: workspace, name: "Mason Hall")
+    floor = create(:floor, building: building, label: "1")
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    viewer = membership_with("viewer")
+      sign_in(viewer)
     get find_a_room_path
 
     expect(page).to have_no_css("aside[aria-label='#{I18n.t("workspaces.sidebar.aria_label")}']")
@@ -383,6 +602,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
 
   describe "saved rooms shortlist" do
     it "puts a save toggle on each card and the Saved count in the header" do
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      floor = create(:floor, building: building, label: "1")
+      room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       get find_a_room_path
 
       card = page.find("turbo-frame#find_a_room_results li", match: :first)
@@ -392,6 +619,14 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
     end
 
     it "filters to saved rooms with a removable chip, composing with the form" do
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      floor = create(:floor, building: building, label: "1")
+      room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+      viewer = membership_with("viewer")
+        sign_in(viewer)
       classroom(building, "1402", 30)
       SavedRoom.create!(user: viewer, room: room, workspace: workspace)
 
@@ -410,9 +645,16 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
   end
 
   describe "admin inactive views" do
-    let(:admin) { membership_with("admin") }
-
     it "banners the inactive scope with a way back to the active view" do
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      floor = create(:floor, building: building, label: "1")
+      room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+      viewer = membership_with("viewer")
+        sign_in(viewer)
+      admin = membership_with("admin")
       sign_in(admin)
       get find_a_room_path(view: "inactive_rooms")
 
@@ -425,6 +667,15 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
     end
 
     it "shows no banner on the active view" do
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      building = create(:building, workspace: workspace, name: "Mason Hall")
+      floor = create(:floor, building: building, label: "1")
+      room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+      viewer = membership_with("viewer")
+        sign_in(viewer)
+      admin = membership_with("admin")
       sign_in(admin)
       get find_a_room_path
 

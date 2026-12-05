@@ -5,15 +5,6 @@ require "rails_helper"
 # MClassrooms' header: U-M Blue bar, maize rule and M, light-blue current-page underline.
 RSpec.describe "Branded header", type: :system do
   # Find a Room needs the shared directory workspace; setup as in find_a_room_spec.
-  let!(:workspace) { create(:workspace, slug: "directory", personal: false) }
-  let(:user) { create(:user) }
-
-  before do
-    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
-    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
-    sign_in_via_form(user)
-  end
-
   def computed(selector, property, pseudo: nil)
     page.evaluate_script(
       "getComputedStyle(document.querySelector(#{selector.to_json}), #{pseudo.to_json})[#{property.to_json}]"
@@ -24,6 +15,11 @@ RSpec.describe "Branded header", type: :system do
   def indicator = "oklch(0.807 0.101 250.4)"
 
   it "paints the bar U-M Blue over a 4px maize rule" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    user = create(:user)
+    sign_in_via_form(user)
     visit root_path
 
     expect(computed("header", "backgroundColor")).to eq("oklch(0.271 0.08 251.6)")
@@ -32,6 +28,11 @@ RSpec.describe "Branded header", type: :system do
   end
 
   it "underlines Find a Room in light blue only on the Find a Room page" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    user = create(:user)
+    sign_in_via_form(user)
     visit find_a_room_path
 
     expect(page).to have_css("#{find_a_room_link}[aria-current='page']")
@@ -45,6 +46,11 @@ RSpec.describe "Branded header", type: :system do
   end
 
   it "sets the wordmark's M in maize" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    user = create(:user)
+    sign_in_via_form(user)
     visit root_path
 
     expect(computed("header a[href='#{root_path}'] svg", "color")).to eq("oklch(0.863 0.176 89.8)")
@@ -63,6 +69,11 @@ RSpec.describe "Branded header", type: :system do
     end
 
     it "keeps the fallback mark at the link's size in the header and the desktop footer" do
+      workspace = create(:workspace, slug: "directory", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      user = create(:user)
+      sign_in_via_form(user)
       visit root_path
 
       expect(rendered_height("header a[href='#{root_path}'] > svg")).to eq(24)
@@ -71,6 +82,11 @@ RSpec.describe "Branded header", type: :system do
   end
 
   it "stays AAA in both themes" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    user = create(:user)
+    sign_in_via_form(user)
     visit find_a_room_path
 
     expect(page).to have_css("#{find_a_room_link}[aria-current='page']")
