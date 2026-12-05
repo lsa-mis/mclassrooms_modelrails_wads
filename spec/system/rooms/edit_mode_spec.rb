@@ -12,8 +12,6 @@ RSpec.describe "Room page view and edit modes", type: :system do
     [ workspace, unit, room ]
   end
 
-  def axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
-
   it "keeps note controls out of an editor's view mode and brings them back in edit mode" do
     workspace, unit, room = room_modes_fixtures
     editor = create(:user).tap { |user| create(:editor_assignment, user: user, unit: unit) }
