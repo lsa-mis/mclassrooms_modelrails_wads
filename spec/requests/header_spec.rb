@@ -16,6 +16,36 @@ RSpec.describe "Header", type: :request do
     user
   end
 
+  describe "sync history link" do
+    it "reaches an editor from the header, in the desktop bar and the mobile menu" do
+      workspace = stub_shared_workspace("header-sync-workspace")
+      sign_in(editor_for(create(:unit, workspace:)))
+
+      get find_a_room_path
+
+      expect(page).to have_link(I18n.t("navigation.sync_runs"), href: admin_sync_runs_path, count: 2)
+    end
+
+    it "is not offered to a viewer" do
+      stub_shared_workspace("header-sync-workspace")
+      sign_in(membership_with("viewer"))
+
+      get find_a_room_path
+
+      expect(page).to have_no_link(href: admin_sync_runs_path)
+    end
+
+    it "is left to the admin menu for an admin" do
+      stub_shared_workspace("header-sync-workspace")
+      sign_in(membership_with("admin"))
+
+      get find_a_room_path
+
+      expect(page).to have_link(I18n.t("navigation.admin.sync_runs"), href: admin_sync_runs_path, visible: :all)
+      expect(page).to have_no_link(I18n.t("navigation.sync_runs"), exact: true, href: admin_sync_runs_path, class: "md:flex")
+    end
+  end
+
   describe "hamburger button (mobile menu trigger)" do
     context "authenticated user with unread notifications" do
       it "has class `relative` so the absolutely-positioned indicator anchors to the button" do

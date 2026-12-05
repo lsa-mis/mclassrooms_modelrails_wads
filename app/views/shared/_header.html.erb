@@ -43,6 +43,14 @@
                         text-on-chrome focus-ring-chrome
                         aria-[current=page]:font-semibold aria-[current=page]:shadow-[inset_0_-3px_0_var(--color-chrome-indicator)]
                         hover:text-on-chrome-hover hover:shadow-[inset_0_-3px_0_var(--color-chrome-indicator)]" %>
+          <% if current_grant.editor? && !current_grant.admin? %>
+            <%= link_to t("navigation.sync_runs"), main_app.admin_sync_runs_path,
+                  aria: { current: ("page" if current_page?(main_app.admin_sync_runs_path)) },
+                  class: "hidden md:flex min-h-[44px] items-center px-3
+                          text-on-chrome focus-ring-chrome
+                          aria-[current=page]:font-semibold aria-[current=page]:shadow-[inset_0_-3px_0_var(--color-chrome-indicator)]
+                          hover:text-on-chrome-hover hover:shadow-[inset_0_-3px_0_var(--color-chrome-indicator)]" %>
+          <% end %>
         <% end %>
         <%# No workspace switcher here: it is the head of the workspace sidebar
             (_workspace_switcher), and on phones the same switcher
@@ -116,6 +124,12 @@
                         focus-ring" %>
           <% if current_grant.admin? %>
             <%= render "shared/admin_nav", mobile: true %>
+          <% elsif current_grant.editor? %>
+            <%= link_to t("navigation.sync_runs"), main_app.admin_sync_runs_path,
+                  class: "min-h-input flex items-center px-3 py-2
+                          text-sm text-text-body
+                          hover:bg-surface-sunken hover:text-interactive-hover rounded
+                          focus-ring" %>
           <% end %>
         <% else %>
           <%= link_to t("navigation.sign_in"), main_app.new_session_path,

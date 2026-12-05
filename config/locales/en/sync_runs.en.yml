@@ -173,5 +173,6 @@ en:
           success: "Retry requested."
           not_resumable: "Only the most recent sync can be retried, and only when it failed."
   navigation:
+    sync_runs: "Sync runs"
     admin:
       sync_runs: "Sync runs"

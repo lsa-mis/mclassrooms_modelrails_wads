@@ -10,6 +10,20 @@ RSpec.describe SyncRunsHelper do
     SyncRunsHelper::COUNTERS.each { |key| expect(I18n.t("sync_runs.counters.#{key}")).to be_present }
   end
 
+  describe "#sync_started_at" do
+    it "omits the year for a run from this year" do
+      run = build(:sync_run, started_at: Time.zone.local(Time.current.year, 3, 4, 2, 15))
+
+      expect(helper.sync_started_at(run)).to eq("04 Mar 02:15")
+    end
+
+    it "carries the year for a run from an earlier year" do
+      run = build(:sync_run, started_at: Time.zone.local(Time.current.year - 1, 12, 31, 23, 5))
+
+      expect(helper.sync_started_at(run)).to eq("31 Dec #{Time.current.year - 1} 23:05")
+    end
+  end
+
   describe "#sync_duration" do
     it "says how long a finished run took, in translated words" do
       run = build(:sync_run, status: :succeeded, started_at: 2.hours.ago, finished_at: 2.hours.ago + 1.hour + 5.minutes)

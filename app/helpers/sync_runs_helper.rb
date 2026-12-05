@@ -72,6 +72,7 @@ module SyncRunsHelper
   end
 
   def sync_started_at(run)
-    l(run.started_at || run.created_at, format: :short)
+    time = run.started_at || run.created_at
+    l(time, format: time.year == Time.current.year ? :short : :with_year)
   end
 end

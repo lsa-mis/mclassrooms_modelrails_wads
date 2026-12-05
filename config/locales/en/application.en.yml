@@ -7,6 +7,7 @@ en:
       account_activity: "%B %-d, %Y at %-l:%M %p %Z"
       ledger: "%-d %b %H:%M:%S"
       ledger_full: "%a %-d %b %Y, %H:%M:%S"
+      with_year: "%d %b %Y %H:%M"
   date:
     formats:
       ledger_day: "%-d %b %Y"

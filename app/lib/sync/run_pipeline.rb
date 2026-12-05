@@ -52,6 +52,7 @@ module Sync
       operator_log.error("Sync::RunPipeline: unexpected pipeline error: #{e.class}: #{e.message}")
       begin
         run.update!(status: :failed, finished_at: Time.current)
+        Sync::RunFailed.report(run, cause: e)
       rescue StandardError => stamp_error
         operator_log.error(
           "Sync::RunPipeline: failed to stamp run failed after pipeline error: " \
@@ -79,6 +80,7 @@ module Sync
       end
 
       run.update!(status: failed ? :failed : :succeeded)
+      Sync::RunFailed.report(run) if failed
     end
 
     # Runs AFTER core regardless of whether core succeeded or stopped early

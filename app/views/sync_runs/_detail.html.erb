@@ -40,6 +40,7 @@
             </div>
           <% end %>
           <%= ui :card_content do %>
+            <% if phase.duration_seconds || phase.running? || (SyncRunsHelper::COUNTERS & phase.counters.keys).any? %>
             <dl class="grid grid-cols-[max-content_1fr] gap-x-8 gap-y-1 text-sm">
               <% if phase.duration_seconds || phase.running? %>
                 <dt class="text-text-muted"><%= t("sync_runs.columns.duration") %></dt>
@@ -51,6 +52,7 @@
                 <dd class="text-text-body tabular-nums"><%= number_with_delimiter(phase.counters[counter]) %></dd>
               <% end %>
             </dl>
+            <% end %>
             <% [ [ phase.error_messages, t("sync_runs.detail.error_messages", count: phase.error_messages.size), true ],
                  [ phase.warnings, t("sync_runs.detail.warnings", count: phase.warnings.size), false ] ].each do |messages, summary, open| %>
               <% next if messages.blank? %>

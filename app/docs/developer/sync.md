@@ -70,7 +70,9 @@ Retry is offered only on the **most recent** run, and only when it failed. Re-ru
 | `/admin/sync_runs` | Directory admins and editors | The latest run, current inventory counts, the recent runs, and each run's steps with every counter, errors and warnings |
 | `/operations/sync_runs` | Operators | The same, plus **Run now** and **Retry** |
 
-Both pages render the shared partials in `app/views/sync_runs/`. Editors reach the admin page by URL; there's no editor menu yet.
+Both pages render the shared partials in `app/views/sync_runs/`. Editors who aren't admins get a **Sync runs** link in the header; admins have it in the Admin menu.
+
+A failed run is reported through `Rails.error` as `Sync::RunFailed`, tagged `source: "sync"` with the run id, failed steps and workspace. It reaches the log today; a tracker added as a second subscriber receives it too.
 
 ---
 
