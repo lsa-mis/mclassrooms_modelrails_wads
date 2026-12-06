@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.2].define(version: 2026_11_30_230000) do
+ActiveRecord::Schema[8.2].define(version: 2026_12_06_215935) do
   create_table "access_requests", force: :cascade do |t|
     t.string "email_address", null: false
     t.string "note"
@@ -187,6 +187,20 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_30_230000) do
     t.index ["user_id", "unit_id"], name: "index_editor_assignments_on_user_id_and_unit_id", unique: true
     t.index ["user_id"], name: "index_editor_assignments_on_user_id"
     t.index ["workspace_id"], name: "index_editor_assignments_on_workspace_id"
+  end
+
+  create_table "floor_plan_hotspots", force: :cascade do |t|
+    t.integer "workspace_id", null: false
+    t.integer "floor_id", null: false
+    t.integer "room_id", null: false
+    t.json "points", null: false
+    t.boolean "confirmed", default: true, null: false
+    t.string "plan_checksum"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["floor_id"], name: "index_floor_plan_hotspots_on_floor_id"
+    t.index ["room_id"], name: "index_floor_plan_hotspots_on_room_id", unique: true
+    t.index ["workspace_id"], name: "index_floor_plan_hotspots_on_workspace_id"
   end
 
   create_table "floors", force: :cascade do |t|
@@ -651,6 +665,9 @@ ActiveRecord::Schema[8.2].define(version: 2026_11_30_230000) do
   add_foreign_key "editor_assignments", "units"
   add_foreign_key "editor_assignments", "users"
   add_foreign_key "editor_assignments", "workspaces"
+  add_foreign_key "floor_plan_hotspots", "floors"
+  add_foreign_key "floor_plan_hotspots", "rooms"
+  add_foreign_key "floor_plan_hotspots", "workspaces"
   add_foreign_key "floors", "buildings"
   add_foreign_key "floors", "workspaces"
   add_foreign_key "invitation_blocks", "users", column: "inviter_id"

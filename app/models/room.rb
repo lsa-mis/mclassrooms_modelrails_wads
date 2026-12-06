@@ -78,6 +78,7 @@ class Room < ApplicationRecord
   end
   has_many :notes, as: :notable, dependent: :destroy
   has_many :saved_rooms, dependent: :destroy
+  has_one :floor_plan_hotspot, dependent: :destroy
   # :poster is now a FALLBACK ONLY — the squashed-equirect strip the pano pane
   # serves for rooms whose flat render has not landed yet (or failed). Generated
   # on demand, not pre-processed: the render below is the primary image, and

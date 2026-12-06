@@ -8,6 +8,7 @@ class Floor < ApplicationRecord
 
   belongs_to :building
   has_many :rooms, dependent: :nullify
+  has_many :floor_plan_hotspots, dependent: :destroy
   # :display backs the floor-plan page's image render. HEIC/HEIF uploads are
   # model-sanctioned and browsers cannot decode them, so the page serves this
   # webp variant, never the original blob. Image renders only — a PDF plan
