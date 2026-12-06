@@ -18,11 +18,21 @@
               class: "text-interactive underline-offset-4 hover:underline focus-ring rounded-sm" %>
       <% else %>
         <%= ui :figure do %>
-          <%= ui :image,
-                src: rails_representation_path(@floor.plan.variant(:display)),
-                alt: @floor.alt_for(:plan),
-                loading: :eager,
-                class: "w-full rounded-md border border-border" %>
+          <div class="relative">
+            <%= ui :image,
+                  src: rails_representation_path(@floor.plan.variant(:display)),
+                  alt: @floor.alt_for(:plan),
+                  loading: :eager,
+                  class: "w-full rounded-md border border-border" %>
+            <% if @hotspots.any? %>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full">
+                <% @hotspots.each do |hotspot| %>
+                  <%= render "rooms/floor_plans/hotspot", hotspot: hotspot, room: @rooms_by_id.fetch(hotspot.room_id),
+                        current: hotspot.room_id == @room.id %>
+                <% end %>
+              </svg>
+            <% end %>
+          </div>
         <% end %>
       <% end %>
     <% else %>

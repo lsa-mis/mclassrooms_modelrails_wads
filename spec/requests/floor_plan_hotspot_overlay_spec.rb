@@ -1,0 +1,84 @@
+require "rails_helper"
+
+RSpec.describe "Floor plan clickable shapes", type: :request do
+  def plan_scene
+    workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
+    building = create(:building, workspace: workspace)
+    floor = create(:floor, building: building, workspace: workspace, label: "2")
+    floor.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")), filename: "floor-2.png", content_type: "image/png")
+    room = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200", facility_code: "MLB1001")
+    sign_in(membership_with("viewer"))
+    [ floor, room ]
+  end
+
+  it "draws a link-wrapped polygon for a confirmed hotspot" do
+    floor, room = plan_scene
+    neighbour = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1201", facility_code: "MLB1002")
+    create(:floor_plan_hotspot, floor: floor, room: neighbour, points: [ [ 10, 10 ], [ 30, 10 ], [ 30, 25.5 ] ])
+
+    get room_floor_plan_path(room)
+
+    expect(page).to have_css("svg[viewbox='0 0 100 100'] a[href='#{room_path(neighbour)}'][aria-label] polygon[points='10,10 30,10 30,25.5']")
+  end
+
+  it "names the shape like the room's card" do
+    floor, room = plan_scene
+    create(:floor_plan_hotspot, floor: floor, room: room)
+
+    get room_floor_plan_path(room)
+
+    expect(page).to have_css("svg a[href='#{room_path(room)}'][aria-label='#{ApplicationController.helpers.room_card_title(room)}']")
+  end
+
+  it "marks the current room's shape" do
+    floor, room = plan_scene
+    neighbour = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1201", facility_code: "MLB1002")
+    create(:floor_plan_hotspot, floor: floor, room: room)
+    create(:floor_plan_hotspot, floor: floor, room: neighbour)
+
+    get room_floor_plan_path(room)
+
+    expect(page).to have_css("svg a[href='#{room_path(room)}'][aria-current='true']")
+    expect(page).to have_no_css("svg a[href='#{room_path(neighbour)}'][aria-current]")
+  end
+
+  it "leaves out unconfirmed shapes" do
+    floor, room = plan_scene
+    create(:floor_plan_hotspot, floor: floor, room: room, confirmed: false)
+
+    get room_floor_plan_path(room)
+
+    expect(page).to have_no_css("svg polygon")
+  end
+
+  it "leaves out a shape whose room moved to another floor" do
+    floor, room = plan_scene
+    create(:floor_plan_hotspot, floor: floor, room: room)
+    room.update_columns(floor_id: create(:floor, building: floor.building, workspace: floor.workspace, label: "3").id)
+    other = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1202", facility_code: "MLB1003")
+
+    get room_floor_plan_path(other)
+
+    expect(page).to have_no_css("svg polygon")
+  end
+
+  it "leaves out a hidden room's shape" do
+    floor, room = plan_scene
+    hidden = create(:room, :hidden, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1203", facility_code: "MLB1004")
+    create(:floor_plan_hotspot, floor: floor, room: hidden)
+
+    get room_floor_plan_path(room)
+
+    expect(page).to have_no_css("svg polygon")
+  end
+
+  it "draws nothing over a PDF plan" do
+    floor, room = plan_scene
+    floor.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/seating_chart.pdf")), filename: "floor-2.pdf", content_type: "application/pdf")
+    create(:floor_plan_hotspot, floor: floor, room: room)
+
+    get room_floor_plan_path(room)
+
+    expect(page).to have_no_css("svg polygon")
+  end
+end
