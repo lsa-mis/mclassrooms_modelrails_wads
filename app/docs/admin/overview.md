@@ -98,8 +98,8 @@ needs an image plan, not a PDF).
 - **Review.** Shapes marked **Needs review** are hidden from visitors until
   you select **Show to visitors**.
 - **If the plan image is replaced**, the shapes stay but are marked **Plan
-  changed** with a warning. Check that they still line up, then **Confirm as
-  is** or reshape them.
+  changed** with a warning, and visitors stop seeing them. Check that they
+  still line up, then **Confirm as is** or reshape them.
 
 A hidden room's shape is not shown on the plan.
 

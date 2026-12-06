@@ -83,12 +83,28 @@ RSpec.describe "Floor plan shape editor", type: :request do
       expect(page).to have_no_text(I18n.t("rooms.floor_plan.edit.stale_warning", count: 1))
     end
 
-    it "keeps drawing the shape on the public plan page" do
-      _floor, room, _hotspot = stale_scene
+    it "stops drawing the shape on the public plan page until it is confirmed as is" do
+      _floor, room, hotspot = stale_scene
 
       get room_floor_plan_path(room)
+      expect(page).to have_no_css("svg polygon")
 
+      patch room_floor_plan_hotspot_path(room, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }
+      get room_floor_plan_path(room)
       expect(page).to have_css("svg a[href='#{room_path(room)}'] polygon")
+    end
+
+    it "lists several stale shapes without extra queries" do
+      floor, room, _hotspot = stale_scene
+      2.times do |i|
+        other = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "13#{i}0", facility_code: "MLB13#{i}0")
+        create(:floor_plan_hotspot, floor: floor, room: other)
+      end
+      floor.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")), filename: "newer.png", content_type: "image/png")
+
+      get edit_room_floor_plan_path(room)
+
+      expect(page).to have_text(I18n.t("rooms.floor_plan.edit.stale_warning", count: 2))
     end
   end
 

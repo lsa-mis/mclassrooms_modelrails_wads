@@ -14,7 +14,7 @@ class Rooms::FloorPlansController < ApplicationController
                           .where(floor_id: @floor.id).with_card_data.natural_room_order
     room_ids = @rooms_on_floor.map(&:id)
     @rooms_by_id = @rooms_on_floor.index_by(&:id)
-    @hotspots = @floor.floor_plan_hotspots.confirmed.where(room_id: room_ids)
+    @hotspots = @floor.floor_plan_hotspots.confirmed.where(room_id: room_ids).reject(&:stale?)
     @note_stats = Note.counts_for_rooms(room_ids)
     @saved_room_ids = Current.user.saved_rooms.where(room_id: room_ids).pluck(:room_id, :id).to_h
   end
