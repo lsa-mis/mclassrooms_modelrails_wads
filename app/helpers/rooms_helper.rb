@@ -18,7 +18,7 @@ module RoomsHelper
   # ambiguous icons. Priority-ordered; capped in the view. The expanded
   # details still lists every characteristic.
   CARD_TAG_CODES = %w[projdigit lecturecap doccam whtbrd chkbrd teamtables instrcomp movetablet].freeze
-  CARD_TAG_LIMIT = 4
+  CARD_TAG_LIMIT = 3
 
   # Near-universal characteristics (2026-07-16 corpus of 388 listed classrooms:
   # projdigit 97%, soundprgrm 95%, instrcomp 91%, lecturecap 83%, doccam 78%).

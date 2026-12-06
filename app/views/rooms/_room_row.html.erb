@@ -1,105 +1,83 @@
 <%# locals: (room:, note_stats: {}, saved_room_ids: {}) %>
-<%# Result card, restructured per Dave's calls on the pre-release audit:
-    the TITLE links straight to the room page (no more disclosure-then-link
-    two-step — a link can't live inside <summary>, so the header row sits
-    outside the disclosure entirely); alerts/notes get an always-visible line.
-    Chiclet unification (2026-07-14): ONE priority-ordered room_card_chips
-    list feeds both the emphasized top-4 (CARD_TAG_LIMIT) strip (the top few
-    of the room's priority-ordered characteristics — filterable differentiators
-    first, then the rest) and a native <details> holding the remainder,
-    count-labeled "+N more features" — no separate tag/label helper, no
-    duplicate text list. %>
-<%# The whole card is one tap target: the title link carries a stretched
-    `after:` overlay (relative parent below) so a click anywhere on the card
-    opens the room — the primary action is no longer a ~18px title link
-    (2026-07-15 panel: fails the 44px coarse-pointer floor on mobile). The two
-    genuinely-independent controls — Save and the "+N more" disclosure — sit
-    above the overlay (z-20).
-    2026-08-03: the emphasized chip strip rides above the overlay too, but only
-    on hover-capable pointers (`pointer-fine:z-20`) — mouse users get every
-    chip's tooltip, matching the "+N more" chips, while on coarse pointers the
-    strip stays under the overlay so a tap still opens the room (the 2026-07-15
-    mis-tap fix). Keyboard Tab reaches every chip's tooltip either way — focus
-    order is independent of z-index. %>
-<li class="relative rounded-lg border border-border dark:border-border-strong p-4 scroll-mt-32
-           transition-colors has-[a:hover]:border-border-strong dark:has-[a:hover]:border-interactive">
-  <div class="flex flex-wrap items-center gap-4">
-    <%# Presence via #thumbnail, resolution via #thumbnail_variant — the
-        chain's legs return incompatible types, so the presenter (not the
-        view) owns which representation serves at :card size. %>
-    <% presenter = room_card_presenter(room) %>
-    <% if presenter.thumbnail %>
-      <%= ui :image,
-            src: url_for(presenter.thumbnail_variant(:card)),
-            alt: "",
-            class: "size-16 rounded-md object-cover shrink-0" %>
-    <% end %>
+<% presenter = room_card_presenter(room) %>
+<% chips = room_card_chips(room) %>
+<% remainder = chips.drop(RoomsHelper::CARD_TAG_LIMIT) %>
+<% alerts = note_stats[[ room.id, true ]].to_i %>
+<% notes  = note_stats[[ room.id, false ]].to_i %>
+<% seats = room.instructional_seat_count.to_i %>
+<li class="relative flex flex-col overflow-hidden rounded-lg border border-border-strong bg-surface-raised scroll-mt-32
+           transition-colors has-[a:hover]:border-interactive">
+  <% if presenter.thumbnail %>
+    <div class="relative aspect-[16/5] min-h-28 bg-surface-sunken">
+      <%= ui :image, src: url_for(presenter.thumbnail_variant(:banner)), alt: "", class: "size-full object-cover" %>
+      <% if room.panorama.attached? %>
+        <span class="absolute right-2 top-2 inline-flex items-center gap-1 rounded bg-surface-raised px-2 py-0.5 text-xs font-semibold text-text-heading">
+          <%= icon(:globe_alt, size: :xs) %><%= t("rooms.row.panorama") %>
+        </span>
+      <% end %>
+    </div>
+  <% else %>
+    <div class="relative aspect-[16/5] min-h-28 overflow-hidden bg-interactive" aria-hidden="true">
+      <span class="absolute left-1/2 top-2 -translate-x-1/2 select-none text-6xl font-extrabold leading-none text-text-on-interactive/25">M</span>
+    </div>
+  <% end %>
 
-    <div class="flex-1 min-w-40">
-      <h3 class="font-semibold text-text-heading">
-        <%# after:absolute inset-0 stretches the click target over the whole
-            card; after:z-10 lifts it above the (unpositioned) card content so
-            taps hit the link, and the raised z-20 controls below still win. %>
-        <%= link_to room_card_title(room), room_path(room),
-              data: { turbo_frame: "_top" },
-              class: "hover:underline focus-ring rounded after:absolute after:inset-0 after:z-10 after:content-['']" %>
-      </h3>
-      <span class="block text-sm text-text-muted"><%= room_card_meta(room) %></span>
+  <div class="flex flex-1 flex-col gap-1.5 p-4">
+    <div class="flex items-start justify-between gap-3">
+      <div class="min-w-0">
+        <h3 class="font-semibold text-text-heading">
+          <%= link_to room_card_title(room), room_path(room),
+                data: { turbo_frame: "_top" },
+                class: "hover:underline focus-ring rounded after:absolute after:inset-0 after:z-10 after:content-['']" %>
+        </h3>
+        <span class="block text-sm text-text-muted"><%= room_card_meta(room) %></span>
+      </div>
+      <span class="shrink-0 text-right leading-tight">
+        <span class="block text-2xl font-bold text-text-heading tabular-nums"><%= seats %></span>
+        <span class="block text-sm text-text-body"><%= t("rooms.row.seats_label", count: seats) %></span>
+      </span>
     </div>
 
-    <span class="flex items-center gap-2 shrink-0">
-      <span class="text-right">
-        <span class="block text-xl font-semibold text-text-heading tabular-nums leading-tight">
-          <%= room.instructional_seat_count.to_i %>
-        </span>
-        <span class="block text-sm font-medium text-text-muted">
-          <%= t("rooms.row.seats_label", count: room.instructional_seat_count.to_i) %>
-        </span>
-      </span>
-      <% if room.ada_seat_count.to_i.positive? %>
-        <%= ui :badge, t("rooms.row.ada", count: room.ada_seat_count), variant: :soft, tone: :success %>
-      <% end %>
-      <span class="relative z-20"><%= render "rooms/save_toggle", room: room, saved_id: saved_room_ids[room.id] %></span>
-    </span>
-  </div>
-
-  <% chips = room_card_chips(room) %>
-  <% if chips.any? %>
-    <ul class="relative pointer-fine:z-20 flex flex-wrap gap-1.5 pt-2">
-      <% chips.first(RoomsHelper::CARD_TAG_LIMIT).each do |chip| %>
-        <li><%= render "rooms/characteristic_chip", chip: chip, emphasis: true %></li>
-      <% end %>
-    </ul>
-  <% end %>
-
-  <% alerts = note_stats[[ room.id, true ]].to_i %>
-  <% notes  = note_stats[[ room.id, false ]].to_i %>
-  <% if alerts.positive? || notes.positive? %>
-    <p class="flex flex-wrap items-center gap-2 pt-2 text-sm text-text-muted">
-      <% if alerts.positive? %>
-        <%= ui :badge, t("rooms.row.alerts", count: alerts), variant: :soft, tone: :warning %>
-      <% end %>
-      <% if notes.positive? %>
-        <span><%= t("rooms.row.notes", count: notes) %></span>
-      <% end %>
-    </p>
-  <% end %>
-
-  <% remainder = chips.drop(RoomsHelper::CARD_TAG_LIMIT) %>
-  <% if remainder.any? %>
-    <details class="group relative z-20 mt-1">
-      <summary class="list-none min-h-input inline-flex items-center gap-1 cursor-pointer
-                      text-sm text-text-body focus-ring rounded
-                      transition-colors hover:text-interactive">
-        <%= t("rooms.row.more_features", count: remainder.size) %>
-        <%= icon(:chevron_down, size: :sm,
-              class: "text-text-muted motion-safe:transition-transform group-open:rotate-180") %>
-      </summary>
-      <ul class="flex flex-wrap gap-1.5 pb-2 pt-2">
-        <% remainder.each do |chip| %>
-          <li><%= render "rooms/characteristic_chip", chip: chip %></li>
+    <% if chips.any? || room.ada_seat_count.to_i.positive? %>
+      <ul class="relative pointer-fine:z-20 flex flex-wrap gap-1.5 pt-1">
+        <% chips.first(RoomsHelper::CARD_TAG_LIMIT).each do |chip| %>
+          <li><%= render "rooms/characteristic_chip", chip: chip, emphasis: true %></li>
+        <% end %>
+        <% if room.ada_seat_count.to_i.positive? %>
+          <li><%= ui :badge, t("rooms.row.ada", count: room.ada_seat_count), variant: :soft, tone: :success %></li>
         <% end %>
       </ul>
-    </details>
-  <% end %>
+    <% end %>
+
+    <% if alerts.positive? || notes.positive? %>
+      <p class="flex flex-wrap items-center gap-2 text-sm text-text-muted">
+        <% if alerts.positive? %>
+          <%= ui :badge, t("rooms.row.alerts", count: alerts), variant: :soft, tone: :warning %>
+        <% end %>
+        <% if notes.positive? %>
+          <span><%= t("rooms.row.notes", count: notes) %></span>
+        <% end %>
+      </p>
+    <% end %>
+
+    <div class="mt-auto flex flex-wrap items-start justify-between gap-2 pt-2">
+      <% if remainder.any? %>
+        <details class="group relative z-20 min-w-36 flex-1">
+          <summary class="list-none min-h-input inline-flex items-center gap-1 cursor-pointer
+                          text-sm text-text-body focus-ring rounded
+                          transition-colors hover:text-interactive">
+            <%= t("rooms.row.more_features", count: remainder.size) %>
+            <%= icon(:chevron_down, size: :sm,
+                  class: "text-text-muted motion-safe:transition-transform group-open:rotate-180") %>
+          </summary>
+          <ul class="flex flex-wrap gap-1.5 pb-2 pt-2">
+            <% remainder.each do |chip| %>
+              <li><%= render "rooms/characteristic_chip", chip: chip %></li>
+            <% end %>
+          </ul>
+        </details>
+      <% end %>
+      <span class="relative z-20 ml-auto"><%= render "rooms/save_toggle", room: room, saved_id: saved_room_ids[room.id] %></span>
+    </div>
+  </div>
 </li>

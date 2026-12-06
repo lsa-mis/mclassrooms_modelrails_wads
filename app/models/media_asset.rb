@@ -30,6 +30,7 @@ class MediaAsset < ApplicationRecord
   has_one_attached :image do |attachable|
     attachable.variant :card,    resize_to_fill:  [ 96, 96 ],     format: :webp
     attachable.variant :thumb,   resize_to_limit: [ 200, 200 ],   format: :webp
+    attachable.variant :banner,  resize_to_fill:  [ 800, 250 ],   format: :webp
     attachable.variant :gallery, resize_to_limit: [ 800, 800 ],   format: :webp
     attachable.variant :full,    resize_to_limit: [ 1600, 1600 ], format: :webp
   end

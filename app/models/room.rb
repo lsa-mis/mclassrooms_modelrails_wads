@@ -110,6 +110,7 @@ class Room < ApplicationRecord
     # variants of it are safe (no HEIC-decode hazard).
     attachable.variant :card,  resize_to_fill:  [ 96, 96 ],   format: :webp
     attachable.variant :thumb, resize_to_limit: [ 200, 200 ], format: :webp
+    attachable.variant :banner, resize_to_fill: [ 800, 250 ], format: :webp
   end
   # :lightbox backs the full-size dialog image on the room page (max-h-[70vh];
   # 2048 is ample). Image renders only — the PDF-guarded branch links the

@@ -13,6 +13,10 @@
 @import "./_prose.css";
 @import "./_syntax.css";
 
+:root:not(.dark) {
+  --color-surface: var(--neutral-100);
+}
+
 /* Native form controls (checkboxes, number spinners, scrollbars, date pickers)
    must know the active theme, or the browser draws them in its default LIGHT
    appearance under our class-based `.dark` — the 2026-07-15 panel review caught

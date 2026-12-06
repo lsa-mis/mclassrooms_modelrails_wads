@@ -299,3 +299,4 @@ en:
         one: "+1 ADA"
         other: "+%{count} ADA"
       floor_label: "Floor %{label}"
+      panorama: "360° view"
