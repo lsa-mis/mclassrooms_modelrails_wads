@@ -80,6 +80,29 @@ Attachments are capped at 10 MB; images are PNG / JPEG / WebP / HEIC, and
 PDFs are allowed only for seating charts and floor plans. For batches, use
 **Bulk uploads** below.
 
+### Clickable floor plans
+
+A floor plan image can link each classroom to its room page. Open a room's
+**floor plan** page and choose **Edit clickable shapes** (admins only; the floor
+needs an image plan, not a PDF).
+
+- **Draw a shape.** Click the corners of a room on the plan, then click the
+  first corner again or press Enter to close it. **Two-click rectangle** draws
+  a plain rectangle from opposite corners. **Start over** (or Esc) clears the
+  shape you are drawing.
+- **Save it for a room.** Choose the room under **Add a shape** and select
+  **Save shape**. Visitors can click that area of the plan to open the room.
+- **Adjust.** Drag a corner, or focus it and use the arrow keys (hold Shift
+  for bigger steps). Delete removes a focused corner. **Reshape** in the list
+  loads an existing shape for the same adjustments.
+- **Review.** Shapes marked **Needs review** are hidden from visitors until
+  you select **Show to visitors**.
+- **If the plan image is replaced**, the shapes stay but are marked **Plan
+  changed** with a warning. Check that they still line up, then **Confirm as
+  is** or reshape them.
+
+A hidden room's shape is not shown on the plan.
+
 ## Visibility (hide / unhide)
 
 Rooms and buildings can be hidden from the public directory. For a room, use
