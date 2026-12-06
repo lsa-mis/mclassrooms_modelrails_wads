@@ -13,7 +13,13 @@ class FloorPlanHotspot < ApplicationRecord
   validate :points_form_a_shape
   validate :room_is_on_floor
 
+  before_save :record_plan_checksum
+
   private
+
+  def record_plan_checksum
+    self.plan_checksum = floor.plan.attached? ? floor.plan.blob.checksum : nil
+  end
 
   def points_form_a_shape
     corners = points

@@ -1,6 +1,7 @@
 class Rooms::FloorPlansController < ApplicationController
   include RoomScoped
   include PublicDirectoryChrome
+  include FloorPlanEditing
 
   before_action :redirect_hidden_room_for_non_admins
 
@@ -16,6 +17,15 @@ class Rooms::FloorPlansController < ApplicationController
     @hotspots = @floor.floor_plan_hotspots.confirmed.where(room_id: room_ids)
     @note_stats = Note.counts_for_rooms(room_ids)
     @saved_room_ids = Current.user.saved_rooms.where(room_id: room_ids).pluck(:room_id, :id).to_h
+  end
+
+  def edit
+    authorize @room, :manage_media?
+    @floor = @room.floor
+    return redirect_to(room_path(@room), notice: t("rooms.floor_plan.no_floor")) if @floor.nil?
+    return redirect_to(room_floor_plan_path(@room), notice: t("rooms.floor_plan.edit.no_plan")) unless @floor.image_plan?
+
+    prepare_floor_plan_editor
   end
 
   private

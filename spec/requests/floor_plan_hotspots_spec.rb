@@ -1,0 +1,177 @@
+require "rails_helper"
+
+RSpec.describe "Floor plan shape editor", type: :request do
+  def editor_scene(role: "admin")
+    workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
+    building = create(:building, workspace: workspace)
+    floor = create(:floor, building: building, workspace: workspace, label: "2")
+    floor.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")), filename: "floor-2.png", content_type: "image/png")
+    room = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200", facility_code: "MLB1001")
+    sign_in(membership_with(role))
+    [ floor, room ]
+  end
+
+  def corners = [ [ 10, 10 ], [ 40, 10 ], [ 40, 30 ], [ 10, 30 ] ].to_json
+
+  describe "GET edit" do
+    it "shows an admin the plan, the room picker and the existing shapes" do
+      floor, room = editor_scene
+      neighbour = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1201", facility_code: "MLB1002")
+      create(:floor_plan_hotspot, floor: floor, room: neighbour)
+
+      get edit_room_floor_plan_path(room)
+
+      expect(response).to have_http_status(:ok)
+      expect(page).to have_css("[data-controller='hotspot-editor'] img")
+      expect(page).to have_css("select[name='floor_plan_hotspot[room_id]'] option", text: "1200")
+      expect(page).to have_css("table tbody tr", count: 1)
+    end
+
+    it "denies a viewer" do
+      _floor, room = editor_scene(role: "viewer")
+
+      get edit_room_floor_plan_path(room)
+
+      expect(response).to have_http_status(:redirect)
+      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+    end
+
+    it "sends the admin back to the plan page when the plan is a PDF" do
+      floor, room = editor_scene
+      floor.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/seating_chart.pdf")), filename: "floor-2.pdf", content_type: "application/pdf")
+
+      get edit_room_floor_plan_path(room)
+
+      expect(response).to redirect_to(room_floor_plan_path(room))
+      expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.edit.no_plan"))
+    end
+
+    it "sends the admin back to the plan page when the floor has no plan" do
+      floor, room = editor_scene
+      floor.plan.purge
+
+      get edit_room_floor_plan_path(room)
+
+      expect(response).to redirect_to(room_floor_plan_path(room))
+      expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.edit.no_plan"))
+    end
+  end
+
+  describe "the plan page" do
+    it "offers an admin the editor link" do
+      _floor, room = editor_scene
+
+      get room_floor_plan_path(room)
+
+      expect(page).to have_link(I18n.t("rooms.floor_plan.edit_link"), href: edit_room_floor_plan_path(room))
+    end
+
+    it "does not offer a viewer the editor link" do
+      _floor, room = editor_scene(role: "viewer")
+
+      get room_floor_plan_path(room)
+
+      expect(page).to have_no_link(href: edit_room_floor_plan_path(room))
+    end
+  end
+
+  describe "POST create" do
+    it "saves a shape on the room's floor and stamps the plan checksum" do
+      floor, room = editor_scene
+
+      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: room.id, points: corners } }
+
+      hotspot = floor.floor_plan_hotspots.sole
+      expect(hotspot.room).to eq(room)
+      expect(hotspot.points).to eq([ [ 10, 10 ], [ 40, 10 ], [ 40, 30 ], [ 10, 30 ] ])
+      expect(hotspot.plan_checksum).to eq(floor.plan.blob.checksum)
+      expect(response).to redirect_to(edit_room_floor_plan_path(room))
+      expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.hotspots.created"))
+    end
+
+    it "re-renders with 422 for a room from another floor" do
+      floor, room = editor_scene
+      elsewhere = create(:room, building: floor.building, workspace: floor.workspace, floor: create(:floor, building: floor.building, workspace: floor.workspace, label: "3"))
+
+      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: elsewhere.id, points: corners } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(FloorPlanHotspot.count).to eq(0)
+    end
+
+    it "re-renders with 422 for a shape that is not valid JSON" do
+      _floor, room = editor_scene
+
+      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: room.id, points: "not json" } }
+
+      expect(response).to have_http_status(:unprocessable_content)
+    end
+
+    it "denies a viewer" do
+      _floor, room = editor_scene(role: "viewer")
+
+      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: room.id, points: corners } }
+
+      expect(FloorPlanHotspot.count).to eq(0)
+      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+    end
+  end
+
+  describe "PATCH update" do
+    it "reshapes and confirms a shape" do
+      floor, room = editor_scene
+      hotspot = create(:floor_plan_hotspot, floor: floor, room: room, confirmed: false)
+
+      patch room_floor_plan_hotspot_path(room, hotspot), params: { floor_plan_hotspot: { confirmed: "1", points: [ [ 5, 5 ], [ 50, 5 ], [ 50, 50 ] ].to_json } }
+
+      expect(hotspot.reload.confirmed).to be(true)
+      expect(hotspot.points).to eq([ [ 5, 5 ], [ 50, 5 ], [ 50, 50 ] ])
+      expect(response).to redirect_to(edit_room_floor_plan_path(room))
+      expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.hotspots.updated"))
+    end
+
+    it "cannot reach a shape on another floor" do
+      _floor, room = editor_scene
+      other_floor = create(:floor, building: room.building, workspace: room.workspace, label: "3")
+      foreign = create(:floor_plan_hotspot, floor: other_floor)
+
+      patch room_floor_plan_hotspot_path(room, foreign), params: { floor_plan_hotspot: { confirmed: "0" } }
+
+      expect(response).to have_http_status(:redirect)
+      expect(foreign.reload.confirmed).to be(true)
+    end
+
+    it "denies a viewer" do
+      floor, room = editor_scene(role: "viewer")
+      hotspot = create(:floor_plan_hotspot, floor: floor, room: room, confirmed: false)
+
+      patch room_floor_plan_hotspot_path(room, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }
+
+      expect(hotspot.reload.confirmed).to be(false)
+      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+    end
+  end
+
+  describe "DELETE destroy" do
+    it "removes a shape" do
+      floor, room = editor_scene
+      hotspot = create(:floor_plan_hotspot, floor: floor, room: room)
+
+      delete room_floor_plan_hotspot_path(room, hotspot)
+
+      expect(FloorPlanHotspot.exists?(hotspot.id)).to be(false)
+      expect(response).to redirect_to(edit_room_floor_plan_path(room))
+      expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.hotspots.destroyed"))
+    end
+
+    it "denies a viewer" do
+      floor, room = editor_scene(role: "viewer")
+      hotspot = create(:floor_plan_hotspot, floor: floor, room: room)
+
+      delete room_floor_plan_hotspot_path(room, hotspot)
+
+      expect(FloorPlanHotspot.exists?(hotspot.id)).to be(true)
+      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+    end
+  end
+end

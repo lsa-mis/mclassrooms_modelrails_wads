@@ -1,0 +1,125 @@
+<% title = t("rooms.floor_plan.edit.title", building: @room.building.display_name, floor: @floor.label) %>
+<% content_for(:title) { title } %>
+
+<div class="max-w-5xl mx-auto px-4 py-8">
+  <%= ui :breadcrumb, items: [
+        { label: @room.display_name, href: room_path(@room) },
+        { label: t("rooms.floor_plan.title", building: @room.building.display_name, floor: @floor.label), href: room_floor_plan_path(@room) },
+        { label: title }
+      ] %>
+
+  <h1 class="mt-4 text-2xl font-bold text-text-heading"><%= title %></h1>
+  <p class="mt-2 max-w-3xl text-text-body"><%= t("rooms.floor_plan.edit.intro") %></p>
+
+  <% if @hotspot.errors.any? %>
+    <div class="mt-4"><%= ui :alert, tone: :danger, description: @hotspot.errors.full_messages.to_sentence %></div>
+  <% end %>
+
+  <div data-controller="hotspot-editor"
+       data-hotspot-editor-hotspots-value="<%= @hotspots.map { |h| { id: h.id, points: h.points } }.to_json %>"
+       data-hotspot-editor-corner-label-value="<%= t("rooms.floor_plan.edit.corner_label", number: "%n") %>"
+       data-hotspot-editor-update-url-value="<%= room_floor_plan_hotspot_path(@room, "__ID__") %>">
+    <div class="mt-6 flex flex-wrap gap-2" role="group" aria-label="<%= t("rooms.floor_plan.edit.tool_polygon") %>">
+      <button type="button" class="btn-secondary" aria-pressed="true" data-hotspot-editor-target="polygonTool"
+              data-action="hotspot-editor#usePolygon"><%= t("rooms.floor_plan.edit.tool_polygon") %></button>
+      <button type="button" class="btn-secondary" aria-pressed="false" data-hotspot-editor-target="rectangleTool"
+              data-action="hotspot-editor#useRectangle"><%= t("rooms.floor_plan.edit.tool_rectangle") %></button>
+      <button type="button" class="btn-secondary" data-action="hotspot-editor#clear"><%= t("rooms.floor_plan.edit.clear") %></button>
+    </div>
+
+    <div class="relative mt-4 max-w-3xl cursor-crosshair select-none" data-hotspot-editor-target="stage"
+         data-action="click->hotspot-editor#place keydown.enter@window->hotspot-editor#closeShape keydown.esc@window->hotspot-editor#clear">
+      <%= ui :image,
+            src: rails_representation_path(@floor.plan.variant(:display)),
+            alt: t("rooms.floor_plan.edit.stage_label"),
+            loading: :eager,
+            class: "w-full rounded-md border border-border" %>
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="pointer-events-none absolute inset-0 size-full">
+        <% @hotspots.each do |hotspot| %>
+          <polygon points="<%= hotspot.points.map { |x, y| "#{x},#{y}" }.join(" ") %>"
+                   style="vector-effect: non-scaling-stroke"
+                   class="fill-interactive/10 stroke-interactive stroke-2 <%= "[stroke-dasharray:6_4]" unless hotspot.confirmed %>"></polygon>
+        <% end %>
+        <polygon data-hotspot-editor-target="draft" points="" style="vector-effect: non-scaling-stroke"
+                 class="fill-interactive/25 stroke-interactive stroke-[4px]"></polygon>
+      </svg>
+      <div class="pointer-events-none absolute inset-0" data-hotspot-editor-target="handles"></div>
+    </div>
+
+    <div class="mt-6 max-w-3xl">
+      <%= form_with url: room_floor_plan_hotspots_path(@room), scope: :floor_plan_hotspot, data: { hotspot_editor_target: "createForm" } do |form| %>
+        <h2 class="text-lg font-semibold text-text-heading"><%= t("rooms.floor_plan.edit.new_heading") %></h2>
+        <% if @free_rooms.any? %>
+          <div class="mt-3 max-w-sm">
+            <%= ui :form_field, label: t("rooms.floor_plan.edit.room_label"), id: "floor_plan_hotspot_room_id" do |f| %>
+              <%= ui :select, name: "floor_plan_hotspot[room_id]",
+                    options: [ [ "", t("rooms.floor_plan.edit.room_prompt") ] ] + @free_rooms.map { |r| [ r.id, room_card_title(r) ] },
+                    selected: @hotspot.room_id, **f.input_attrs %>
+            <% end %>
+          </div>
+          <%= form.hidden_field :points, value: "", data: { hotspot_editor_target: "createPoints" } %>
+          <%= form.button t("rooms.floor_plan.edit.save"), class: "btn-primary mt-3", disabled: true, data: { hotspot_editor_target: "createSubmit" } %>
+        <% else %>
+          <p class="mt-2 text-text-body"><%= t("rooms.floor_plan.edit.no_free_rooms") %></p>
+        <% end %>
+      <% end %>
+
+      <%= form_with url: room_floor_plan_hotspots_path(@room), scope: :floor_plan_hotspot, method: :patch, class: "hidden",
+            data: { hotspot_editor_target: "updateForm" } do |form| %>
+        <h2 class="text-lg font-semibold text-text-heading" data-hotspot-editor-target="reshapeHeading"></h2>
+        <%= form.hidden_field :points, value: "", data: { hotspot_editor_target: "updatePoints" } %>
+        <div class="mt-3 flex flex-wrap gap-2">
+          <%= form.button t("rooms.floor_plan.edit.save_reshape"), class: "btn-primary", disabled: true, data: { hotspot_editor_target: "updateSubmit" } %>
+          <button type="button" class="btn-secondary" data-action="hotspot-editor#cancelReshape"><%= t("rooms.floor_plan.edit.cancel_reshape") %></button>
+        </div>
+      <% end %>
+    </div>
+
+    <h2 class="mt-8 text-lg font-semibold text-text-heading"><%= t("rooms.floor_plan.edit.list_heading") %></h2>
+    <% if @hotspots.any? %>
+      <div class="mt-3 overflow-x-auto" tabindex="0" role="region" aria-label="<%= t("rooms.floor_plan.edit.list_heading") %>">
+        <table class="w-full text-left text-sm">
+          <thead>
+            <tr class="border-b border-border-strong">
+              <th scope="col" class="py-2 pr-4 font-semibold text-text-heading"><%= t("rooms.floor_plan.edit.col_room") %></th>
+              <th scope="col" class="py-2 pr-4 font-semibold text-text-heading"><%= t("rooms.floor_plan.edit.col_corners") %></th>
+              <th scope="col" class="py-2 pr-4 font-semibold text-text-heading"><%= t("rooms.floor_plan.edit.col_status") %></th>
+              <th scope="col" class="py-2 font-semibold text-text-heading"><%= t("rooms.floor_plan.edit.col_actions") %></th>
+            </tr>
+          </thead>
+          <tbody>
+            <% @hotspots.each do |hotspot| %>
+              <tr class="border-b border-border">
+                <th scope="row" class="py-2 pr-4 font-medium text-text-heading"><%= room_card_title(hotspot.room) %></th>
+                <td class="py-2 pr-4 tabular-nums text-text-body"><%= hotspot.points.size %></td>
+                <td class="py-2 pr-4">
+                  <% if hotspot.confirmed %>
+                    <%= ui :badge, t("rooms.floor_plan.edit.confirmed"), variant: :soft, tone: :success %>
+                  <% else %>
+                    <%= ui :badge, t("rooms.floor_plan.edit.unconfirmed"), variant: :soft, tone: :warning %>
+                  <% end %>
+                </td>
+                <td class="py-2">
+                  <div class="flex flex-wrap gap-2">
+                    <button type="button" class="btn-secondary" data-action="hotspot-editor#reshape"
+                            data-hotspot-id="<%= hotspot.id %>" data-room-title="<%= room_card_title(hotspot.room) %>"><%= t("rooms.floor_plan.edit.reshape") %></button>
+                    <% unless hotspot.confirmed %>
+                      <%= button_to t("rooms.floor_plan.edit.confirm"), room_floor_plan_hotspot_path(@room, hotspot), method: :patch,
+                            params: { "floor_plan_hotspot[confirmed]" => "1" }, class: "btn-secondary" %>
+                    <% end %>
+                    <%= button_to t("rooms.floor_plan.edit.delete"), room_floor_plan_hotspot_path(@room, hotspot), method: :delete,
+                          class: "btn-secondary", form: { data: { turbo_confirm: t("rooms.floor_plan.edit.delete_confirm") } } %>
+                  </div>
+                </td>
+              </tr>
+            <% end %>
+          </tbody>
+        </table>
+      </div>
+    <% else %>
+      <p class="mt-2 text-text-body"><%= t("rooms.floor_plan.edit.no_shapes") %></p>
+    <% end %>
+  </div>
+
+  <p class="mt-8"><%= link_to t("rooms.floor_plan.edit.back"), room_floor_plan_path(@room), class: "text-interactive underline-offset-4 hover:underline focus-ring rounded-sm" %></p>
+</div>

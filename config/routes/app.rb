@@ -12,7 +12,9 @@ resources :saved_rooms, only: [ :create, :destroy ]
 
 resources :rooms, only: [ :show, :edit, :update ] do
   scope module: :rooms do
-    resource :floor_plan, only: :show
+    resource :floor_plan, only: %i[show edit] do
+      resources :hotspots, only: %i[create update destroy], controller: "floor_plans/hotspots"
+    end
     resource :panorama, only: [ :update, :destroy ]
     resource :seating_chart, only: [ :update, :destroy ]
     resource :gallery, only: :update

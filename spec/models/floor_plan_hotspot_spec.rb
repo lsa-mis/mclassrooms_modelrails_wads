@@ -66,6 +66,21 @@ RSpec.describe FloorPlanHotspot, type: :model do
     end
   end
 
+  describe "plan checksum" do
+    it "records the checksum of the floor's plan when saved" do
+      hotspot = build(:floor_plan_hotspot)
+      hotspot.floor.plan.attach(io: file_fixture("room.jpg").open, filename: "p.jpg", content_type: "image/jpeg")
+
+      hotspot.save!
+
+      expect(hotspot.plan_checksum).to eq(hotspot.floor.plan.blob.checksum)
+    end
+
+    it "records nothing when the floor has no plan" do
+      expect(create(:floor_plan_hotspot).plan_checksum).to be_nil
+    end
+  end
+
   describe "cleanup" do
     it "is removed with its room" do
       hotspot = create(:floor_plan_hotspot)

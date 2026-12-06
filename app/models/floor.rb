@@ -30,4 +30,6 @@ class Floor < ApplicationRecord
     plan.purge_later if ActiveModel::Type::Boolean.new.cast(value)
   end
   def remove_plan = false
+
+  def image_plan? = plan.attached? && plan.content_type != "application/pdf"
 end
