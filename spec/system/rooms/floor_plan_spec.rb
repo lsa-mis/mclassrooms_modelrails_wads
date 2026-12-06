@@ -37,8 +37,8 @@ RSpec.describe "Room floor plan", type: :system do
     expect(page).to have_selector(
       "h1", text: I18n.t("rooms.floor_plan.title", building: building.display_name, floor: floor.label)
     )
-    expect(page).to have_link(room.display_name, href: room_path(room))
-    expect(page).to have_content(other_room_on_floor.display_name)
+    expect(page).to have_link("1200 Mason Hall", href: room_path(room))
+    expect(page).to have_content("1201 Mason Hall")
     expect(page).to have_content(I18n.t("rooms.floor_plan.current_room"))
 
     expect(page).to have_css("figure img")
@@ -65,7 +65,7 @@ RSpec.describe "Room floor plan", type: :system do
 
     expect(page).to have_no_css("figure img")
     expect(page).to have_content(I18n.t("rooms.floor_plan.no_plan"))
-    expect(page).to have_content(other_room_on_floor.display_name)
+    expect(page).to have_content("1201 Mason Hall")
 
     expect(axe_clean_in_both_themes?(axe_options)).to be(true),
       "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"

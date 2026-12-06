@@ -10,7 +10,10 @@ class Rooms::FloorPlansController < ApplicationController
     return redirect_to(room_path(@room), notice: t("rooms.floor_plan.no_floor")) if @floor.nil?
 
     @rooms_on_floor = Room.for_current_workspace.classroom.listed
-                          .where(floor_id: @floor.id).natural_room_order
+                          .where(floor_id: @floor.id).with_card_data.natural_room_order
+    room_ids = @rooms_on_floor.map(&:id)
+    @note_stats = Note.counts_for_rooms(room_ids)
+    @saved_room_ids = Current.user.saved_rooms.where(room_id: room_ids).pluck(:room_id, :id).to_h
   end
 
   private

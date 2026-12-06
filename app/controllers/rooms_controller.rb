@@ -17,8 +17,7 @@ class RoomsController < ApplicationController
     @search = RoomSearch.new(@filter_params, base: base_scope, saved_for: Current.user)
     @pagy, @rooms = pagy(:offset, @search.results, limit: @search.per_page)
     @filter_groups = CharacteristicFilterGroups.filters
-    @note_stats = Note.roots.where(notable_type: "Room", notable_id: @rooms.map(&:id))
-                      .group(:notable_id, :alert).count
+    @note_stats = Note.counts_for_rooms(@rooms.map(&:id))
     @saved_room_ids = Current.user.saved_rooms.where(room_id: @rooms.map(&:id)).pluck(:room_id, :id).to_h
     @saved_count = Current.user.saved_rooms.where(workspace: Current.workspace).count
     @announcement = Announcement.for(:find_a_room_page)

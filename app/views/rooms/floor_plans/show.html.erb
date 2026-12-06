@@ -1,6 +1,6 @@
 <% content_for(:title) { t("rooms.floor_plan.title", building: @room.building.display_name, floor: @floor.label) } %>
 
-<div class="max-w-3xl mx-auto px-4 py-8">
+<div class="max-w-5xl mx-auto px-4 py-8">
   <%= ui :breadcrumb, items: [
         { label: @room.display_name, href: room_path(@room) },
         { label: t("rooms.floor_plan.title", building: @room.building.display_name, floor: @floor.label) }
@@ -10,7 +10,7 @@
     <%= t("rooms.floor_plan.title", building: @room.building.display_name, floor: @floor.label) %>
   </h1>
 
-  <div class="mt-6">
+  <div class="mt-6 max-w-3xl">
     <% if @floor.plan.attached? %>
       <% if @floor.plan.content_type == "application/pdf" %>
         <%= link_to t("rooms.floor_plan.plan_pdf_link", building: @room.building.display_name, floor: @floor.label),
@@ -30,22 +30,11 @@
     <% end %>
   </div>
 
-  <%= ui :list_group, class: "mt-8" do %>
+  <h2 class="mt-8 text-lg font-semibold text-text-heading"><%= t("rooms.floor_plan.rooms_heading") %></h2>
+  <ul class="mt-4 grid gap-4 md:grid-cols-2">
     <% @rooms_on_floor.each do |floor_room| %>
-      <% current = floor_room == @room %>
-      <%= ui :list_group_item, href: room_path(floor_room),
-            **(current ? { "aria-current": "true" } : {}) do %>
-        <span class="inline-flex items-center gap-2">
-          <%= floor_room.display_name %>
-          <% if current %>
-            <%= ui :badge, t("rooms.floor_plan.current_room"), variant: :soft, tone: :info %>
-          <% end %>
-        </span>
-        <span class="text-text-muted">
-          <%= t("rooms.show.capacity", students: floor_room.instructional_seat_count,
-                ada: floor_room.ada_seat_count.to_i) %>
-        </span>
-      <% end %>
+      <%= render "rooms/room_row", room: floor_room, note_stats: @note_stats,
+            saved_room_ids: @saved_room_ids, current: floor_room == @room %>
     <% end %>
-  <% end %>
+  </ul>
 </div>
