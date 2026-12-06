@@ -31,10 +31,10 @@
   </div>
 
   <h2 class="mt-8 text-lg font-semibold text-text-heading"><%= t("rooms.floor_plan.rooms_heading") %></h2>
-  <ul class="mt-4 grid gap-4 md:grid-cols-2">
+  <ul class="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
     <% @rooms_on_floor.each do |floor_room| %>
       <%= render "rooms/room_row", room: floor_room, note_stats: @note_stats,
-            saved_room_ids: @saved_room_ids, current: floor_room == @room %>
+            saved_room_ids: @saved_room_ids, current: floor_room == @room, compact: true %>
     <% end %>
   </ul>
 </div>

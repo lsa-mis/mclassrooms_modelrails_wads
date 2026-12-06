@@ -934,6 +934,7 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
       expect(page).to have_no_css("a[href='#{room_path(neighbour)}'][aria-current]")
       expect(page).to have_css("li button", text: I18n.t("rooms.save.save"), count: 2)
       expect(page).to have_text(I18n.t("rooms.floor_plan.current_room"), count: 1)
+      expect(page).to have_no_css("li .aspect-\\[16\\/5\\]")
     end
 
     # "B100" CASTs to 0 and sorts before numeric labels; "20" < "100" numerically.

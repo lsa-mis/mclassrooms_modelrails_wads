@@ -1,4 +1,4 @@
-<%# locals: (room:, note_stats: {}, saved_room_ids: {}, current: false) %>
+<%# locals: (room:, note_stats: {}, saved_room_ids: {}, current: false, compact: false) %>
 <% presenter = room_card_presenter(room) %>
 <% chips = room_card_chips(room) %>
 <% remainder = chips.drop(RoomsHelper::CARD_TAG_LIMIT) %>
@@ -8,19 +8,21 @@
 <li class="relative flex flex-col overflow-hidden rounded-lg border bg-surface-raised scroll-mt-32
            transition-colors has-[a:hover]:border-interactive
            <%= current ? "border-interactive ring-2 ring-interactive" : "border-border-strong" %>">
-  <% if presenter.thumbnail %>
-    <div class="relative aspect-[16/5] min-h-28 bg-surface-sunken">
-      <%= ui :image, src: url_for(presenter.thumbnail_variant(:banner)), alt: "", class: "size-full object-cover" %>
-      <% if room.panorama.attached? %>
-        <span class="absolute right-2 top-2 inline-flex items-center gap-1 rounded bg-surface-raised px-2 py-0.5 text-xs font-semibold text-text-heading">
-          <%= icon(:globe_alt, size: :xs) %><%= t("rooms.row.panorama") %>
-        </span>
-      <% end %>
-    </div>
-  <% else %>
-    <div class="relative aspect-[16/5] min-h-28 overflow-hidden bg-interactive" aria-hidden="true">
-      <span class="absolute left-1/2 top-2 -translate-x-1/2 select-none text-6xl font-extrabold leading-none text-text-on-interactive/25">M</span>
-    </div>
+  <% unless compact %>
+    <% if presenter.thumbnail %>
+      <div class="relative aspect-[16/5] min-h-28 bg-surface-sunken">
+        <%= ui :image, src: url_for(presenter.thumbnail_variant(:banner)), alt: "", class: "size-full object-cover" %>
+        <% if room.panorama.attached? %>
+          <span class="absolute right-2 top-2 inline-flex items-center gap-1 rounded bg-surface-raised px-2 py-0.5 text-xs font-semibold text-text-heading">
+            <%= icon(:globe_alt, size: :xs) %><%= t("rooms.row.panorama") %>
+          </span>
+        <% end %>
+      </div>
+    <% else %>
+      <div class="relative aspect-[16/5] min-h-28 overflow-hidden bg-interactive" aria-hidden="true">
+        <span class="absolute left-1/2 top-2 -translate-x-1/2 select-none text-6xl font-extrabold leading-none text-text-on-interactive/25">M</span>
+      </div>
+    <% end %>
   <% end %>
 
   <div class="flex flex-1 flex-col gap-1.5 p-4">
