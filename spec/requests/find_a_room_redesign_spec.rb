@@ -251,7 +251,7 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
     building = create(:building, workspace: workspace, name: "Mason Hall")
     floor = create(:floor, building: building, label: "1")
-    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd], floor: floor)
     viewer = membership_with("viewer")
       sign_in(viewer)
     get find_a_room_path
@@ -263,12 +263,12 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
     expect(card).to have_text(I18n.t("rooms.row.seats_label", count: 45))
     # the title itself links to the room page (audit: no disclosure two-step)
     expect(card).to have_link("1401 Mason Hall", href: room_path(room))
-    # the four characteristics all fit the emphasized strip — no disclosure
+    # the three characteristics all fit the emphasized strip — no disclosure
     expect(card).to have_css("ul li span.bg-interactive-subtle")
     expect(card).to have_no_css("details")
   end
 
-  it "shows the top four as an emphasized strip and the rest in a count-labeled disclosure" do
+  it "shows the top three as an emphasized strip and the rest in a count-labeled disclosure" do
     # All in CARD_TAG_CODES: order = projdigit, lecturecap, doccam, whtbrd, chkbrd, teamtables
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
     workspace = create(:workspace, slug: "redesign-spec-workspace", personal: false)
@@ -285,19 +285,19 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
     get find_a_room_path
     card = page.all("turbo-frame#find_a_room_results li").find { |li| li.has_text?("1500") }
 
-    # Strip: exactly the top 4, emphasized.
+    # Strip: exactly the top 3, emphasized.
     strip = card.first("ul")
-    expect(strip).to have_css("li span.bg-interactive-subtle", count: 4)
+    expect(strip).to have_css("li span.bg-interactive-subtle", count: 3)
 
-    # Disclosure: the remainder (2), count-labeled, quiet — and NO overlap with the strip.
+    # Disclosure: the remainder (3), count-labeled, quiet — and NO overlap with the strip.
     summary = card.find("details summary")
-    expect(summary).to have_text(I18n.t("rooms.row.more_features", count: 2))
+    expect(summary).to have_text(I18n.t("rooms.row.more_features", count: 3))
     # Capybara::Node::Simple treats a closed <details>'s content as hidden
     # (no `open` attribute) — same reason other examples in this file target
     # closed-disclosure content with `visible: :all` (see the More-filters
     # panel assertions above).
     details = card.find("details")
-    expect(details).to have_css("li span.border-border", count: 2, visible: :all)
+    expect(details).to have_css("li span.border-border", count: 3, visible: :all)
     expect(details).to have_no_css("span.bg-interactive-subtle", visible: :all)
 
     # Popover: the described chip carries its long_description as a tooltip.
@@ -315,7 +315,7 @@ RSpec.describe "GET /find-a-room (redesigned filter card)", type: :request do
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
     building = create(:building, workspace: workspace, name: "Mason Hall")
     floor = create(:floor, building: building, label: "1")
-    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd blackout], floor: floor)
+    room = classroom(building, "1401", 45, codes: %w[intrscreen movetablet whtbrd], floor: floor)
     viewer = membership_with("viewer")
       sign_in(viewer)
     room.room_characteristics.find_by!(short_code: "intrscreen")
