@@ -57,6 +57,41 @@ RSpec.describe "Floor plan shape editor", type: :request do
     end
   end
 
+  describe "when the plan image changed" do
+    def stale_scene
+      floor, room = editor_scene
+      hotspot = create(:floor_plan_hotspot, floor: floor, room: room)
+      floor.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/room.jpg")), filename: "new.jpg", content_type: "image/jpeg")
+      [ floor, room, hotspot ]
+    end
+
+    it "warns the admin in the editor and offers to confirm as is" do
+      _floor, room, hotspot = stale_scene
+
+      get edit_room_floor_plan_path(room)
+
+      expect(page).to have_text(I18n.t("rooms.floor_plan.edit.stale_warning", count: 1))
+      expect(page).to have_css("form[action='#{room_floor_plan_hotspot_path(room, hotspot)}'] button", text: I18n.t("rooms.floor_plan.edit.confirm_as_is"))
+    end
+
+    it "clears the warning once the shape is confirmed as is" do
+      _floor, room, hotspot = stale_scene
+
+      patch room_floor_plan_hotspot_path(room, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }
+      get edit_room_floor_plan_path(room)
+
+      expect(page).to have_no_text(I18n.t("rooms.floor_plan.edit.stale_warning", count: 1))
+    end
+
+    it "keeps drawing the shape on the public plan page" do
+      _floor, room, _hotspot = stale_scene
+
+      get room_floor_plan_path(room)
+
+      expect(page).to have_css("svg a[href='#{room_path(room)}'] polygon")
+    end
+  end
+
   describe "the plan page" do
     it "offers an admin the editor link" do
       _floor, room = editor_scene

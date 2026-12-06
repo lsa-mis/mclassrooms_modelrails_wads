@@ -81,6 +81,39 @@ RSpec.describe FloorPlanHotspot, type: :model do
     end
   end
 
+  describe "#stale?" do
+    it "is false right after the shape is saved" do
+      hotspot = build(:floor_plan_hotspot)
+      hotspot.floor.plan.attach(io: file_fixture("room.jpg").open, filename: "p.jpg", content_type: "image/jpeg")
+      hotspot.save!
+
+      expect(hotspot).not_to be_stale
+    end
+
+    it "is true once the floor's plan is replaced by a different image" do
+      hotspot = build(:floor_plan_hotspot)
+      hotspot.floor.plan.attach(io: file_fixture("room.jpg").open, filename: "p.jpg", content_type: "image/jpeg")
+      hotspot.save!
+      hotspot.floor.plan.attach(io: file_fixture("avatar.png").open, filename: "q.png", content_type: "image/png")
+
+      expect(hotspot.reload).to be_stale
+    end
+
+    it "is false again after the shape is saved against the new plan" do
+      hotspot = build(:floor_plan_hotspot)
+      hotspot.floor.plan.attach(io: file_fixture("room.jpg").open, filename: "p.jpg", content_type: "image/jpeg")
+      hotspot.save!
+      hotspot.floor.plan.attach(io: file_fixture("avatar.png").open, filename: "q.png", content_type: "image/png")
+      hotspot.reload.update!(confirmed: true)
+
+      expect(hotspot).not_to be_stale
+    end
+
+    it "is false when no plan was recorded" do
+      expect(create(:floor_plan_hotspot)).not_to be_stale
+    end
+  end
+
   describe "cleanup" do
     it "is removed with its room" do
       hotspot = create(:floor_plan_hotspot)

@@ -11,6 +11,11 @@
   <h1 class="mt-4 text-2xl font-bold text-text-heading"><%= title %></h1>
   <p class="mt-2 max-w-3xl text-text-body"><%= t("rooms.floor_plan.edit.intro") %></p>
 
+  <% stale_hotspots = @hotspots.select(&:stale?) %>
+  <% if stale_hotspots.any? %>
+    <div class="mt-4"><%= ui :alert, tone: :warning, description: t("rooms.floor_plan.edit.stale_warning", count: stale_hotspots.size) %></div>
+  <% end %>
+
   <% if @hotspot.errors.any? %>
     <div class="mt-4"><%= ui :alert, tone: :danger, description: @hotspot.errors.full_messages.to_sentence %></div>
   <% end %>
@@ -93,7 +98,9 @@
                 <th scope="row" class="py-2 pr-4 font-medium text-text-heading"><%= room_card_title(hotspot.room) %></th>
                 <td class="py-2 pr-4 tabular-nums text-text-body"><%= hotspot.points.size %></td>
                 <td class="py-2 pr-4">
-                  <% if hotspot.confirmed %>
+                  <% if hotspot.stale? %>
+                    <%= ui :badge, t("rooms.floor_plan.edit.stale"), variant: :soft, tone: :warning %>
+                  <% elsif hotspot.confirmed %>
                     <%= ui :badge, t("rooms.floor_plan.edit.confirmed"), variant: :soft, tone: :success %>
                   <% else %>
                     <%= ui :badge, t("rooms.floor_plan.edit.unconfirmed"), variant: :soft, tone: :warning %>
@@ -103,8 +110,11 @@
                   <div class="flex flex-wrap gap-2">
                     <button type="button" class="btn-secondary" data-action="hotspot-editor#reshape"
                             data-hotspot-id="<%= hotspot.id %>" data-room-title="<%= room_card_title(hotspot.room) %>"><%= t("rooms.floor_plan.edit.reshape") %></button>
-                    <% unless hotspot.confirmed %>
+                    <% if !hotspot.confirmed %>
                       <%= button_to t("rooms.floor_plan.edit.confirm"), room_floor_plan_hotspot_path(@room, hotspot), method: :patch,
+                            params: { "floor_plan_hotspot[confirmed]" => "1" }, class: "btn-secondary" %>
+                    <% elsif hotspot.stale? %>
+                      <%= button_to t("rooms.floor_plan.edit.confirm_as_is"), room_floor_plan_hotspot_path(@room, hotspot), method: :patch,
                             params: { "floor_plan_hotspot[confirmed]" => "1" }, class: "btn-secondary" %>
                     <% end %>
                     <%= button_to t("rooms.floor_plan.edit.delete"), room_floor_plan_hotspot_path(@room, hotspot), method: :delete,

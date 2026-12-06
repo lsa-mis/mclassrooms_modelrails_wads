@@ -15,6 +15,10 @@ class FloorPlanHotspot < ApplicationRecord
 
   before_save :record_plan_checksum
 
+  def stale?
+    plan_checksum.present? && plan_checksum != floor.plan.blob&.checksum
+  end
+
   private
 
   def record_plan_checksum

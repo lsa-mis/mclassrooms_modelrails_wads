@@ -230,6 +230,11 @@ en:
         confirmed: "Shown to visitors"
         unconfirmed: "Needs review"
         reshape: "Reshape"
+        stale: "Plan changed"
+        stale_warning:
+          one: "The floor plan image changed since 1 shape was drawn. Check that it still matches, then confirm it as is or reshape it."
+          other: "The floor plan image changed since %{count} shapes were drawn. Check that they still match, then confirm each as is or reshape it."
+        confirm_as_is: "Confirm as is"
         confirm: "Show to visitors"
         delete: "Delete"
         delete_confirm: "Delete this shape?"
