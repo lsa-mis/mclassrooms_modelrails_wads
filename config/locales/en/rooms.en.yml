@@ -202,6 +202,7 @@ en:
       no_plan: "A floor plan hasn't been uploaded for this floor yet."
       no_floor: "This room isn't assigned to a floor."
       current_room: "Current room"
+      rooms_heading: "Rooms on this floor"
     index:
       title: "Find a Room"
       subtitle: "Search classrooms by size, features, and location — results update as you filter."

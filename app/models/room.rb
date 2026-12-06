@@ -201,6 +201,12 @@ class Room < ApplicationRecord
   # casts to 0 and sorts before "100"; the COLLATE NOCASE tiebreak then
   # alpha-orders same-cast labels. Mirrors DEFAULT_ORDER's tail exactly — keep
   # the two in sync if either changes.
+  scope :with_card_data, -> {
+    preload(:building, :floor, :unit, :room_characteristics,
+            gallery: { image_attachment: :blob },
+            flat_panorama_attachment: :blob,
+            panorama_attachment: :blob)
+  }
   scope :natural_room_order, -> { order(Arel.sql("CAST(room_number AS INTEGER), room_number COLLATE NOCASE")) }
 
   # D8 characteristic filter: AND semantics — rooms having ALL given

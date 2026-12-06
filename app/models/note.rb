@@ -21,6 +21,10 @@ class Note < ApplicationRecord
   scope :plain_notes, -> { where(alert: false) }
   scope :roots,       -> { where(parent_id: nil) }
 
+  def self.counts_for_rooms(room_ids)
+    roots.where(notable_type: "Room", notable_id: room_ids).group(:notable_id, :alert).count
+  end
+
   # Phase 5 Task 7 (D15): action-specific streams instead of Broadcastable's
   # default create/update-only refresh — see broadcast_changes below.
   def self.broadcast_events = [ :create, :update, :destroy ]

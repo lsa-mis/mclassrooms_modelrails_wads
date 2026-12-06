@@ -918,6 +918,24 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
       expect(response.body).to include(rails_representation_path(floor.plan.variant(:display)))
     end
 
+    it "renders each same-floor room as a card and marks the current one" do
+      workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
+      building = create(:building, workspace: workspace)
+      floor = create(:floor, building: building, workspace: workspace, label: "2")
+      room = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200", facility_code: "MLB1001")
+      neighbour = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1201", facility_code: "MLB1002")
+      viewer = membership_with("viewer")
+        sign_in(viewer)
+
+      get room_floor_plan_path(room)
+
+      current = page.find("a[href='#{room_path(room)}'][aria-current='true']")
+      expect(current).to be_present
+      expect(page).to have_no_css("a[href='#{room_path(neighbour)}'][aria-current]")
+      expect(page).to have_css("li button", text: I18n.t("rooms.save.save"), count: 2)
+      expect(page).to have_text(I18n.t("rooms.floor_plan.current_room"), count: 1)
+    end
+
     # "B100" CASTs to 0 and sorts before numeric labels; "20" < "100" numerically.
     it "lists same-floor classrooms in natural room-number order" do
       workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
@@ -936,9 +954,9 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
       get room_floor_plan_path(room)
 
       body = response.body
-      lettered_index = body.index(lettered.display_name)
-      low_index = body.index(low.display_name)
-      high_index = body.index(high.display_name)
+      lettered_index = body.index(%(href="#{room_path(lettered)}"))
+      low_index = body.index(%(href="#{room_path(low)}"))
+      high_index = body.index(%(href="#{room_path(high)}"))
 
       expect([ lettered_index, low_index, high_index ]).to all(be_present)
       expect(lettered_index).to be < low_index
