@@ -6,8 +6,6 @@ require "rails_helper"
 RSpec.describe "Code smell: a branded header clears the contrast floors" do
   include ContrastMath
 
-  def brand_css = File.read(Rails.root.join("app/assets/tailwind/tokens/_brand.css"))
-
   def semantic_css = File.read(Rails.root.join("app/assets/tailwind/tokens/_semantic.css"))
 
   def text_tokens = %w[on-chrome on-chrome-strong on-chrome-muted on-chrome-hover]

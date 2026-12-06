@@ -41,3 +41,13 @@
   --color-chrome-focus:     oklch(86.3% 0.176 89.8);
   --color-chrome-indicator: oklch(80.7% 0.101 250.4);  /* nav current-page + hover underline */
 }
+
+/* Semantic overrides: the compound selectors out-rank _semantic.css, which loads after this file.
+   border-strong clears 3:1 (WCAG 1.4.11) on every ground; border_strong_contrast_spec holds it. */
+:root:not(.dark) {
+  --color-surface:       var(--neutral-100);
+  --color-border-strong: oklch(60% 0.046 257.4);
+}
+:root.dark {
+  --color-border-strong: oklch(60% 0.04 256.8);
+}

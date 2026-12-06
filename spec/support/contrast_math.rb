@@ -37,6 +37,8 @@ module ContrastMath
     (([ a, b ].max + 0.05) / ([ a, b ].min + 0.05)).round(2)
   end
 
+  def brand_css = File.read(Rails.root.join("app/assets/tailwind/tokens/_brand.css"))
+
   # A translucent token is measured composited; its raw value flatters it.
   def composite(foreground, alpha, backdrop)
     foreground.each_with_index.map { |v, i| (v * alpha) + (backdrop[i] * (1 - alpha)) }
