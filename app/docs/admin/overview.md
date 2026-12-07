@@ -86,8 +86,8 @@ A floor plan image can link each classroom to its room page. Open a room's
 **floor plan** page and choose **Edit clickable shapes** (admins only; the floor
 needs an image plan, not a PDF).
 
-- **Draw a shape.** Click the corners of a room on the plan, then click the
-  first corner again or press Enter to close it. **Two-click rectangle** draws
+- **Draw a shape.** Click the corners of a room on the plan, then select
+  **Finish shape** (or press Enter, or click the first corner again) to close it. **Two-click rectangle** draws
   a plain rectangle from opposite corners. **Start over** (or Esc) clears the
   shape you are drawing.
 - **Save it for a room.** Choose the room under **Add a shape** and select

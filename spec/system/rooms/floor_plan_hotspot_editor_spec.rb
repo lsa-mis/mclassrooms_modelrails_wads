@@ -43,6 +43,26 @@ RSpec.describe "Floor plan shape editor", type: :system do
     expect(floor.floor_plan_hotspots.sole.room).to eq(room)
   end
 
+  it "finishes a shape with the finish button once it has three corners" do
+    floor, room = editor_scene
+
+    visit edit_room_floor_plan_path(room)
+    expect(page).to have_button(I18n.t("rooms.floor_plan.edit.finish"), disabled: true)
+    click_stage(20, 20)
+    click_stage(60, 20)
+    expect(page).to have_button(I18n.t("rooms.floor_plan.edit.finish"), disabled: true)
+    click_stage(60, 60)
+    click_button I18n.t("rooms.floor_plan.edit.finish")
+
+    expect(page).to have_button(I18n.t("rooms.floor_plan.edit.save"), disabled: false)
+    expect(page).to have_button(I18n.t("rooms.floor_plan.edit.finish"), disabled: true)
+    select "1200 Mason Hall", from: I18n.t("rooms.floor_plan.edit.room_label")
+    click_button I18n.t("rooms.floor_plan.edit.save")
+
+    expect(page).to have_content(I18n.t("rooms.floor_plan.hotspots.created"))
+    expect(floor.floor_plan_hotspots.sole.points.size).to eq(3)
+  end
+
   it "makes a four-corner shape from two clicks with the rectangle tool" do
     floor, room = editor_scene
 

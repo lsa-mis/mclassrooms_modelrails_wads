@@ -29,6 +29,8 @@
               data-action="hotspot-editor#usePolygon"><%= t("rooms.floor_plan.edit.tool_polygon") %></button>
       <button type="button" class="btn-secondary" aria-pressed="false" data-hotspot-editor-target="rectangleTool"
               data-action="hotspot-editor#useRectangle"><%= t("rooms.floor_plan.edit.tool_rectangle") %></button>
+      <button type="button" class="btn-primary" disabled data-hotspot-editor-target="finishButton"
+              data-action="hotspot-editor#closeShape"><%= t("rooms.floor_plan.edit.finish") %></button>
       <button type="button" class="btn-secondary" data-action="hotspot-editor#clear"><%= t("rooms.floor_plan.edit.clear") %></button>
     </div>
 

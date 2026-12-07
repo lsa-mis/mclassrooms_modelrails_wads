@@ -21,7 +21,7 @@ export function rectToPoints([x1, y1], [x2, y2]) {
 
 export default class extends Controller {
   static targets = [
-    "stage", "draft", "handles", "polygonTool", "rectangleTool",
+    "stage", "draft", "handles", "polygonTool", "rectangleTool", "finishButton",
     "createForm", "createPoints", "createSubmit",
     "updateForm", "updatePoints", "updateSubmit", "reshapeHeading"
   ]
@@ -160,6 +160,7 @@ export default class extends Controller {
     const ready = this.closed && this.points.length >= MIN_CORNERS
     const editing = this.editingId !== null
 
+    this.finishButtonTarget.disabled = this.closed || this.points.length < MIN_CORNERS
     this.createPointsTargets.forEach((el) => (el.value = editing ? "" : json))
     this.updatePointsTargets.forEach((el) => (el.value = editing ? json : ""))
     this.createSubmitTargets.forEach((el) => (el.disabled = !ready || editing))

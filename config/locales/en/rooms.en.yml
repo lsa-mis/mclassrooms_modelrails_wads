@@ -207,10 +207,11 @@ en:
       edit:
         title: "Clickable shapes on %{building}, floor %{floor}"
         no_plan: "Clickable shapes need an image floor plan. Upload one on the building's edit page first."
-        intro: "Click the corners of a room on the plan, then close the shape by clicking the first corner or pressing Enter. Drag a corner, or focus it and use the arrow keys, to adjust. Delete removes a focused corner."
+        intro: "Click the corners of a room on the plan, then choose Finish shape (or press Enter, or click the first corner) to close it. Drag a corner, or focus it and use the arrow keys, to adjust. Delete removes a focused corner."
         back: "Back to the floor plan"
         tool_polygon: "Click corners"
         tool_rectangle: "Two-click rectangle"
+        finish: "Finish shape"
         clear: "Start over"
         stage_label: "Floor plan with clickable shapes"
         corner_label: "Corner %{number}"
