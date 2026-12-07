@@ -48,6 +48,31 @@ RSpec.describe "Room floor plan", type: :system do
       "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
   end
 
+  it "opens a room from its shape on the plan, accessibly in both themes" do
+    workspace = create(:workspace, slug: "directory", personal: false)
+    allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+    allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+    building = create(:building, name: "Mason Hall", workspace: workspace)
+    floor = create(:floor, building: building, workspace: workspace, label: "2")
+    room = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1200", facility_code: "MAS1200")
+    neighbour = create(:room, building: building, workspace: workspace, floor: floor, room_number: "1201", facility_code: "MAS1201")
+    create(:floor_plan_hotspot, floor: floor, room: room, points: [ [ 5, 5 ], [ 45, 5 ], [ 45, 40 ], [ 5, 40 ] ])
+    create(:floor_plan_hotspot, floor: floor, room: neighbour, points: [ [ 55, 5 ], [ 95, 5 ], [ 95, 40 ], [ 55, 40 ] ])
+    floor.plan.attach(io: file_fixture("room.jpg").open, filename: "mason-2.jpg", content_type: "image/jpeg")
+    sign_in_via_form(create(:user))
+    axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
+
+    visit room_floor_plan_path(room)
+
+    expect(page).to have_css("figure svg a", count: 2)
+    expect(axe_clean_in_both_themes?(axe_options)).to be(true),
+      "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"
+
+    page.find("figure svg a[href='#{room_path(neighbour)}']").click
+
+    expect(page).to have_current_path(room_path(neighbour))
+  end
+
   it "renders the no-plan empty state accessibly in both themes" do
     workspace = create(:workspace, slug: "directory", personal: false)
     allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
