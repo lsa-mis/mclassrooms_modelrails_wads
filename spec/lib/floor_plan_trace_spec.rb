@@ -53,6 +53,30 @@ RSpec.describe FloorPlanTrace do
     end
   end
 
+  describe ".read_region" do
+    def region = Data.define(:crop, :ink).new(crop: :plain, ink: :text_only)
+
+    it "keeps the plain reading when it already names a room" do
+      calls = []
+      reader = ->(crop) { calls << crop; [ "1200" ] }
+
+      expect(described_class.read_region(region, %w[1200], reader)).to eq([ "1200" ])
+      expect(calls).to eq([ :plain ])
+    end
+
+    it "reads the text-only crop as well when the plain reading names no room" do
+      reader = ->(crop) { crop == :plain ? [ "XXXX" ] : [ "1800" ] }
+
+      expect(described_class.read_region(region, %w[1800], reader)).to eq(%w[XXXX 1800])
+    end
+
+    it "reads the text-only crop when the plain reading found nothing" do
+      reader = ->(crop) { crop == :plain ? [] : [ "1800" ] }
+
+      expect(described_class.read_region(region, %w[1800], reader)).to eq([ "1800" ])
+    end
+  end
+
   describe ".simplify" do
     it "reduces a pixel-by-pixel outline of a rectangle to its four corners" do
       outline = (0..10).map { |x| [ x, 0 ] } + (1..8).map { |y| [ 10, y ] } +
@@ -116,6 +140,21 @@ RSpec.describe FloorPlanTrace do
       plan = paint_classroom(blank_plan, 20, 20, 60, 50).draw_rect([ 0, 0, 0 ], 90, 40, 10, 10, fill: true)
 
       expect(described_class.regions(plan).sole.crop.min).to eq(255)
+    end
+
+    it "joins a tiered room cut by thin seating lines on a large plan" do
+      plan = paint_classroom(blank_plan(width: 2000, height: 400), 100, 50, 600, 300)
+      [ 120, 160, 200, 240 ].each { |y| plan = plan.draw_rect([ 20, 20, 90 ], 100, y, 600, 2, fill: true) }
+
+      expect(described_class.regions(plan).size).to eq(1)
+    end
+
+    it "gives each region a second crop with only the heavy text left" do
+      plan = paint_classroom(blank_plan(width: 2000, height: 400), 100, 50, 600, 300)
+      plan = plan.draw_rect([ 20, 20, 90 ], 100, 120, 600, 2, fill: true).draw_rect([ 0, 0, 0 ], 300, 180, 40, 40, fill: true)
+      ink = described_class.regions(plan).sole.ink
+
+      expect([ ink.min, ink.max ]).to eq([ 0, 255 ])
     end
 
     it "finds the eight classrooms on a real plan" do

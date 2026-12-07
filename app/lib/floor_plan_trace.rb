@@ -2,7 +2,7 @@ require "open3"
 require "tempfile"
 
 module FloorPlanTrace
-  Region = Data.define(:points, :crop)
+  Region = Data.define(:points, :crop, :ink)
 
   class Unavailable < StandardError; end
 
@@ -10,6 +10,9 @@ module FloorPlanTrace
   MIN_AREA = 0.0004
   SIMPLIFY = 0.012
   READ_SCALE = 3
+  INK = 120
+  STROKE = 3
+  GAP_PER_PIXELS = 2000
   READ_MARGIN = 30
   DIRECTIONS = [ [ 1, 0 ], [ 1, 1 ], [ 0, 1 ], [ -1, 1 ], [ -1, 0 ], [ -1, -1 ], [ 0, -1 ], [ 1, -1 ] ].freeze
 
@@ -20,12 +23,19 @@ module FloorPlanTrace
     return [] if rooms.empty?
 
     regions = floor.plan.blob.open { |file| regions(Vips::Image.new_from_file(file.path).autorot) }
-    assigned = assign(regions.map { |region| reader.call(region.crop) }, rooms.keys)
+    assigned = assign(regions.map { |region| read_region(region, rooms.keys, reader) }, rooms.keys)
 
     assigned.map do |number, index|
       floor.floor_plan_hotspots.create!(workspace: floor.workspace, room: rooms.fetch(number),
                                         points: regions.fetch(index).points, confirmed: false)
     end
+  end
+
+  def self.read_region(region, numbers, reader)
+    words = reader.call(region.crop)
+    return words if words.any? && numbers.any? { |number| distance(words, number) <= 1 }
+
+    words + reader.call(region.ink)
   end
 
   def self.assign(reads, room_numbers)
@@ -80,7 +90,10 @@ module FloorPlanTrace
 
   def self.label_lavender(image, lavender)
     kernel = Vips::Image.new_from_array([ [ 255, 255, 255 ] ] * 3)
-    mask = lavender_mask(image, lavender).morph(kernel, :erode).morph(kernel, :dilate)
+    gap_size = 1 + (2 * (image.width / GAP_PER_PIXELS))
+    gap = Vips::Image.new_from_array([ [ 255 ] * gap_size ] * gap_size)
+    mask = lavender_mask(image, lavender).morph(gap, :dilate).morph(gap, :erode)
+    mask = mask.morph(kernel, :erode).morph(kernel, :dilate)
     mask.labelregions(segments: true).first
   end
 
@@ -94,8 +107,8 @@ module FloorPlanTrace
     simplified = simplify(outline, SIMPLIFY * perimeter(outline))
     return if simplified.size < 3
 
-    Region.new(points: simplified.map { |x, y| [ percent(x, width), percent(y, image.height) ] },
-               crop: reading_crop(image, lavender, labels, label, outline))
+    crop, ink = reading_crop(image, lavender, labels, label, outline)
+    Region.new(points: simplified.map { |x, y| [ percent(x, width), percent(y, image.height) ] }, crop: crop, ink: ink)
   end
 
   def self.trace(pixels, width, height, label, start)
@@ -124,6 +137,16 @@ module FloorPlanTrace
     own = fill_enclosed(labels.crop(left, top, width, height) == label)
     crop = own.ifthenelse(image.crop(left, top, width, height), 255)
     crop = lavender_mask(crop, lavender).ifthenelse(255, crop)
+    [ crop, text_only(crop) ].map { |view| for_reading(view, width, height) }
+  end
+
+  def self.text_only(crop)
+    ink = crop.bandsplit.then { |red, green, blue| (red < INK) & (green < INK) & (blue < INK) }
+    stroke = Vips::Image.new_from_array([ [ 255 ] * STROKE ] * STROKE)
+    ink.morph(stroke, :erode).morph(stroke, :dilate).ifthenelse(0, 255)
+  end
+
+  def self.for_reading(crop, width, height)
     crop.resize(READ_SCALE, kernel: :cubic)
         .embed(READ_MARGIN, READ_MARGIN, (width * READ_SCALE) + (2 * READ_MARGIN), (height * READ_SCALE) + (2 * READ_MARGIN), extend: :white)
   end
@@ -191,6 +214,6 @@ module FloorPlanTrace
   def self.distance(words, number) = words.map { |word| DidYouMean::Levenshtein.distance(word.upcase, number.upcase) }.min
 
   private_class_method :lavender_in, :lavender_mask, :label_lavender, :region_for, :trace, :reading_crop,
-                       :fill_enclosed, :read_with_tesseract, :douglas_peucker, :line_distance, :squared_distance,
+                       :text_only, :for_reading, :fill_enclosed, :read_with_tesseract, :douglas_peucker, :line_distance, :squared_distance,
                        :perimeter, :area, :percent, :distance
 end
