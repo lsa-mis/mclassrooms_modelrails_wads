@@ -30,7 +30,7 @@ RSpec.describe "Floor plan clickable shapes", type: :request do
     expect(page).to have_css("svg a[href='#{room_path(room)}'][aria-label='#{ApplicationController.helpers.room_card_title(room)}']")
   end
 
-  it "marks the current room's shape" do
+  it "does not single out the shape of the room the page was opened from" do
     floor, room = plan_scene
     neighbour = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1201", facility_code: "MLB1002")
     create(:floor_plan_hotspot, floor: floor, room: room)
@@ -38,8 +38,8 @@ RSpec.describe "Floor plan clickable shapes", type: :request do
 
     get room_floor_plan_path(room)
 
-    expect(page).to have_css("svg a[href='#{room_path(room)}'][aria-current='true']")
-    expect(page).to have_no_css("svg a[href='#{room_path(neighbour)}'][aria-current]")
+    expect(page).to have_css("svg a[href='#{room_path(room)}']")
+    expect(page).to have_no_css("svg a[aria-current]")
   end
 
   it "leaves out unconfirmed shapes" do

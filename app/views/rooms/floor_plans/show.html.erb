@@ -37,8 +37,7 @@
               <% if @hotspots.any? %>
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full">
                   <% @hotspots.each do |hotspot| %>
-                    <%= render "rooms/floor_plans/hotspot", hotspot: hotspot, room: @rooms_by_id.fetch(hotspot.room_id),
-                          current: hotspot.room_id == @room.id %>
+                    <%= render "rooms/floor_plans/hotspot", hotspot: hotspot, room: @rooms_by_id.fetch(hotspot.room_id) %>
                   <% end %>
                 </svg>
               <% end %>
@@ -55,7 +54,7 @@
       <ul class="mt-4 grid gap-4 <%= side_by_side ? "xl:grid-cols-2" : "md:grid-cols-2" %>">
         <% @rooms_on_floor.each do |floor_room| %>
           <%= render "rooms/room_row", room: floor_room, note_stats: @note_stats,
-                saved_room_ids: @saved_room_ids, current: floor_room == @room, compact: true %>
+                saved_room_ids: @saved_room_ids, compact: true %>
         <% end %>
       </ul>
     </div>
