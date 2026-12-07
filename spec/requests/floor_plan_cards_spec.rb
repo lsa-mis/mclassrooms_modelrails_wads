@@ -10,7 +10,7 @@ RSpec.describe "Floor plan room cards", type: :request do
       create(:room_characteristic, room: room, workspace: workspace, short_code: code, description: "Media: #{code}")
     end
     sign_in(membership_with("viewer"))
-    get room_floor_plan_path(room)
+    get building_floor_path(room.building, room.floor)
     Capybara.string(response.body).all("li").find { |li| li.has_link?("1200 Mason Hall") }
   end
 

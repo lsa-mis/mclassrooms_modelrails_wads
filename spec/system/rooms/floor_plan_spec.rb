@@ -32,7 +32,7 @@ RSpec.describe "Room floor plan", type: :system do
     floor.plan.attach(io: file_fixture("room.jpg").open,
                        filename: "mason-2.jpg", content_type: "image/jpeg")
 
-    visit room_floor_plan_path(room)
+    visit building_floor_path(room.building, room.floor)
 
     expect(page).to have_selector(
       "h1", text: I18n.t("rooms.floor_plan.title", building: building.display_name, floor: floor.label)
@@ -61,7 +61,7 @@ RSpec.describe "Room floor plan", type: :system do
     sign_in_via_form(create(:user))
     axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
 
-    visit room_floor_plan_path(room)
+    visit building_floor_path(room.building, room.floor)
 
     expect(page).to have_css("figure svg a", count: 2)
     expect(axe_clean_in_both_themes?(axe_options)).to be(true),
@@ -85,7 +85,7 @@ RSpec.describe "Room floor plan", type: :system do
     user = create(:user)
       sign_in_via_form(user)
     axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
-    visit room_floor_plan_path(room)
+    visit building_floor_path(room.building, room.floor)
 
     expect(page).to have_no_css("figure img")
     expect(page).to have_content(I18n.t("rooms.floor_plan.no_plan"))

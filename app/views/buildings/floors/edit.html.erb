@@ -1,24 +1,25 @@
-<% title = t("rooms.floor_plan.edit.title", building: @room.building.display_name, floor: @floor.label) %>
+<% title = t("rooms.floor_plan.edit.title", building: @building.display_name, floor: @floor.label) %>
 <% content_for(:title) { title } %>
 <% side_by_side = @floor.plan_side_by_side? %>
 
 <div class="<%= side_by_side ? "max-w-7xl" : "max-w-5xl" %> mx-auto px-4 py-8">
   <%= ui :breadcrumb, items: [
-        { label: @room.display_name, href: room_path(@room) },
-        { label: t("rooms.floor_plan.title", building: @room.building.display_name, floor: @floor.label), href: room_floor_plan_path(@room) },
+        { label: @building.display_name, href: building_path(@building) },
+        { label: t("rooms.floor_plan.title", building: @building.display_name, floor: @floor.label), href: building_floor_path(@building, @floor) },
         { label: title }
       ] %>
 
   <h1 class="mt-4 text-2xl font-bold text-text-heading"><%= title %></h1>
+  <%= render "buildings/floors/floor_nav", floors: @floors, current: @floor, edit: true %>
   <p class="mt-2 max-w-3xl text-text-body"><%= t("rooms.floor_plan.edit.intro") %></p>
 
-  <%= render "rooms/floor_plans/editor_stale_warning" %>
-  <%= render "rooms/floor_plans/editor_errors" %>
+  <%= render "buildings/floors/editor_stale_warning" %>
+  <%= render "buildings/floors/editor_errors" %>
 
   <div data-controller="hotspot-editor plan-highlight"
        data-action="mouseover->plan-highlight#on mouseout->plan-highlight#off focusin->plan-highlight#on focusout->plan-highlight#off"
        data-hotspot-editor-corner-label-value="<%= t("rooms.floor_plan.edit.corner_label", number: "%n") %>"
-       data-hotspot-editor-update-url-value="<%= room_floor_plan_hotspot_path(@room, "__ID__") %>"
+       data-hotspot-editor-update-url-value="<%= building_floor_hotspot_path(@building, @floor, "__ID__") %>"
        class="<%= "lg:grid lg:grid-cols-2 lg:items-start lg:gap-x-8" if side_by_side %>">
     <div class="<%= "lg:sticky lg:top-4" if side_by_side %>">
       <div class="mt-6 flex flex-wrap gap-2" role="group" aria-label="<%= t("rooms.floor_plan.edit.tool_polygon") %>">
@@ -39,7 +40,7 @@
               alt: t("rooms.floor_plan.edit.stage_label"),
               loading: :eager,
               class: side_by_side ? "w-auto max-w-full rounded-md border border-border lg:max-h-[calc(100dvh-9rem)]" : "w-full rounded-md border border-border" %>
-        <%= render "rooms/floor_plans/editor_shapes" %>
+        <%= render "buildings/floors/editor_shapes" %>
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="pointer-events-none absolute inset-0 size-full">
           <polygon data-hotspot-editor-target="draft" points="" style="vector-effect: non-scaling-stroke"
                    class="fill-interactive/25 stroke-interactive stroke-[4px]"></polygon>
@@ -49,14 +50,14 @@
     </div>
 
     <div class="<%= side_by_side ? "mt-6 lg:mt-6" : "mt-6" %>">
-      <%= form_with url: room_floor_plan_hotspots_path(@room), scope: :floor_plan_hotspot,
+      <%= form_with url: building_floor_hotspots_path(@building, @floor), scope: :floor_plan_hotspot,
             data: { hotspot_editor_target: "createForm", action: "turbo:submit-end->hotspot-editor#submitted" } do |form| %>
         <h2 class="text-lg font-semibold text-text-heading"><%= t("rooms.floor_plan.edit.new_heading") %></h2>
-        <%= render "rooms/floor_plans/editor_room_picker" %>
+        <%= render "buildings/floors/editor_room_picker" %>
         <%= form.hidden_field :points, value: "", data: { hotspot_editor_target: "createPoints" } %>
       <% end %>
 
-      <%= form_with url: room_floor_plan_hotspots_path(@room), scope: :floor_plan_hotspot, method: :patch, class: "hidden",
+      <%= form_with url: building_floor_hotspots_path(@building, @floor), scope: :floor_plan_hotspot, method: :patch, class: "hidden",
             data: { hotspot_editor_target: "updateForm", action: "turbo:submit-end->hotspot-editor#submitted" } do |form| %>
         <h2 class="text-lg font-semibold text-text-heading" data-hotspot-editor-target="reshapeHeading"></h2>
         <%= form.hidden_field :points, value: "", data: { hotspot_editor_target: "updatePoints" } %>
@@ -69,13 +70,13 @@
       <div class="mt-8 flex flex-wrap items-center justify-between gap-3">
         <h2 class="text-lg font-semibold text-text-heading"><%= t("rooms.floor_plan.rooms_heading") %></h2>
         <div class="flex flex-wrap items-center gap-2">
-          <%= render "rooms/floor_plans/editor_trace" %>
-          <%= render "rooms/floor_plans/editor_confirm_all" %>
+          <%= render "buildings/floors/editor_trace" %>
+          <%= render "buildings/floors/editor_confirm_all" %>
         </div>
       </div>
-      <%= render "rooms/floor_plans/editor_rooms" %>
+      <%= render "buildings/floors/editor_rooms" %>
     </div>
   </div>
 
-  <p class="mt-8"><%= link_to t("rooms.floor_plan.edit.back"), room_floor_plan_path(@room), class: "text-interactive underline-offset-4 hover:underline focus-ring rounded-sm" %></p>
+  <p class="mt-8"><%= link_to t("rooms.floor_plan.edit.back"), building_floor_path(@building, @floor), class: "text-interactive underline-offset-4 hover:underline focus-ring rounded-sm" %></p>
 </div>

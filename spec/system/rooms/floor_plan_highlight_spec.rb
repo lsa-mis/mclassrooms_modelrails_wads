@@ -18,7 +18,7 @@ RSpec.describe "Floor plan shape highlights its room card", type: :system do
 
   it "highlights the card while the pointer is over its shape" do
     room, neighbour = plan_with_two_shapes
-    visit room_floor_plan_path(room)
+    visit building_floor_path(room.building, room.floor)
 
     find("figure svg a[href='#{room_path(neighbour)}']").hover
 
@@ -28,7 +28,7 @@ RSpec.describe "Floor plan shape highlights its room card", type: :system do
 
   it "stops highlighting the card when the pointer leaves the shape" do
     room, neighbour = plan_with_two_shapes
-    visit room_floor_plan_path(room)
+    visit building_floor_path(room.building, room.floor)
 
     find("figure svg a[href='#{room_path(neighbour)}']").hover
     expect(card_for(neighbour)).to match_css("[data-highlighted]")
@@ -39,7 +39,7 @@ RSpec.describe "Floor plan shape highlights its room card", type: :system do
 
   it "highlights the card while its shape has keyboard focus" do
     room, neighbour = plan_with_two_shapes
-    visit room_floor_plan_path(room)
+    visit building_floor_path(room.building, room.floor)
     page.driver.browser.page.command("Emulation.setFocusEmulationEnabled", enabled: true)
 
     page.execute_script("document.querySelector(\"figure svg a[href='#{room_path(neighbour)}']\").focus()")
@@ -49,7 +49,7 @@ RSpec.describe "Floor plan shape highlights its room card", type: :system do
 
   it "highlights the shape while the pointer is over its card" do
     room, neighbour = plan_with_two_shapes
-    visit room_floor_plan_path(room)
+    visit building_floor_path(room.building, room.floor)
 
     card_for(neighbour).find("h3").hover
 
@@ -59,7 +59,7 @@ RSpec.describe "Floor plan shape highlights its room card", type: :system do
 
   it "stops highlighting the shape when the pointer leaves its card" do
     room, neighbour = plan_with_two_shapes
-    visit room_floor_plan_path(room)
+    visit building_floor_path(room.building, room.floor)
 
     card_for(neighbour).find("h3").hover
     expect(find("figure svg a[href='#{room_path(neighbour)}']")).to match_css("[data-highlighted]")

@@ -31,6 +31,13 @@ class Floor < ApplicationRecord
   end
   def remove_plan = false
 
+  def self.with_plans(building)
+    building.floors.joins(:plan_attachment).includes(plan_attachment: :blob)
+            .sort_by { |floor| floor.label.match?(/\A\d/) ? [ 1, floor.label.to_i, floor.label ] : [ 0, 0, floor.label ] }
+  end
+
+  def to_param = label
+
   def image_plan? = plan.attached? && plan.content_type != "application/pdf"
 
   def confirm_hotspots!

@@ -1,0 +1,16 @@
+<%# locals: (floors:, current:, edit:) %>
+<% if floors.size > 1 %>
+  <nav aria-label="<%= t("rooms.floor_plan.floors_nav") %>" class="mt-4">
+    <ul role="list" class="flex flex-wrap gap-2">
+      <% floors.each do |floor| %>
+        <% here = floor == current %>
+        <li>
+          <%= link_to t("rooms.floor_plan.floor_link", floor: floor.label),
+                edit ? edit_building_floor_path(@building, floor) : building_floor_path(@building, floor),
+                class: here ? "btn-primary" : "btn-secondary",
+                aria: { current: (here ? "page" : nil) } %>
+        </li>
+      <% end %>
+    </ul>
+  </nav>
+<% end %>

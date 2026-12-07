@@ -12,11 +12,6 @@ resources :saved_rooms, only: [ :create, :destroy ]
 
 resources :rooms, only: [ :show, :edit, :update ] do
   scope module: :rooms do
-    resource :floor_plan, only: %i[show edit] do
-      resources :hotspots, only: %i[create update destroy], controller: "floor_plans/hotspots"
-      resource :hotspot_confirmation, only: :create, controller: "floor_plans/hotspot_confirmations"
-      resource :hotspot_trace, only: :create, controller: "floor_plans/hotspot_traces"
-    end
     resource :panorama, only: [ :update, :destroy ]
     resource :seating_chart, only: [ :update, :destroy ]
     resource :gallery, only: :update
@@ -28,6 +23,11 @@ end
 resources :buildings, only: [ :index, :show, :edit, :update ] do
   scope module: :buildings do
     resource :hiding, only: [ :create, :destroy ]
+    resources :floors, only: %i[show edit] do
+      resources :hotspots, only: %i[create update destroy], controller: "floors/hotspots"
+      resource :hotspot_confirmation, only: :create, controller: "floors/hotspot_confirmations"
+      resource :hotspot_trace, only: :create, controller: "floors/hotspot_traces"
+    end
   end
 end
 

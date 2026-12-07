@@ -122,4 +122,43 @@ RSpec.describe Floor, type: :model do
       expect(floor.confirm_hotspots!).to eq(0)
     end
   end
+
+  describe ".with_plans" do
+    def floor_in(building, label, plan: true)
+      floor = create(:floor, building: building, workspace: building.workspace, label: label)
+      floor.plan.attach(io: file_fixture("room.jpg").open, filename: "plan.jpg", content_type: "image/jpeg") if plan
+      floor
+    end
+
+    def labels(floors) = floors.map(&:label)
+
+    it "orders below-ground letters first, then numbers, then suffixed floors" do
+      building = create(:building)
+      %w[6M 10 2 A B 1].each { |label| floor_in(building, label) }
+
+      expect(labels(described_class.with_plans(building))).to eq(%w[A B 1 2 6M 10])
+    end
+
+    it "leaves out a floor with no plan" do
+      building = create(:building)
+      floor_in(building, "1")
+      floor_in(building, "2", plan: false)
+
+      expect(labels(described_class.with_plans(building))).to eq(%w[1])
+    end
+
+    it "leaves out another building's floors" do
+      building = create(:building)
+      floor_in(building, "1")
+      floor_in(create(:building), "2")
+
+      expect(labels(described_class.with_plans(building))).to eq(%w[1])
+    end
+  end
+
+  describe "#to_param" do
+    it "is the label, which is unique within a building" do
+      expect(build(:floor, label: "6M").to_param).to eq("6M")
+    end
+  end
 end

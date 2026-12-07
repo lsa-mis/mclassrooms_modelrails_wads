@@ -22,13 +22,13 @@
                   data-hotspot-id="<%= hotspot.id %>" data-points="<%= hotspot.points.to_json %>"
                   data-room-title="<%= room_card_title(floor_room) %>"><%= t("rooms.floor_plan.edit.reshape") %></button>
           <% if !hotspot.confirmed %>
-            <%= button_to t("rooms.floor_plan.edit.confirm"), room_floor_plan_hotspot_path(@room, hotspot), method: :patch,
+            <%= button_to t("rooms.floor_plan.edit.confirm"), building_floor_hotspot_path(@building, @floor, hotspot), method: :patch,
                   params: { "floor_plan_hotspot[confirmed]" => "1" }, class: "btn-secondary" %>
           <% elsif hotspot.stale? %>
-            <%= button_to t("rooms.floor_plan.edit.confirm_as_is"), room_floor_plan_hotspot_path(@room, hotspot), method: :patch,
+            <%= button_to t("rooms.floor_plan.edit.confirm_as_is"), building_floor_hotspot_path(@building, @floor, hotspot), method: :patch,
                   params: { "floor_plan_hotspot[confirmed]" => "1" }, class: "btn-secondary" %>
           <% end %>
-          <%= button_to t("rooms.floor_plan.edit.delete"), room_floor_plan_hotspot_path(@room, hotspot), method: :delete,
+          <%= button_to t("rooms.floor_plan.edit.delete"), building_floor_hotspot_path(@building, @floor, hotspot), method: :delete,
                 class: "btn-secondary", form: { data: { turbo_confirm: t("rooms.floor_plan.edit.delete_confirm") } } %>
         </div>
       <% end %>
