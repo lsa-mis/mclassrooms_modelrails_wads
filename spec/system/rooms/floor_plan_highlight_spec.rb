@@ -25,7 +25,7 @@ RSpec.describe "Floor plan shape highlights its room card", type: :system do
     find("figure svg a[href='#{room_path(neighbour)}']").hover
 
     expect(card_for(neighbour)).to match_css("[data-highlighted]")
-    expect(card_for(room)).to have_no_css("[data-highlighted]", wait: 0)
+    expect(page).to have_no_css("li[data-room-id='#{room.id}'][data-highlighted]", wait: 0)
   end
 
   it "stops highlighting the card when the pointer leaves the shape" do
@@ -47,5 +47,26 @@ RSpec.describe "Floor plan shape highlights its room card", type: :system do
     page.execute_script("document.querySelector(\"figure svg a[href='#{room_path(neighbour)}']\").focus()")
 
     expect(card_for(neighbour)).to match_css("[data-highlighted]")
+  end
+
+  it "highlights the shape while the pointer is over its card" do
+    room, neighbour = plan_with_two_shapes
+    visit room_floor_plan_path(room)
+
+    card_for(neighbour).find("h3").hover
+
+    expect(find("figure svg a[href='#{room_path(neighbour)}']")).to match_css("[data-highlighted]")
+    expect(page).to have_no_css("figure svg a[href='#{room_path(room)}'][data-highlighted]", wait: 0)
+  end
+
+  it "stops highlighting the shape when the pointer leaves its card" do
+    room, neighbour = plan_with_two_shapes
+    visit room_floor_plan_path(room)
+
+    card_for(neighbour).find("h3").hover
+    expect(find("figure svg a[href='#{room_path(neighbour)}']")).to match_css("[data-highlighted]")
+    find("h1").hover
+
+    expect(page).to have_no_css("figure svg a[data-highlighted]")
   end
 end

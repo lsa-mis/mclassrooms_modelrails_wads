@@ -2,16 +2,17 @@ import { Controller } from "@hotwired/stimulus"
 
 export default class extends Controller {
   on(event) {
-    this.card(event)?.setAttribute("data-highlighted", "")
+    this.pair(event).forEach((el) => el.setAttribute("data-highlighted", ""))
   }
 
   off(event) {
-    this.card(event)?.removeAttribute("data-highlighted")
+    this.pair(event).forEach((el) => el.removeAttribute("data-highlighted"))
   }
 
-  card(event) {
-    const shape = event.target.closest("[data-hotspot-room-id]")
-    if (!shape) return null
-    return this.element.querySelector(`li[data-room-id="${shape.dataset.hotspotRoomId}"]`)
+  pair(event) {
+    const source = event.target.closest("[data-hotspot-room-id], li[data-room-id]")
+    if (!source) return []
+    const id = source.dataset.hotspotRoomId || source.dataset.roomId
+    return this.element.querySelectorAll(`[data-hotspot-room-id="${id}"], li[data-room-id="${id}"]`)
   }
 }
