@@ -1,13 +1,14 @@
-<%# locals: (room:, note_stats: {}, saved_room_ids: {}, current: false) %>
+<%# locals: (room:, note_stats: {}, saved_room_ids: {}, compact: false) %>
 <% presenter = room_card_presenter(room) %>
 <% chips = room_card_chips(room) %>
-<% remainder = chips.drop(RoomsHelper::CARD_TAG_LIMIT) %>
+<% remainder = compact ? chips : chips.drop(RoomsHelper::CARD_TAG_LIMIT) %>
 <% alerts = note_stats[[ room.id, true ]].to_i %>
 <% notes  = note_stats[[ room.id, false ]].to_i %>
 <% seats = room.instructional_seat_count.to_i %>
-<li class="relative flex flex-col overflow-hidden rounded-lg border bg-surface-raised scroll-mt-32
-           transition-colors has-[a:hover]:border-interactive
-           <%= current ? "border-interactive ring-2 ring-interactive" : "border-border-strong" %>">
+<li data-room-id="<%= room.id %>"
+    class="relative flex flex-col overflow-hidden rounded-lg border bg-surface-raised scroll-mt-32
+           transition-colors has-[a:hover]:border-interactive data-[highlighted]:border-interactive data-[highlighted]:ring-2 data-[highlighted]:ring-interactive
+           border-border-strong">
   <% if presenter.thumbnail %>
     <div class="relative aspect-[16/5] min-h-28 bg-surface-sunken">
       <%= ui :image, src: url_for(presenter.thumbnail_variant(:banner)), alt: "", class: "size-full object-cover" %>
@@ -29,13 +30,9 @@
         <h3 class="font-semibold text-text-heading">
           <%= link_to room_card_title(room), room_path(room),
                 data: { turbo_frame: "_top" },
-                "aria-current": (current ? "true" : nil),
                 class: "hover:underline focus-ring rounded after:absolute after:inset-0 after:z-10 after:content-['']" %>
         </h3>
         <span class="block text-sm text-text-muted"><%= room_card_meta(room) %></span>
-        <% if current %>
-          <span class="mt-1 inline-flex"><%= ui :badge, t("rooms.floor_plan.current_room"), variant: :soft, tone: :info %></span>
-        <% end %>
       </div>
       <span class="shrink-0 text-right leading-tight">
         <span class="block text-2xl font-bold text-text-heading tabular-nums"><%= seats %></span>
@@ -43,7 +40,11 @@
       </span>
     </div>
 
-    <% if chips.any? || room.ada_seat_count.to_i.positive? %>
+    <% if compact %>
+      <% if room.ada_seat_count.to_i.positive? %>
+        <p class="pt-1"><%= ui :badge, t("rooms.row.ada", count: room.ada_seat_count), variant: :soft, tone: :success %></p>
+      <% end %>
+    <% elsif chips.any? || room.ada_seat_count.to_i.positive? %>
       <ul class="relative pointer-fine:z-20 flex flex-wrap gap-1.5 pt-1">
         <% chips.first(RoomsHelper::CARD_TAG_LIMIT).each do |chip| %>
           <li><%= render "rooms/characteristic_chip", chip: chip, emphasis: true %></li>
@@ -67,11 +68,11 @@
 
     <div class="mt-auto flex flex-wrap items-start justify-between gap-2 pt-2">
       <% if remainder.any? %>
-        <details class="group relative z-20 min-w-36 flex-1">
+        <details class="group relative z-20 flex-1 <%= compact ? "open:basis-full" : "min-w-36" %>">
           <summary class="list-none min-h-input inline-flex items-center gap-1 cursor-pointer
                           text-sm text-text-body focus-ring rounded
                           transition-colors hover:text-interactive">
-            <%= t("rooms.row.more_features", count: remainder.size) %>
+            <%= compact ? t("rooms.row.features") : t("rooms.row.more_features", count: remainder.size) %>
             <%= icon(:chevron_down, size: :sm,
                   class: "text-text-muted motion-safe:transition-transform group-open:rotate-180") %>
           </summary>

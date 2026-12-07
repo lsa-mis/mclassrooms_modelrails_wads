@@ -56,4 +56,37 @@ RSpec.describe Floor, type: :model do
       expect(floor.errors[:plan]).not_to be_empty
     end
   end
+
+  describe "#plan_side_by_side?" do
+    def floor_with_plan(width:, height:)
+      create(:floor).tap do |floor|
+        floor.plan.attach(io: file_fixture("room.jpg").open, filename: "plan.jpg", content_type: "image/jpeg")
+        floor.plan.blob.update!(metadata: floor.plan.blob.metadata.merge("width" => width, "height" => height, "analyzed" => true))
+      end
+    end
+
+    it "is true for a portrait plan" do
+      expect(floor_with_plan(width: 900, height: 1300).plan_side_by_side?).to be(true)
+    end
+
+    it "is true for a roughly square plan" do
+      expect(floor_with_plan(width: 1000, height: 960).plan_side_by_side?).to be(true)
+    end
+
+    it "is false for a landscape plan" do
+      expect(floor_with_plan(width: 1600, height: 900).plan_side_by_side?).to be(false)
+    end
+
+    it "is false when the plan has not been measured yet" do
+      floor = create(:floor)
+      floor.plan.attach(io: file_fixture("room.jpg").open, filename: "plan.jpg", content_type: "image/jpeg")
+      floor.plan.blob.update!(metadata: floor.plan.blob.metadata.except("width", "height"))
+
+      expect(floor.plan_side_by_side?).to be(false)
+    end
+
+    it "is false when there is no plan" do
+      expect(create(:floor).plan_side_by_side?).to be(false)
+    end
+  end
 end

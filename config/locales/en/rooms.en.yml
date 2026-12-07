@@ -201,7 +201,6 @@ en:
       plan_pdf_link: "Floor plan for %{building}, floor %{floor} (PDF)"
       no_plan: "A floor plan hasn't been uploaded for this floor yet."
       no_floor: "This room isn't assigned to a floor."
-      current_room: "Current room"
       rooms_heading: "Rooms on this floor"
       edit_link: "Edit clickable shapes"
       edit:
@@ -324,6 +323,7 @@ en:
       saved: "Saved"
       saved_filter: "Saved rooms"
     row:
+      features: "Features"
       more_features:
         one: "+%{count} more feature"
         other: "+%{count} more features"
