@@ -149,12 +149,15 @@ RSpec.describe "GET /rooms/:id (redesigned room page)", type: :request do
       sign_in(viewer)
     floor = create(:floor, building: building, label: "1")
     room.update!(floor: floor)
+    room.seating_chart.attach(io: file_fixture("seating_chart.pdf").open, filename: "seating.pdf", content_type: "application/pdf")
     building.update!(address: "419 State St", city: "Ann Arbor", state: "MI", zip: "48109")
     get room_path(room)
 
     docs = page.find("[data-testid='documents-card']")
-    expect(docs).to have_link(I18n.t("rooms.show.floor_plan_link"))
+    expect(docs).to have_link(I18n.t("rooms.show.floor_plan_link", floor: room.floor.label))
+    expect(docs).to have_link(I18n.t("rooms.show.seating_chart_open"))
     expect(page).to have_css("[data-testid='location-card']", text: I18n.t("rooms.show.address"))
+    expect(page.find("[data-testid='location-card']")).to have_link(building.display_name, href: building_path(building))
     expect(I18n.t("rooms.show.share.button")).to eq("Copy link")
     expect(page).to have_button(I18n.t("rooms.show.share.button"))
   end

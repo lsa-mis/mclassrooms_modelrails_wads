@@ -8,9 +8,9 @@
               open: open_media == :seating_chart %>
       <% elsif room.seating_chart.attached? %>
         <% if room.seating_chart.content_type == "application/pdf" %>
-          <%= link_to t("rooms.show.seating_chart_link", room: room.display_name),
+          <%= link_to t("rooms.show.seating_chart_open"),
                 rails_blob_path(room.seating_chart, disposition: :inline),
-                class: "text-interactive underline-offset-4 hover:underline focus-ring rounded-sm" %>
+                class: "btn-secondary w-full" %>
         <% else %>
           <%= ui :dialog, id: "seating-chart-dialog", title: room.display_name do |dialog| %>
             <% dialog.with_trigger do %>
@@ -34,9 +34,7 @@
         <% end %>
       <% end %>
       <% if room.floor.present? %>
-        <div>
-          <%= link_to t("rooms.show.floor_plan_link"), building_floor_path(room.building, room.floor), class: "btn-secondary" %>
-        </div>
+        <%= link_to t("rooms.show.floor_plan_link", floor: room.floor.label), building_floor_path(room.building, room.floor), class: "btn-secondary w-full" %>
       <% end %>
     </div>
   </div>
