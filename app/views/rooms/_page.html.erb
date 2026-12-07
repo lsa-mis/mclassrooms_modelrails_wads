@@ -41,7 +41,8 @@
       <% if room.building.full_address.present? %>
         <div data-testid="location-card" class="rounded-lg border border-border p-4">
           <h2 class="text-sm font-semibold text-text-heading"><%= t("rooms.show.address") %></h2>
-          <p class="mt-2 text-sm text-text-body"><%= room.building.full_address %></p>
+          <p class="mt-2 text-sm font-medium"><%= link_to room.building.display_name, building_path(room.building), class: "text-interactive underline-offset-4 hover:underline focus-ring rounded-sm" %></p>
+          <p class="mt-1 text-sm text-text-body"><%= room.building.full_address %></p>
         </div>
       <% end %>
     </div>

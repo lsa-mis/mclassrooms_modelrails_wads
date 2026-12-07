@@ -98,7 +98,8 @@ en:
       # Tab; 3.3.2 wants it said).
       panorama_instructions: "Use the arrow keys to look around, plus and minus to zoom. Press Tab to leave the viewer."
       seating_chart_link: "Seating chart for %{room} (PDF)"
-      floor_plan_link: "View floor plan"
+      floor_plan_link: "View the floor %{floor} plan"
+      seating_chart_open: "View the seating chart (PDF)"
       notes_heading: "Notes"
       building_notes_heading: "Building notes"
       not_found: "That room isn't available. It may have been removed, or the link is out of date."

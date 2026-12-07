@@ -182,7 +182,7 @@ RSpec.describe "Room show", type: :system do
 
     # Floor-plan link renders (the room has a floor) but is NOT clicked —
     # RoomsController#floor_plan ships in Task 6, so the route 500s until then.
-    expect(page).to have_link(I18n.t("rooms.show.floor_plan_link"))
+    expect(page).to have_link(I18n.t("rooms.show.floor_plan_link", floor: room.floor.label))
 
     click_button I18n.t("rooms.show.share.button")
     expect(page).to have_content(I18n.t("rooms.show.share.copied"))
