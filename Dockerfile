@@ -22,7 +22,7 @@ WORKDIR /rails
 # this is the only reliable patch path between base-image rebuilds.
 RUN apt-get update -qq && \
     apt-get upgrade -y -qq && \
-    apt-get install --no-install-recommends -y curl libjemalloc2 libvips sqlite3 && \
+    apt-get install --no-install-recommends -y curl libjemalloc2 libvips sqlite3 tesseract-ocr && \
     ln -s /usr/lib/$(uname -m)-linux-gnu/libjemalloc.so.2 /usr/local/lib/libjemalloc.so && \
     rm -rf /var/lib/apt/lists /var/cache/apt/archives
 

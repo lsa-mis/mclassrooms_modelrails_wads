@@ -16,7 +16,7 @@ RSpec.describe "Code smell: every locale interpolation token is supplied" do
     user_name workspace_name zone
   ] + %w[
     ada alt building caption description floor label min n original owner
-    position room students total value started duration step phase done number
+    position room students total value started duration step phase done number remaining
   ]
   js_filled_keys = %w[form_draft.restored_other identity_picker.js.color_announce]
 

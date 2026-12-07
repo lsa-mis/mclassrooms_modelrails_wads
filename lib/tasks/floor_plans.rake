@@ -16,7 +16,7 @@ namespace :floor_plans do
         puts "#{building.name} floor #{floor.label}: #{created.size} proposed#{by_hand}"
       end
     end
-  rescue Errno::ENOENT
+  rescue FloorPlanTrace::Unavailable
     abort "tesseract was not found. Install it first (brew install tesseract)."
   end
 end

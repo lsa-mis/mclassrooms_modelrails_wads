@@ -201,4 +201,31 @@ RSpec.describe "Floor plan shape editor cards", type: :system do
     expect(page).to have_select(I18n.t("rooms.floor_plan.edit.room_label"), selected: "1202 Mason Hall")
     expect(page).to have_button(I18n.t("rooms.floor_plan.edit.save"), disabled: false)
   end
+
+  it "traces shapes for the classrooms that have none, without reloading" do
+    floor, rooms, _hidden, _shown = editor_with_three_rooms
+    allow(FloorPlanTrace).to receive(:propose_for).with(floor) do
+      [ floor.floor_plan_hotspots.create!(workspace: floor.workspace, room: rooms[2], confirmed: false, points: [ [ 10, 60 ], [ 40, 60 ], [ 40, 90 ], [ 10, 90 ] ]) ]
+    end
+    mark_page
+
+    click_button I18n.t("rooms.floor_plan.edit.trace")
+
+    expect(card_for(rooms[2])).to have_text(I18n.t("rooms.floor_plan.edit.unconfirmed"))
+    expect(shape_for(rooms[2])["data-status"]).to eq("hidden")
+    expect(page).to have_content(I18n.t("rooms.floor_plan.hotspots.traced", count: 1))
+    expect(page).to have_no_button(I18n.t("rooms.floor_plan.edit.trace"))
+    expect(stayed_on_page?).to be(true)
+  end
+
+  it "explains when no shapes could be traced and changes nothing" do
+    floor, rooms, _hidden, _shown = editor_with_three_rooms
+    allow(FloorPlanTrace).to receive(:propose_for).with(floor).and_return([])
+
+    click_button I18n.t("rooms.floor_plan.edit.trace")
+
+    expect(page).to have_content(I18n.t("rooms.floor_plan.hotspots.nothing_traced"))
+    expect(card_for(rooms[2])).to have_text(I18n.t("rooms.floor_plan.edit.no_shape"))
+    expect(page).to have_button(I18n.t("rooms.floor_plan.edit.trace"))
+  end
 end

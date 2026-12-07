@@ -25,7 +25,7 @@ module FloorPlanEditing
   def editor_streams(*extra, picker: true)
     @hotspot = nil
     prepare_floor_plan_editor
-    parts = %w[shapes rooms confirm_all stale_warning errors]
+    parts = %w[shapes rooms confirm_all trace stale_warning errors]
     parts.insert(2, "room_picker") if picker
     parts.map do |part|
       turbo_stream.replace("floor_plan_#{part}", partial: "rooms/floor_plans/editor_#{part}")
