@@ -1,5 +1,5 @@
 <%# locals: (hotspot:, room:, current: false) %>
-<%= tag.a href: room_path(room), class: "group focus:outline-none", data: { turbo_frame: "_top" },
+<%= tag.a href: room_path(room), class: "group focus:outline-none", data: { turbo_frame: "_top", hotspot_room_id: room.id },
       aria: { label: room_card_title(room), current: (current ? "true" : nil) } do %>
   <polygon points="<%= hotspot.points.map { |x, y| "#{x},#{y}" }.join(" ") %>"
            style="vector-effect: non-scaling-stroke"
