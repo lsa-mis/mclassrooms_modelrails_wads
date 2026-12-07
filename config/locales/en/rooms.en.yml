@@ -221,14 +221,9 @@ en:
         save: "Save shape"
         save_reshape: "Save reshaped shape"
         cancel_reshape: "Cancel"
-        list_heading: "Shapes on this floor"
-        no_shapes: "No shapes yet."
-        col_room: "Room"
-        col_corners: "Corners"
-        col_status: "Status"
-        col_actions: "Actions"
         confirmed: "Shown to visitors"
         unconfirmed: "Needs review"
+        no_shape: "No shape yet"
         reshape: "Reshape"
         stale: "Plan changed"
         stale_warning:
@@ -236,12 +231,19 @@ en:
           other: "The floor plan image changed since %{count} shapes were drawn. Check that they still match, then confirm each as is or reshape it."
         confirm_as_is: "Confirm as is"
         confirm: "Show to visitors"
+        confirm_all:
+          one: "Show 1 shape to visitors"
+          other: "Show all %{count} shapes to visitors"
+        confirm_all_prompt: "Show every shape that needs review to visitors without checking them one by one?"
         delete: "Delete"
         delete_confirm: "Delete this shape?"
       hotspots:
         created: "Shape saved."
         updated: "Shape updated."
         destroyed: "Shape removed."
+        confirmed_all:
+          one: "1 shape is now shown to visitors."
+          other: "%{count} shapes are now shown to visitors."
     index:
       title: "Find a Room"
       subtitle: "Search classrooms by size, features, and location — results update as you filter."

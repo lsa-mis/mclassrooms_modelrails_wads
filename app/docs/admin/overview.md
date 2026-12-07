@@ -92,11 +92,20 @@ needs an image plan, not a PDF).
   shape you are drawing.
 - **Save it for a room.** Choose the room under **Add a shape** and select
   **Save shape**. Visitors can click that area of the plan to open the room.
+  The page updates in place, so a half-drawn shape is not lost when you save
+  or confirm another room.
+- **Read the plan and the room cards together.** Every classroom on the floor
+  has a card beside the plan with its status: **Shown to visitors**, **Needs
+  review**, **Plan changed**, or **No shape yet**. On the plan, shapes shown to
+  visitors are solid green and shapes that are not are dashed amber. Point at a
+  shape to highlight its card, or at a card to highlight its shape.
 - **Adjust.** Drag a corner, or focus it and use the arrow keys (hold Shift
-  for bigger steps). Delete removes a focused corner. **Reshape** in the list
+  for bigger steps). Delete removes a focused corner. **Reshape** on a card
   loads an existing shape for the same adjustments.
 - **Review.** Shapes marked **Needs review** are hidden from visitors until
-  you select **Show to visitors**.
+  you select **Show to visitors** on their card. Once you have looked them over,
+  **Show all** at the top of the list shows every one of them at once. It leaves
+  shapes marked **Plan changed** alone, because those need a look first.
 - **If the plan image is replaced**, the shapes stay but are marked **Plan
   changed** with a warning, and visitors stop seeing them. Check that they
   still line up, then **Confirm as is** or reshape them.

@@ -21,11 +21,11 @@ export function rectToPoints([x1, y1], [x2, y2]) {
 
 export default class extends Controller {
   static targets = [
-    "stage", "draft", "handles", "polygonTool", "rectangleTool", "finishButton",
+    "stage", "draft", "handles", "polygonTool", "rectangleTool", "finishButton", "rooms", "picker",
     "createForm", "createPoints", "createSubmit",
     "updateForm", "updatePoints", "updateSubmit", "reshapeHeading"
   ]
-  static values = { hotspots: Array, updateUrl: String, cornerLabel: String }
+  static values = { updateUrl: String, cornerLabel: String }
 
   connect() {
     this.points = []
@@ -34,6 +34,25 @@ export default class extends Controller {
     this.anchor = null
     this.editingId = null
     this.render()
+  }
+
+  createSubmitTargetConnected() {
+    if (this.points) this.render()
+  }
+
+  roomsTargetConnected() {
+    if (!this.points || this.editingId === null) return
+    if (!this.roomsTarget.querySelector(`[data-hotspot-id="${this.editingId}"]`)) this.cancelReshape()
+  }
+
+  pickerTargetConnected(picker) {
+    const select = picker.querySelector("select")
+    if (!select || !this.pickedRoomId) return
+    if ([...select.options].some((option) => option.value === this.pickedRoomId)) select.value = this.pickedRoomId
+  }
+
+  picked(event) {
+    this.pickedRoomId = event.target.value
   }
 
   usePolygon() { this.setMode("polygon") }
@@ -93,16 +112,21 @@ export default class extends Controller {
 
   reshape(event) {
     const id = Number(event.currentTarget.dataset.hotspotId)
-    const hotspot = this.hotspotsValue.find((h) => h.id === id)
-    if (!hotspot) return
     this.editingId = id
-    this.points = hotspot.points.map(([x, y]) => [x, y])
+    this.points = JSON.parse(event.currentTarget.dataset.points).map(([x, y]) => [x, y])
     this.closed = true
     this.anchor = null
     this.updateFormTarget.action = this.updateUrlValue.replace("__ID__", id)
     this.reshapeHeadingTarget.textContent = event.currentTarget.dataset.roomTitle
     this.render()
     this.stageTarget.scrollIntoView({ block: "nearest" })
+  }
+
+  submitted(event) {
+    if (!event.detail.success) return
+    this.editingId = null
+    this.pickedRoomId = null
+    this.reset()
   }
 
   cancelReshape() {

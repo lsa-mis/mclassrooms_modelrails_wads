@@ -22,9 +22,10 @@ RSpec.describe "Floor plan shape editor", type: :request do
       get edit_room_floor_plan_path(room)
 
       expect(response).to have_http_status(:ok)
-      expect(page).to have_css("[data-controller='hotspot-editor'] img")
+      expect(page).to have_css("[data-controller~='hotspot-editor'] img")
       expect(page).to have_css("select[name='floor_plan_hotspot[room_id]'] option", text: "1200")
-      expect(page).to have_css("table tbody tr", count: 1)
+      expect(page).to have_css("li[data-room-id]", count: 2)
+      expect(page).to have_css("li[data-room-id='#{neighbour.id}']", text: I18n.t("rooms.floor_plan.edit.confirmed"))
     end
 
     it "denies a viewer" do
@@ -223,6 +224,135 @@ RSpec.describe "Floor plan shape editor", type: :request do
 
       expect(FloorPlanHotspot.exists?(hotspot.id)).to be(true)
       expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+    end
+  end
+
+  describe "Turbo Stream responses" do
+    def stream_headers = { "Accept" => "text/vnd.turbo-stream.html" }
+
+    def stream_targets = response.body.scan(/<turbo-stream action="(?:replace|append)" target="([^"]+)"/).flatten
+
+    it "answers a confirm with the refreshed shapes, cards and a toast" do
+      floor, room = editor_scene
+      hotspot = create(:floor_plan_hotspot, floor: floor, room: room, confirmed: false)
+
+      patch room_floor_plan_hotspot_path(room, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }, headers: stream_headers
+
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(stream_targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_stale_warning", "toast-pills")
+      expect(stream_targets).not_to include("floor_plan_room_picker")
+      expect(hotspot.reload.confirmed).to be(true)
+    end
+
+    it "answers a delete with the refreshed shapes and cards" do
+      floor, room = editor_scene
+      hotspot = create(:floor_plan_hotspot, floor: floor, room: room)
+
+      delete room_floor_plan_hotspot_path(room, hotspot), headers: stream_headers
+
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(stream_targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_room_picker")
+      expect(FloorPlanHotspot.exists?(hotspot.id)).to be(false)
+    end
+
+    it "answers a create with the refreshed shapes and cards" do
+      _floor, room = editor_scene
+
+      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: room.id, points: corners } }, headers: stream_headers
+
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(stream_targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_room_picker")
+      expect(room.reload.floor_plan_hotspot).to be_present
+    end
+
+    it "answers a failed create with 422 and the errors, leaving the lists alone" do
+      _floor, room = editor_scene
+
+      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: "", points: corners } }, headers: stream_headers
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(stream_targets).to include("floor_plan_errors")
+      expect(stream_targets).not_to include("floor_plan_rooms")
+    end
+  end
+
+  describe "POST confirm all" do
+    def stream_headers = { "Accept" => "text/vnd.turbo-stream.html" }
+
+    def three_shapes(floor)
+      Array.new(3) do |index|
+        other = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "14#{index}0", facility_code: "MLB14#{index}0")
+        create(:floor_plan_hotspot, floor: floor, room: other, confirmed: index.zero?)
+      end
+    end
+
+    it "shows every shape that needs review and redirects with how many" do
+      floor, room = editor_scene
+      shapes = three_shapes(floor)
+
+      post room_floor_plan_hotspot_confirmation_path(room)
+
+      expect(response).to redirect_to(edit_room_floor_plan_path(room))
+      expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.hotspots.confirmed_all", count: 2))
+      expect(shapes.map { |shape| shape.reload.confirmed }).to all(be(true))
+    end
+
+    it "answers a Turbo request with the refreshed shapes, cards and button" do
+      floor, room = editor_scene
+      three_shapes(floor)
+
+      post room_floor_plan_hotspot_confirmation_path(room), headers: stream_headers
+
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      targets = response.body.scan(/<turbo-stream action="(?:replace|append)" target="([^"]+)"/).flatten
+      expect(targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_confirm_all", "toast-pills")
+    end
+
+    it "denies a viewer" do
+      floor, room = editor_scene(role: "viewer")
+      shapes = three_shapes(floor)
+
+      post room_floor_plan_hotspot_confirmation_path(room)
+
+      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+      expect(shapes.map { |shape| shape.reload.confirmed }).to eq([ true, false, false ])
+    end
+  end
+
+  describe "the confirm all button" do
+    it "counts the shapes that need review" do
+      floor, room = editor_scene
+      2.times do |index|
+        other = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "15#{index}0", facility_code: "MLB15#{index}0")
+        create(:floor_plan_hotspot, floor: floor, room: other, confirmed: false)
+      end
+
+      get edit_room_floor_plan_path(room)
+
+      expect(page).to have_css("#floor_plan_confirm_all button", text: I18n.t("rooms.floor_plan.edit.confirm_all", count: 2))
+    end
+
+    it "is not offered when nothing needs review" do
+      _floor, room = editor_scene
+
+      get edit_room_floor_plan_path(room)
+
+      expect(page).to have_no_css("#floor_plan_confirm_all button")
+    end
+  end
+
+  describe "a shape whose room moved to another floor" do
+    it "keeps a card with a Delete button so the shape can still be removed" do
+      floor, room = editor_scene
+      moved = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1300", facility_code: "MLB1300")
+      hotspot = create(:floor_plan_hotspot, floor: floor, room: moved)
+      moved.update!(floor: create(:floor, building: floor.building, workspace: floor.workspace, label: "3"))
+
+      get edit_room_floor_plan_path(room)
+
+      expect(page).to have_css("li[data-room-id='#{moved.id}'] form[action='#{room_floor_plan_hotspot_path(room, hotspot)}'] button", text: I18n.t("rooms.floor_plan.edit.delete"))
+      expect(page).to have_no_css("select[name='floor_plan_hotspot[room_id]'] option[value='#{moved.id}']")
     end
   end
 end

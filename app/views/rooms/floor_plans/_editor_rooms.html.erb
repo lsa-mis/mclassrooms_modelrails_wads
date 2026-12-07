@@ -1,0 +1,37 @@
+<ul id="floor_plan_rooms" class="mt-3 grid gap-3 xl:grid-cols-2" data-hotspot-editor-target="rooms">
+  <% @rooms_on_floor.each do |floor_room| %>
+    <% hotspot = @hotspot_by_room[floor_room.id] %>
+    <li data-room-id="<%= floor_room.id %>"
+        class="flex flex-col gap-3 rounded-lg border border-border-strong bg-surface-raised p-3 transition-colors
+               data-[highlighted]:border-interactive data-[highlighted]:ring-2 data-[highlighted]:ring-interactive">
+      <div class="flex items-start justify-between gap-3">
+        <h3 class="min-w-0 font-semibold text-text-heading"><%= room_card_title(floor_room) %></h3>
+        <% if hotspot.nil? %>
+          <%= ui :badge, t("rooms.floor_plan.edit.no_shape"), variant: :soft, tone: :neutral %>
+        <% elsif hotspot.stale? %>
+          <%= ui :badge, t("rooms.floor_plan.edit.stale"), variant: :soft, tone: :warning %>
+        <% elsif hotspot.confirmed %>
+          <%= ui :badge, t("rooms.floor_plan.edit.confirmed"), variant: :soft, tone: :success %>
+        <% else %>
+          <%= ui :badge, t("rooms.floor_plan.edit.unconfirmed"), variant: :soft, tone: :warning %>
+        <% end %>
+      </div>
+      <% if hotspot %>
+        <div class="flex flex-wrap gap-2">
+          <button type="button" class="btn-secondary" data-action="hotspot-editor#reshape"
+                  data-hotspot-id="<%= hotspot.id %>" data-points="<%= hotspot.points.to_json %>"
+                  data-room-title="<%= room_card_title(floor_room) %>"><%= t("rooms.floor_plan.edit.reshape") %></button>
+          <% if !hotspot.confirmed %>
+            <%= button_to t("rooms.floor_plan.edit.confirm"), room_floor_plan_hotspot_path(@room, hotspot), method: :patch,
+                  params: { "floor_plan_hotspot[confirmed]" => "1" }, class: "btn-secondary" %>
+          <% elsif hotspot.stale? %>
+            <%= button_to t("rooms.floor_plan.edit.confirm_as_is"), room_floor_plan_hotspot_path(@room, hotspot), method: :patch,
+                  params: { "floor_plan_hotspot[confirmed]" => "1" }, class: "btn-secondary" %>
+          <% end %>
+          <%= button_to t("rooms.floor_plan.edit.delete"), room_floor_plan_hotspot_path(@room, hotspot), method: :delete,
+                class: "btn-secondary", form: { data: { turbo_confirm: t("rooms.floor_plan.edit.delete_confirm") } } %>
+        </div>
+      <% end %>
+    </li>
+  <% end %>
+</ul>

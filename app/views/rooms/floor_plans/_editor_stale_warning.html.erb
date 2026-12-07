@@ -1,0 +1,6 @@
+<div id="floor_plan_stale_warning">
+  <% stale_count = @hotspots.count(&:stale?) %>
+  <% if stale_count.positive? %>
+    <div class="mt-4"><%= ui :alert, tone: :warning, description: t("rooms.floor_plan.edit.stale_warning", count: stale_count) %></div>
+  <% end %>
+</div>

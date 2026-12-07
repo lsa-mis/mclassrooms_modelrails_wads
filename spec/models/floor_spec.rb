@@ -89,4 +89,37 @@ RSpec.describe Floor, type: :model do
       expect(create(:floor).plan_side_by_side?).to be(false)
     end
   end
+
+  describe "#confirm_hotspots!" do
+    def floor_with_shapes(*confirmed_flags)
+      floor = create(:floor)
+      floor.plan.attach(io: file_fixture("room.jpg").open, filename: "plan.jpg", content_type: "image/jpeg")
+      shapes = confirmed_flags.each_with_index.map do |confirmed, index|
+        room = create(:room, floor: floor, building: floor.building, workspace: floor.workspace, room_number: "10#{index}0")
+        create(:floor_plan_hotspot, floor: floor, room: room, confirmed: confirmed)
+      end
+      [ floor, shapes ]
+    end
+
+    it "shows every shape that needs review and says how many it changed" do
+      floor, shapes = floor_with_shapes(false, false, true)
+
+      expect(floor.confirm_hotspots!).to eq(2)
+      expect(shapes.map { |shape| shape.reload.confirmed }).to all(be(true))
+    end
+
+    it "leaves a shape alone when the plan image changed since it was drawn" do
+      floor, shapes = floor_with_shapes(false, false)
+      floor.plan.attach(io: file_fixture("avatar.png").open, filename: "new.png", content_type: "image/png")
+
+      expect(floor.confirm_hotspots!).to eq(0)
+      expect(shapes.map { |shape| shape.reload.confirmed }).to all(be(false))
+    end
+
+    it "does nothing when every shape is already shown" do
+      floor, _shapes = floor_with_shapes(true, true)
+
+      expect(floor.confirm_hotspots!).to eq(0)
+    end
+  end
 end
