@@ -31,7 +31,7 @@
                     src: rails_representation_path(@floor.plan.variant(:display)),
                     alt: @floor.alt_for(:plan),
                     loading: :eager,
-                    class: side_by_side ? "w-auto max-w-full rounded-md border border-border lg:max-h-[calc(100vh-7.5rem)]" : "w-full rounded-md border border-border" %>
+                    class: side_by_side ? "w-auto max-w-full rounded-md border border-border lg:max-h-[calc(100dvh-7.5rem)]" : "w-full rounded-md border border-border" %>
               <% if @hotspots.any? %>
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full">
                   <% @hotspots.each do |hotspot| %>
