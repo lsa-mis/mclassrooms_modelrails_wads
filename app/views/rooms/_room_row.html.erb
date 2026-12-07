@@ -1,4 +1,4 @@
-<%# locals: (room:, note_stats: {}, saved_room_ids: {}, current: false, compact: false) %>
+<%# locals: (room:, note_stats: {}, saved_room_ids: {}, compact: false) %>
 <% presenter = room_card_presenter(room) %>
 <% chips = room_card_chips(room) %>
 <% remainder = compact ? chips : chips.drop(RoomsHelper::CARD_TAG_LIMIT) %>
@@ -8,7 +8,7 @@
 <li data-room-id="<%= room.id %>"
     class="relative flex flex-col overflow-hidden rounded-lg border bg-surface-raised scroll-mt-32
            transition-colors has-[a:hover]:border-interactive data-[highlighted]:border-interactive data-[highlighted]:ring-2 data-[highlighted]:ring-interactive
-           <%= current ? "border-interactive ring-2 ring-interactive" : "border-border-strong" %>">
+           border-border-strong">
   <% if presenter.thumbnail %>
     <div class="relative aspect-[16/5] min-h-28 bg-surface-sunken">
       <%= ui :image, src: url_for(presenter.thumbnail_variant(:banner)), alt: "", class: "size-full object-cover" %>
@@ -30,13 +30,9 @@
         <h3 class="font-semibold text-text-heading">
           <%= link_to room_card_title(room), room_path(room),
                 data: { turbo_frame: "_top" },
-                "aria-current": (current ? "true" : nil),
                 class: "hover:underline focus-ring rounded after:absolute after:inset-0 after:z-10 after:content-['']" %>
         </h3>
         <span class="block text-sm text-text-muted"><%= room_card_meta(room) %></span>
-        <% if current %>
-          <span class="mt-1 inline-flex"><%= ui :badge, t("rooms.floor_plan.current_room"), variant: :soft, tone: :info %></span>
-        <% end %>
       </div>
       <span class="shrink-0 text-right leading-tight">
         <span class="block text-2xl font-bold text-text-heading tabular-nums"><%= seats %></span>

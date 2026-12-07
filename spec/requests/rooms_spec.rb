@@ -918,7 +918,7 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
       expect(response.body).to include(rails_representation_path(floor.plan.variant(:display)))
     end
 
-    it "renders each same-floor room as a card and marks the current one" do
+    it "renders each same-floor room as a card" do
       workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
       building = create(:building, workspace: workspace)
       floor = create(:floor, building: building, workspace: workspace, label: "2")
@@ -929,11 +929,9 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
 
       get room_floor_plan_path(room)
 
-      current = page.find("a[href='#{room_path(room)}'][aria-current='true']")
-      expect(current).to be_present
-      expect(page).to have_no_css("a[href='#{room_path(neighbour)}'][aria-current]")
+      expect(page).to have_css("a[href='#{room_path(room)}']")
+      expect(page).to have_css("a[href='#{room_path(neighbour)}']")
       expect(page).to have_css("li button", text: I18n.t("rooms.save.save"), count: 2)
-      expect(page).to have_text(I18n.t("rooms.floor_plan.current_room"), count: 1)
     end
 
     # "B100" CASTs to 0 and sorts before numeric labels; "20" < "100" numerically.

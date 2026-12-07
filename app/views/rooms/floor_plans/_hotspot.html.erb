@@ -1,10 +1,10 @@
-<%# locals: (hotspot:, room:, current: false) %>
+<%# locals: (hotspot:, room:) %>
 <%= tag.a href: room_path(room), class: "group focus:outline-none", data: { turbo_frame: "_top", hotspot_room_id: room.id },
-      aria: { label: room_card_title(room), current: (current ? "true" : nil) } do %>
+      aria: { label: room_card_title(room) } do %>
   <polygon points="<%= hotspot.points.map { |x, y| "#{x},#{y}" }.join(" ") %>"
            style="vector-effect: non-scaling-stroke"
            class="cursor-pointer stroke-interactive stroke-2 transition-colors
                   group-hover:fill-interactive/30 group-focus-visible:fill-interactive/30 group-focus-visible:stroke-[5px]
                   group-data-[highlighted]:fill-interactive/30 group-data-[highlighted]:stroke-[5px]
-                  <%= current ? "fill-interactive/25 stroke-[5px]" : "fill-interactive/10" %>"></polygon>
+                  fill-interactive/10"></polygon>
 <% end %>
