@@ -53,7 +53,7 @@
       <ul class="mt-4 grid gap-4 <%= side_by_side ? "xl:grid-cols-2" : "md:grid-cols-2" %>">
         <% @rooms_on_floor.each do |floor_room| %>
           <%= render "rooms/room_row", room: floor_room, note_stats: @note_stats,
-                saved_room_ids: @saved_room_ids, current: floor_room == @room %>
+                saved_room_ids: @saved_room_ids, current: floor_room == @room, compact: true %>
         <% end %>
       </ul>
     </div>

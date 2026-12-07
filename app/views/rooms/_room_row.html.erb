@@ -1,7 +1,7 @@
-<%# locals: (room:, note_stats: {}, saved_room_ids: {}, current: false) %>
+<%# locals: (room:, note_stats: {}, saved_room_ids: {}, current: false, compact: false) %>
 <% presenter = room_card_presenter(room) %>
 <% chips = room_card_chips(room) %>
-<% remainder = chips.drop(RoomsHelper::CARD_TAG_LIMIT) %>
+<% remainder = compact ? chips : chips.drop(RoomsHelper::CARD_TAG_LIMIT) %>
 <% alerts = note_stats[[ room.id, true ]].to_i %>
 <% notes  = note_stats[[ room.id, false ]].to_i %>
 <% seats = room.instructional_seat_count.to_i %>
@@ -43,7 +43,11 @@
       </span>
     </div>
 
-    <% if chips.any? || room.ada_seat_count.to_i.positive? %>
+    <% if compact %>
+      <% if room.ada_seat_count.to_i.positive? %>
+        <p class="pt-1"><%= ui :badge, t("rooms.row.ada", count: room.ada_seat_count), variant: :soft, tone: :success %></p>
+      <% end %>
+    <% elsif chips.any? || room.ada_seat_count.to_i.positive? %>
       <ul class="relative pointer-fine:z-20 flex flex-wrap gap-1.5 pt-1">
         <% chips.first(RoomsHelper::CARD_TAG_LIMIT).each do |chip| %>
           <li><%= render "rooms/characteristic_chip", chip: chip, emphasis: true %></li>
@@ -67,11 +71,11 @@
 
     <div class="mt-auto flex flex-wrap items-start justify-between gap-2 pt-2">
       <% if remainder.any? %>
-        <details class="group relative z-20 min-w-36 flex-1">
+        <details class="group relative z-20 flex-1 <%= compact ? "open:basis-full" : "min-w-36" %>">
           <summary class="list-none min-h-input inline-flex items-center gap-1 cursor-pointer
                           text-sm text-text-body focus-ring rounded
                           transition-colors hover:text-interactive">
-            <%= t("rooms.row.more_features", count: remainder.size) %>
+            <%= compact ? t("rooms.row.features") : t("rooms.row.more_features", count: remainder.size) %>
             <%= icon(:chevron_down, size: :sm,
                   class: "text-text-muted motion-safe:transition-transform group-open:rotate-180") %>
           </summary>

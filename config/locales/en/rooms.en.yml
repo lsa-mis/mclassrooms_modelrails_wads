@@ -324,6 +324,7 @@ en:
       saved: "Saved"
       saved_filter: "Saved rooms"
     row:
+      features: "Features"
       more_features:
         one: "+%{count} more feature"
         other: "+%{count} more features"
