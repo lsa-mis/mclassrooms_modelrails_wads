@@ -32,4 +32,11 @@ class Floor < ApplicationRecord
   def remove_plan = false
 
   def image_plan? = plan.attached? && plan.content_type != "application/pdf"
+
+  def plan_side_by_side?
+    return false unless image_plan?
+
+    width, height = plan.blob.metadata.values_at("width", "height")
+    width.present? && height.present? && width.to_f / height <= 1.1
+  end
 end
