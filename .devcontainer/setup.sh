@@ -3,7 +3,7 @@ set -e
 
 echo "=== Installing system packages ==="
 # Mirror the apt-get packages from the production Dockerfile's base AND build
-# stages so the devcontainer's libvips, sqlite3, jemalloc, libyaml and build
+# stages so the devcontainer's libvips, sqlite3, tesseract, jemalloc, libyaml and build
 # toolchain match prod. Keep this in sync with the Dockerfile's apt-get install
 # lines — incl. libssl-dev from the build stage: the webauthn/passkeys gem chain
 # (webauthn -> cose -> openssl-signature_algorithm) compiles the native `openssl`
@@ -19,7 +19,8 @@ sudo apt-get install --no-install-recommends -y \
   libvips \
   libyaml-dev \
   pkg-config \
-  sqlite3
+  sqlite3 \
+  tesseract-ocr
 sudo rm -rf /var/lib/apt/lists /var/cache/apt/archives
 
 echo "=== Bootstrapping .env ==="

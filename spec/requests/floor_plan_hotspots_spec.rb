@@ -228,10 +228,6 @@ RSpec.describe "Floor plan shape editor", type: :request do
   end
 
   describe "Turbo Stream responses" do
-    def stream_headers = { "Accept" => "text/vnd.turbo-stream.html" }
-
-    def stream_targets = response.body.scan(/<turbo-stream action="(?:replace|append)" target="([^"]+)"/).flatten
-
     it "answers a confirm with the refreshed shapes, cards and a toast" do
       floor, room = editor_scene
       hotspot = create(:floor_plan_hotspot, floor: floor, room: room, confirmed: false)
@@ -278,8 +274,6 @@ RSpec.describe "Floor plan shape editor", type: :request do
   end
 
   describe "POST confirm all" do
-    def stream_headers = { "Accept" => "text/vnd.turbo-stream.html" }
-
     def three_shapes(floor)
       Array.new(3) do |index|
         other = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "14#{index}0", facility_code: "MLB14#{index}0")

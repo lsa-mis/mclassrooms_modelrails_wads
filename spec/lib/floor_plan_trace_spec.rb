@@ -166,6 +166,31 @@ RSpec.describe FloorPlanTrace do
       expect(described_class.propose_for(floor, reader: reader_returning([ "1200" ], []))).to eq([])
     end
 
+    it "raises Unavailable when tesseract is not installed" do
+      floor = floor_with_plan(two_classrooms)
+      create(:room, floor: floor, building: floor.building, workspace: floor.workspace, room_number: "1200")
+      allow(Open3).to receive(:capture2).and_raise(Errno::ENOENT)
+
+      expect { described_class.propose_for(floor) }.to raise_error(FloorPlanTrace::Unavailable)
+    end
+
+    it "raises Unavailable when tesseract fails" do
+      floor = floor_with_plan(two_classrooms)
+      create(:room, floor: floor, building: floor.building, workspace: floor.workspace, room_number: "1200")
+      allow(Open3).to receive(:capture2).and_return([ "", instance_double(Process::Status, success?: false) ])
+
+      expect { described_class.propose_for(floor) }.to raise_error(FloorPlanTrace::Unavailable)
+    end
+
+    it "does not run tesseract on a plan with no lavender" do
+      floor = floor_with_plan(blank_plan)
+      create(:room, floor: floor, building: floor.building, workspace: floor.workspace, room_number: "1200")
+      allow(Open3).to receive(:capture2)
+
+      expect(described_class.propose_for(floor)).to eq([])
+      expect(Open3).not_to have_received(:capture2)
+    end
+
     it "proposes nothing for a PDF plan" do
       floor = create(:floor)
       floor.plan.attach(io: file_fixture("seating_chart.pdf").open, filename: "plan.pdf", content_type: "application/pdf")

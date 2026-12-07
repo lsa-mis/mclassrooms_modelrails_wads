@@ -234,6 +234,8 @@ en:
         confirm_all:
           one: "Show 1 shape to visitors"
           other: "Show all %{count} shapes to visitors"
+        trace: "Trace shapes from the plan"
+        tracing: "Tracing…"
         confirm_all_prompt: "Show every shape that needs review to visitors without checking them one by one?"
         delete: "Delete"
         delete_confirm: "Delete this shape?"
@@ -241,6 +243,14 @@ en:
         created: "Shape saved."
         updated: "Shape updated."
         destroyed: "Shape removed."
+        traced:
+          one: "Traced 1 shape. Check it, then show it to visitors."
+          other: "Traced %{count} shapes. Check them, then show them to visitors."
+        traced_some:
+          one: "Traced 1 shape; draw the other %{remaining} by hand. Check it, then show it to visitors."
+          other: "Traced %{count} shapes; draw the other %{remaining} by hand. Check them, then show them to visitors."
+        nothing_traced: "No classrooms could be traced on this plan, so draw the shapes by hand. Tracing works on plans where the classrooms share one fill colour with the room number printed inside."
+        trace_unavailable: "Tracing isn't available on this server right now. Draw the shapes by hand."
         confirmed_all:
           one: "1 shape is now shown to visitors."
           other: "%{count} shapes are now shown to visitors."

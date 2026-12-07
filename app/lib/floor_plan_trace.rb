@@ -4,6 +4,8 @@ require "tempfile"
 module FloorPlanTrace
   Region = Data.define(:points, :crop)
 
+  class Unavailable < StandardError; end
+
   LAVENDER_TOLERANCE = 22
   MIN_AREA = 0.0004
   SIMPLIFY = 0.012
@@ -149,9 +151,11 @@ module FloorPlanTrace
       crop.write_to_file(file.path)
       output, status = Open3.capture2("tesseract", file.path, "stdout", "--psm", "6", "-c",
                                       "tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
-      raise "tesseract failed" unless status.success?
+      raise Unavailable, "tesseract failed" unless status.success?
 
       output.split.map(&:upcase)
+    rescue Errno::ENOENT
+      raise Unavailable, "tesseract is not installed"
     end
   end
 

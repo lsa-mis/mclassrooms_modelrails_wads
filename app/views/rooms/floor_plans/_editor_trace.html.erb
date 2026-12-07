@@ -1,0 +1,6 @@
+<div id="floor_plan_trace">
+  <% if @free_rooms.any? %>
+    <%= button_to t("rooms.floor_plan.edit.trace"), room_floor_plan_hotspot_trace_path(@room),
+          class: "btn-secondary", data: { turbo_submits_with: t("rooms.floor_plan.edit.tracing") } %>
+  <% end %>
+</div>

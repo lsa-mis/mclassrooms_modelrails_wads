@@ -90,6 +90,13 @@ needs an image plan, not a PDF).
   **Finish shape** (or press Enter, or click the first corner again) to close it. **Two-click rectangle** draws
   a plain rectangle from opposite corners. **Start over** (or Esc) clears the
   shape you are drawing.
+- **Trace shapes from the plan.** **Trace shapes from the plan** finds the
+  classrooms on the plan and adds a shape for each classroom that has none,
+  marked **Needs review**. It never changes a shape that already exists. It
+  works on plans where the classrooms share one fill colour with the room
+  number printed inside; on other plans it says nothing could be traced, and
+  you draw the shapes by hand. Always look over what it adds before showing it
+  to visitors.
 - **Save it for a room.** Choose the room under **Add a shape** and select
   **Save shape**. Visitors can click that area of the plan to open the room.
   The page updates in place, so a half-drawn shape is not lost when you save

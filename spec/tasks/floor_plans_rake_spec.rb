@@ -50,7 +50,7 @@ RSpec.describe "floor_plans:propose" do
   it "explains when tesseract is not installed" do
     as_development
     create(:floor, building: create(:building, name: "Mason Hall"))
-    allow(FloorPlanTrace).to receive(:propose_for).and_raise(Errno::ENOENT)
+    allow(FloorPlanTrace).to receive(:propose_for).and_raise(FloorPlanTrace::Unavailable)
 
     expect { run_task("Mason Hall") }.to raise_error(SystemExit).and output(/tesseract was not found/).to_stderr
   end
