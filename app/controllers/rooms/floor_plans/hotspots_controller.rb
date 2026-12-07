@@ -43,14 +43,6 @@ class Rooms::FloorPlans::HotspotsController < ApplicationController
 
   private
 
-  def load_floor
-    @floor = @room.floor
-    return true if @floor
-
-    redirect_to room_path(@room), notice: t("rooms.floor_plan.no_floor")
-    false
-  end
-
   def render_editor_failure
     respond_to do |format|
       format.turbo_stream do

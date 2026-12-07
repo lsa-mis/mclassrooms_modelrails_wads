@@ -3,6 +3,14 @@ module FloorPlanEditing
 
   private
 
+  def load_floor
+    @floor = @room.floor
+    return true if @floor
+
+    redirect_to room_path(@room), notice: t("rooms.floor_plan.no_floor")
+    false
+  end
+
   def prepare_floor_plan_editor
     @hotspots = @floor.floor_plan_hotspots.order(:id)
     @hotspot_by_room = @hotspots.index_by(&:room_id)
@@ -16,7 +24,7 @@ module FloorPlanEditing
   def editor_streams(*extra, picker: true)
     @hotspot = nil
     prepare_floor_plan_editor
-    parts = %w[shapes rooms stale_warning errors]
+    parts = %w[shapes rooms confirm_all stale_warning errors]
     parts.insert(2, "room_picker") if picker
     parts.map do |part|
       turbo_stream.replace("floor_plan_#{part}", partial: "rooms/floor_plans/editor_#{part}")

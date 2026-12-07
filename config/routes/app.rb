@@ -14,6 +14,7 @@ resources :rooms, only: [ :show, :edit, :update ] do
   scope module: :rooms do
     resource :floor_plan, only: %i[show edit] do
       resources :hotspots, only: %i[create update destroy], controller: "floor_plans/hotspots"
+      resource :hotspot_confirmation, only: :create, controller: "floor_plans/hotspot_confirmations"
     end
     resource :panorama, only: [ :update, :destroy ]
     resource :seating_chart, only: [ :update, :destroy ]

@@ -66,7 +66,10 @@
         </div>
       <% end %>
 
-      <h2 class="mt-8 text-lg font-semibold text-text-heading"><%= t("rooms.floor_plan.rooms_heading") %></h2>
+      <div class="mt-8 flex flex-wrap items-center justify-between gap-3">
+        <h2 class="text-lg font-semibold text-text-heading"><%= t("rooms.floor_plan.rooms_heading") %></h2>
+        <%= render "rooms/floor_plans/editor_confirm_all" %>
+      </div>
       <%= render "rooms/floor_plans/editor_rooms" %>
     </div>
   </div>

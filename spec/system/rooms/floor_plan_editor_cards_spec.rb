@@ -158,4 +158,18 @@ RSpec.describe "Floor plan shape editor cards", type: :system do
     expect(page).to have_content(I18n.t("rooms.floor_plan.hotspots.updated"))
     expect(hidden.reload.points[1]).to eq([ 47.0, 5 ])
   end
+
+  it "shows every shape that needs review to visitors in one click without reloading" do
+    _floor, rooms, hidden, _shown = editor_with_three_rooms
+    mark_page
+
+    accept_confirm { click_button I18n.t("rooms.floor_plan.edit.confirm_all", count: 1) }
+
+    expect(card_for(rooms[0])).to have_text(I18n.t("rooms.floor_plan.edit.confirmed"))
+    expect(shape_for(rooms[0])["data-status"]).to eq("shown")
+    expect(page).to have_content(I18n.t("rooms.floor_plan.hotspots.confirmed_all", count: 1))
+    expect(page).to have_no_button(I18n.t("rooms.floor_plan.edit.confirm_all", count: 1))
+    expect(hidden.reload.confirmed).to be(true)
+    expect(stayed_on_page?).to be(true)
+  end
 end

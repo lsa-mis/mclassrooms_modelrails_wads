@@ -276,4 +276,69 @@ RSpec.describe "Floor plan shape editor", type: :request do
       expect(stream_targets).not_to include("floor_plan_rooms")
     end
   end
+
+  describe "POST confirm all" do
+    def stream_headers = { "Accept" => "text/vnd.turbo-stream.html" }
+
+    def three_shapes(floor)
+      Array.new(3) do |index|
+        other = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "14#{index}0", facility_code: "MLB14#{index}0")
+        create(:floor_plan_hotspot, floor: floor, room: other, confirmed: index.zero?)
+      end
+    end
+
+    it "shows every shape that needs review and redirects with how many" do
+      floor, room = editor_scene
+      shapes = three_shapes(floor)
+
+      post room_floor_plan_hotspot_confirmation_path(room)
+
+      expect(response).to redirect_to(edit_room_floor_plan_path(room))
+      expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.hotspots.confirmed_all", count: 2))
+      expect(shapes.map { |shape| shape.reload.confirmed }).to all(be(true))
+    end
+
+    it "answers a Turbo request with the refreshed shapes, cards and button" do
+      floor, room = editor_scene
+      three_shapes(floor)
+
+      post room_floor_plan_hotspot_confirmation_path(room), headers: stream_headers
+
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      targets = response.body.scan(/<turbo-stream action="(?:replace|append)" target="([^"]+)"/).flatten
+      expect(targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_confirm_all", "toast-pills")
+    end
+
+    it "denies a viewer" do
+      floor, room = editor_scene(role: "viewer")
+      shapes = three_shapes(floor)
+
+      post room_floor_plan_hotspot_confirmation_path(room)
+
+      expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+      expect(shapes.map { |shape| shape.reload.confirmed }).to eq([ true, false, false ])
+    end
+  end
+
+  describe "the confirm all button" do
+    it "counts the shapes that need review" do
+      floor, room = editor_scene
+      2.times do |index|
+        other = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "15#{index}0", facility_code: "MLB15#{index}0")
+        create(:floor_plan_hotspot, floor: floor, room: other, confirmed: false)
+      end
+
+      get edit_room_floor_plan_path(room)
+
+      expect(page).to have_css("#floor_plan_confirm_all button", text: I18n.t("rooms.floor_plan.edit.confirm_all", count: 2))
+    end
+
+    it "is not offered when nothing needs review" do
+      _floor, room = editor_scene
+
+      get edit_room_floor_plan_path(room)
+
+      expect(page).to have_no_css("#floor_plan_confirm_all button")
+    end
+  end
 end

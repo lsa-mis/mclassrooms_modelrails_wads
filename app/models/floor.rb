@@ -33,6 +33,12 @@ class Floor < ApplicationRecord
 
   def image_plan? = plan.attached? && plan.content_type != "application/pdf"
 
+  def confirm_hotspots!
+    pending = floor_plan_hotspots.where(confirmed: false).reject(&:stale?)
+    ActiveRecord::Associations::Preloader.new(records: pending, associations: :room).call
+    transaction { pending.each { |hotspot| hotspot.update!(confirmed: true) }.size }
+  end
+
   def plan_side_by_side?
     return false unless image_plan?
 
