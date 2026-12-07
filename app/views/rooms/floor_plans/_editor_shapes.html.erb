@@ -1,0 +1,11 @@
+<svg id="floor_plan_shapes" viewBox="0 0 100 100" preserveAspectRatio="none" class="pointer-events-none absolute inset-0 size-full">
+  <% @hotspots.each do |hotspot| %>
+    <% shown = hotspot.confirmed && !hotspot.stale? %>
+    <polygon points="<%= hotspot.points.map { |x, y| "#{x},#{y}" }.join(" ") %>"
+             data-hotspot-room-id="<%= hotspot.room_id %>"
+             data-status="<%= shown ? "shown" : "hidden" %>"
+             style="vector-effect: non-scaling-stroke; pointer-events: visiblePainted"
+             class="stroke-2 transition-colors data-[highlighted]:stroke-[5px]
+                    <%= shown ? "fill-success/25 stroke-success data-[highlighted]:fill-success/45" : "fill-warning/25 stroke-warning [stroke-dasharray:6_4] data-[highlighted]:fill-warning/45" %>"></polygon>
+  <% end %>
+</svg>

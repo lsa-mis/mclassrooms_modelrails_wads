@@ -9,10 +9,11 @@ class Rooms::FloorPlans::HotspotsController < ApplicationController
 
     @hotspot = @floor.floor_plan_hotspots.build(workspace: @floor.workspace)
     @hotspot.assign_attributes(hotspot_attributes)
-    if @hotspot.save
-      redirect_to edit_room_floor_plan_path(@room), notice: t("rooms.floor_plan.hotspots.created"), status: :see_other
-    else
-      render_editor_failure
+    return render_editor_failure unless @hotspot.save
+
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: editor_streams(success_toast(t("rooms.floor_plan.hotspots.created"))) }
+      format.html { redirect_to edit_room_floor_plan_path(@room), notice: t("rooms.floor_plan.hotspots.created"), status: :see_other }
     end
   end
 
@@ -21,10 +22,11 @@ class Rooms::FloorPlans::HotspotsController < ApplicationController
     return unless load_floor
 
     @hotspot = @floor.floor_plan_hotspots.find(params[:id])
-    if @hotspot.update(hotspot_attributes)
-      redirect_to edit_room_floor_plan_path(@room), notice: t("rooms.floor_plan.hotspots.updated"), status: :see_other
-    else
-      render_editor_failure
+    return render_editor_failure unless @hotspot.update(hotspot_attributes)
+
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: editor_streams(success_toast(t("rooms.floor_plan.hotspots.updated")), picker: false) }
+      format.html { redirect_to edit_room_floor_plan_path(@room), notice: t("rooms.floor_plan.hotspots.updated"), status: :see_other }
     end
   end
 
@@ -33,7 +35,10 @@ class Rooms::FloorPlans::HotspotsController < ApplicationController
     return unless load_floor
 
     @floor.floor_plan_hotspots.find(params[:id]).destroy!
-    redirect_to edit_room_floor_plan_path(@room), notice: t("rooms.floor_plan.hotspots.destroyed"), status: :see_other
+    respond_to do |format|
+      format.turbo_stream { render turbo_stream: editor_streams(success_toast(t("rooms.floor_plan.hotspots.destroyed"))) }
+      format.html { redirect_to edit_room_floor_plan_path(@room), notice: t("rooms.floor_plan.hotspots.destroyed"), status: :see_other }
+    end
   end
 
   private
@@ -47,8 +52,16 @@ class Rooms::FloorPlans::HotspotsController < ApplicationController
   end
 
   def render_editor_failure
-    prepare_floor_plan_editor
-    render "rooms/floor_plans/edit", status: :unprocessable_content
+    respond_to do |format|
+      format.turbo_stream do
+        render turbo_stream: turbo_stream.replace("floor_plan_errors", partial: "rooms/floor_plans/editor_errors"),
+               status: :unprocessable_content
+      end
+      format.html do
+        prepare_floor_plan_editor
+        render "rooms/floor_plans/edit", status: :unprocessable_content
+      end
+    end
   end
 
   def hotspot_attributes

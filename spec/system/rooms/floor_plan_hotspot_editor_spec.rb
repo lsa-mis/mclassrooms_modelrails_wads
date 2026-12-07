@@ -15,13 +15,6 @@ RSpec.describe "Floor plan shape editor", type: :system do
     [ floor, room ]
   end
 
-  def stage_selector = "[data-hotspot-editor-target='stage']"
-
-  def click_stage(x_pct, y_pct)
-    width, height = page.evaluate_script("(function(r){ return [r.width, r.height] })(document.querySelector(\"#{stage_selector}\").getBoundingClientRect())")
-    find(stage_selector).click(x: width * (x_pct - 50) / 100.0, y: height * (y_pct - 50) / 100.0)
-  end
-
   it "draws a polygon by clicking corners and saves it for a room" do
     floor, room = editor_scene
 

@@ -22,9 +22,10 @@ RSpec.describe "Floor plan shape editor", type: :request do
       get edit_room_floor_plan_path(room)
 
       expect(response).to have_http_status(:ok)
-      expect(page).to have_css("[data-controller='hotspot-editor'] img")
+      expect(page).to have_css("[data-controller~='hotspot-editor'] img")
       expect(page).to have_css("select[name='floor_plan_hotspot[room_id]'] option", text: "1200")
-      expect(page).to have_css("table tbody tr", count: 1)
+      expect(page).to have_css("li[data-room-id]", count: 2)
+      expect(page).to have_css("li[data-room-id='#{neighbour.id}']", text: I18n.t("rooms.floor_plan.edit.confirmed"))
     end
 
     it "denies a viewer" do
@@ -223,6 +224,56 @@ RSpec.describe "Floor plan shape editor", type: :request do
 
       expect(FloorPlanHotspot.exists?(hotspot.id)).to be(true)
       expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
+    end
+  end
+
+  describe "Turbo Stream responses" do
+    def stream_headers = { "Accept" => "text/vnd.turbo-stream.html" }
+
+    def stream_targets = response.body.scan(/<turbo-stream action="(?:replace|append)" target="([^"]+)"/).flatten
+
+    it "answers a confirm with the refreshed shapes, cards and a toast" do
+      floor, room = editor_scene
+      hotspot = create(:floor_plan_hotspot, floor: floor, room: room, confirmed: false)
+
+      patch room_floor_plan_hotspot_path(room, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }, headers: stream_headers
+
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(stream_targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_stale_warning", "toast-pills")
+      expect(stream_targets).not_to include("floor_plan_room_picker")
+      expect(hotspot.reload.confirmed).to be(true)
+    end
+
+    it "answers a delete with the refreshed shapes and cards" do
+      floor, room = editor_scene
+      hotspot = create(:floor_plan_hotspot, floor: floor, room: room)
+
+      delete room_floor_plan_hotspot_path(room, hotspot), headers: stream_headers
+
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(stream_targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_room_picker")
+      expect(FloorPlanHotspot.exists?(hotspot.id)).to be(false)
+    end
+
+    it "answers a create with the refreshed shapes and cards" do
+      _floor, room = editor_scene
+
+      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: room.id, points: corners } }, headers: stream_headers
+
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(stream_targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_room_picker")
+      expect(room.reload.floor_plan_hotspot).to be_present
+    end
+
+    it "answers a failed create with 422 and the errors, leaving the lists alone" do
+      _floor, room = editor_scene
+
+      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: "", points: corners } }, headers: stream_headers
+
+      expect(response).to have_http_status(:unprocessable_content)
+      expect(response.media_type).to eq("text/vnd.turbo-stream.html")
+      expect(stream_targets).to include("floor_plan_errors")
+      expect(stream_targets).not_to include("floor_plan_rooms")
     end
   end
 end

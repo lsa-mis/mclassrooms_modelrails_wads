@@ -25,7 +25,7 @@ export default class extends Controller {
     "createForm", "createPoints", "createSubmit",
     "updateForm", "updatePoints", "updateSubmit", "reshapeHeading"
   ]
-  static values = { hotspots: Array, updateUrl: String, cornerLabel: String }
+  static values = { updateUrl: String, cornerLabel: String }
 
   connect() {
     this.points = []
@@ -34,6 +34,10 @@ export default class extends Controller {
     this.anchor = null
     this.editingId = null
     this.render()
+  }
+
+  createSubmitTargetConnected() {
+    if (this.points) this.render()
   }
 
   usePolygon() { this.setMode("polygon") }
@@ -93,16 +97,20 @@ export default class extends Controller {
 
   reshape(event) {
     const id = Number(event.currentTarget.dataset.hotspotId)
-    const hotspot = this.hotspotsValue.find((h) => h.id === id)
-    if (!hotspot) return
     this.editingId = id
-    this.points = hotspot.points.map(([x, y]) => [x, y])
+    this.points = JSON.parse(event.currentTarget.dataset.points).map(([x, y]) => [x, y])
     this.closed = true
     this.anchor = null
     this.updateFormTarget.action = this.updateUrlValue.replace("__ID__", id)
     this.reshapeHeadingTarget.textContent = event.currentTarget.dataset.roomTitle
     this.render()
     this.stageTarget.scrollIntoView({ block: "nearest" })
+  }
+
+  submitted(event) {
+    if (!event.detail.success) return
+    this.editingId = null
+    this.reset()
   }
 
   cancelReshape() {

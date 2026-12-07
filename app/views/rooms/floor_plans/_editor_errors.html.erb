@@ -1,0 +1,5 @@
+<div id="floor_plan_errors">
+  <% if @hotspot&.errors&.any? %>
+    <div class="mt-4"><%= ui :alert, tone: :danger, description: @hotspot.errors.full_messages.to_sentence %></div>
+  <% end %>
+</div>

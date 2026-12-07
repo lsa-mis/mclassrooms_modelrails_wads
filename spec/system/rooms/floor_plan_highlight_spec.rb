@@ -16,8 +16,6 @@ RSpec.describe "Floor plan shape highlights its room card", type: :system do
     [ room, neighbour ]
   end
 
-  def card_for(room) = find("li[data-room-id='#{room.id}']")
-
   it "highlights the card while the pointer is over its shape" do
     room, neighbour = plan_with_two_shapes
     visit room_floor_plan_path(room)

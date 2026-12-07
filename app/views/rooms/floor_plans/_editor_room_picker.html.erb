@@ -1,0 +1,14 @@
+<div id="floor_plan_room_picker">
+  <% if @free_rooms.any? %>
+    <div class="mt-3 max-w-sm">
+      <%= ui :form_field, label: t("rooms.floor_plan.edit.room_label"), id: "floor_plan_hotspot_room_id" do |f| %>
+        <%= ui :select, name: "floor_plan_hotspot[room_id]",
+              options: [ [ "", t("rooms.floor_plan.edit.room_prompt") ] ] + @free_rooms.map { |r| [ r.id, room_card_title(r) ] },
+              selected: @hotspot&.room_id, **f.input_attrs %>
+      <% end %>
+    </div>
+    <%= button_tag t("rooms.floor_plan.edit.save"), type: "submit", class: "btn-primary mt-3", disabled: true, data: { hotspot_editor_target: "createSubmit" } %>
+  <% else %>
+    <p class="mt-2 text-text-body"><%= t("rooms.floor_plan.edit.no_free_rooms") %></p>
+  <% end %>
+</div>
