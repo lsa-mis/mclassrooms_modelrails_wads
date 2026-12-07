@@ -39,7 +39,6 @@ RSpec.describe "Room floor plan", type: :system do
     )
     expect(page).to have_link("1200 Mason Hall", href: room_path(room))
     expect(page).to have_content("1201 Mason Hall")
-    expect(page).to have_no_css("li[data-room-id] [aria-current], figure [aria-current]", visible: :all)
 
     expect(page).to have_css("figure img")
     expect(page.find("figure img")["alt"]).to eq(floor.alt_for(:plan))

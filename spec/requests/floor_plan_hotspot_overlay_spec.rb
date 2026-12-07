@@ -30,16 +30,29 @@ RSpec.describe "Floor plan clickable shapes", type: :request do
     expect(page).to have_css("svg a[href='#{room_path(room)}'][aria-label='#{ApplicationController.helpers.room_card_title(room)}']")
   end
 
-  it "does not single out the shape of the room the page was opened from" do
+  it "lists the shapes in the same order as the room cards" do
+    floor, room = plan_scene
+    neighbour = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1201", facility_code: "MLB1002")
+    create(:floor_plan_hotspot, floor: floor, room: neighbour)
+    create(:floor_plan_hotspot, floor: floor, room: room)
+
+    get room_floor_plan_path(room)
+
+    expect(page.all("figure svg a").map { |link| link[:href] }).to eq([ room_path(room), room_path(neighbour) ])
+  end
+
+  it "draws the same plan and cards whichever room the page is opened from" do
     floor, room = plan_scene
     neighbour = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1201", facility_code: "MLB1002")
     create(:floor_plan_hotspot, floor: floor, room: room)
     create(:floor_plan_hotspot, floor: floor, room: neighbour)
 
     get room_floor_plan_path(room)
+    from_room = [ page.find("figure svg").native.to_html, page.find("ul.grid").native.to_html ]
+    get room_floor_plan_path(neighbour)
+    from_neighbour = [ page.find("figure svg").native.to_html, page.find("ul.grid").native.to_html ]
 
-    expect(page).to have_css("svg a[href='#{room_path(room)}']")
-    expect(page).to have_no_css("svg a[aria-current]")
+    expect(from_room).to eq(from_neighbour)
   end
 
   it "leaves out unconfirmed shapes" do

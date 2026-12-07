@@ -918,7 +918,7 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
       expect(response.body).to include(rails_representation_path(floor.plan.variant(:display)))
     end
 
-    it "renders each same-floor room as a card without singling any one out" do
+    it "renders each same-floor room as a card" do
       workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
       building = create(:building, workspace: workspace)
       floor = create(:floor, building: building, workspace: workspace, label: "2")
@@ -931,7 +931,6 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
 
       expect(page).to have_css("a[href='#{room_path(room)}']")
       expect(page).to have_css("a[href='#{room_path(neighbour)}']")
-      expect(page).to have_no_css("a[aria-current]")
       expect(page).to have_css("li button", text: I18n.t("rooms.save.save"), count: 2)
     end
 
