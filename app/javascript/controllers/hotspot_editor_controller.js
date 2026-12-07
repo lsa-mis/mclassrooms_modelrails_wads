@@ -21,7 +21,7 @@ export function rectToPoints([x1, y1], [x2, y2]) {
 
 export default class extends Controller {
   static targets = [
-    "stage", "draft", "handles", "polygonTool", "rectangleTool", "finishButton",
+    "stage", "draft", "handles", "polygonTool", "rectangleTool", "finishButton", "rooms", "picker",
     "createForm", "createPoints", "createSubmit",
     "updateForm", "updatePoints", "updateSubmit", "reshapeHeading"
   ]
@@ -38,6 +38,21 @@ export default class extends Controller {
 
   createSubmitTargetConnected() {
     if (this.points) this.render()
+  }
+
+  roomsTargetConnected() {
+    if (!this.points || this.editingId === null) return
+    if (!this.roomsTarget.querySelector(`[data-hotspot-id="${this.editingId}"]`)) this.cancelReshape()
+  }
+
+  pickerTargetConnected(picker) {
+    const select = picker.querySelector("select")
+    if (!select || !this.pickedRoomId) return
+    if ([...select.options].some((option) => option.value === this.pickedRoomId)) select.value = this.pickedRoomId
+  }
+
+  picked(event) {
+    this.pickedRoomId = event.target.value
   }
 
   usePolygon() { this.setMode("polygon") }
@@ -110,6 +125,7 @@ export default class extends Controller {
   submitted(event) {
     if (!event.detail.success) return
     this.editingId = null
+    this.pickedRoomId = null
     this.reset()
   }
 

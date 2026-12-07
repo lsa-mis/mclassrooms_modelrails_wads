@@ -341,4 +341,18 @@ RSpec.describe "Floor plan shape editor", type: :request do
       expect(page).to have_no_css("#floor_plan_confirm_all button")
     end
   end
+
+  describe "a shape whose room moved to another floor" do
+    it "keeps a card with a Delete button so the shape can still be removed" do
+      floor, room = editor_scene
+      moved = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1300", facility_code: "MLB1300")
+      hotspot = create(:floor_plan_hotspot, floor: floor, room: moved)
+      moved.update!(floor: create(:floor, building: floor.building, workspace: floor.workspace, label: "3"))
+
+      get edit_room_floor_plan_path(room)
+
+      expect(page).to have_css("li[data-room-id='#{moved.id}'] form[action='#{room_floor_plan_hotspot_path(room, hotspot)}'] button", text: I18n.t("rooms.floor_plan.edit.delete"))
+      expect(page).to have_no_css("select[name='floor_plan_hotspot[room_id]'] option[value='#{moved.id}']")
+    end
+  end
 end

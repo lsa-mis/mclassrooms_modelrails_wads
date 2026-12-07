@@ -1,4 +1,4 @@
-<ul id="floor_plan_rooms" class="mt-3 grid gap-3 xl:grid-cols-2">
+<ul id="floor_plan_rooms" class="mt-3 grid gap-3 xl:grid-cols-2" data-hotspot-editor-target="rooms">
   <% @rooms_on_floor.each do |floor_room| %>
     <% hotspot = @hotspot_by_room[floor_room.id] %>
     <li data-room-id="<%= floor_room.id %>"

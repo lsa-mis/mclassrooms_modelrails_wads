@@ -14,9 +14,10 @@ module FloorPlanEditing
   def prepare_floor_plan_editor
     @hotspots = @floor.floor_plan_hotspots.order(:id)
     @hotspot_by_room = @hotspots.index_by(&:room_id)
-    @rooms_on_floor = Room.for_current_workspace.where(floor_id: @floor.id)
-                          .merge(Room.classroom.or(Room.where(id: @hotspot_by_room.keys)))
-                          .includes(:building).natural_room_order
+    rooms = Room.for_current_workspace
+    @rooms_on_floor = rooms.where(floor_id: @floor.id).merge(Room.classroom)
+                           .or(rooms.where(id: @hotspot_by_room.keys))
+                           .includes(:building).natural_room_order
     @free_rooms = @rooms_on_floor.reject { |room| @hotspot_by_room.key?(room.id) }
     @hotspot ||= FloorPlanHotspot.new
   end

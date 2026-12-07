@@ -1,4 +1,4 @@
-<div id="floor_plan_room_picker">
+<div id="floor_plan_room_picker" data-hotspot-editor-target="picker" data-action="change->hotspot-editor#picked">
   <% if @free_rooms.any? %>
     <div class="mt-3 max-w-sm">
       <%= ui :form_field, label: t("rooms.floor_plan.edit.room_label"), id: "floor_plan_hotspot_room_id" do |f| %>

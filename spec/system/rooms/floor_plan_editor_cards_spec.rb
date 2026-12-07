@@ -172,4 +172,33 @@ RSpec.describe "Floor plan shape editor cards", type: :system do
     expect(hidden.reload.confirmed).to be(true)
     expect(stayed_on_page?).to be(true)
   end
+
+  it "stops reshaping a shape that is deleted from its card" do
+    _floor, rooms, _hidden, shown = editor_with_three_rooms
+
+    within(card_for(rooms[1])) { click_button I18n.t("rooms.floor_plan.edit.reshape") }
+    expect(page).to have_button(I18n.t("rooms.floor_plan.edit.cancel_reshape"))
+    accept_confirm { within(card_for(rooms[1])) { click_button I18n.t("rooms.floor_plan.edit.delete") } }
+    expect(card_for(rooms[1])).to have_text(I18n.t("rooms.floor_plan.edit.no_shape"))
+
+    expect(page).to have_no_button(I18n.t("rooms.floor_plan.edit.save_reshape"))
+    expect(page).to have_no_css("[data-hotspot-editor-target='handles'] button")
+    expect(page).to have_css("select[name='floor_plan_hotspot[room_id]']")
+    expect(FloorPlanHotspot.exists?(shown.id)).to be(false)
+  end
+
+  it "keeps the room chosen for a new shape when another shape is deleted" do
+    _floor, rooms, _hidden, _shown = editor_with_three_rooms
+
+    click_stage(20, 60)
+    click_stage(60, 60)
+    click_stage(60, 90)
+    click_button I18n.t("rooms.floor_plan.edit.finish")
+    select "1202 Mason Hall", from: I18n.t("rooms.floor_plan.edit.room_label")
+    accept_confirm { within(card_for(rooms[1])) { click_button I18n.t("rooms.floor_plan.edit.delete") } }
+    expect(card_for(rooms[1])).to have_text(I18n.t("rooms.floor_plan.edit.no_shape"))
+
+    expect(page).to have_select(I18n.t("rooms.floor_plan.edit.room_label"), selected: "1202 Mason Hall")
+    expect(page).to have_button(I18n.t("rooms.floor_plan.edit.save"), disabled: false)
+  end
 end
