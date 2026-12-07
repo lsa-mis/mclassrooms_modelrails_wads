@@ -833,7 +833,7 @@ RSpec.describe "GET /rooms/:id", type: :request do
   end
 end
 
-RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
+RSpec.describe "GET /buildings/:building_id/floors/:id", type: :request do
   describe "as a signed-in viewer" do
     it "returns 200 for a room with a floor" do
       workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
@@ -842,39 +842,30 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
       room = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MLB1001")
       viewer = membership_with("viewer")
         sign_in(viewer)
-      get room_floor_plan_path(room)
+      get building_floor_path(room.building, room.floor)
 
       expect(response).to have_http_status(:ok)
     end
 
-    it "redirects to the room with the no_floor notice when the room has no floor" do
+    it "is not found for a floor the building does not have" do
       workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
       building = create(:building, workspace: workspace)
-      floor = create(:floor, building: building, workspace: workspace, label: "2")
-      room = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MLB1001")
-      viewer = membership_with("viewer")
-        sign_in(viewer)
-      floorless_room = create(:room, building: building, workspace: workspace, floor: nil, facility_code: "MLB1099")
+      sign_in(membership_with("viewer"))
 
-      get room_floor_plan_path(floorless_room)
+      get building_floor_path(building, "9")
 
-      expect(response).to redirect_to(room_path(floorless_room))
-      expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.no_floor"))
+      expect(response).to redirect_to(root_path)
     end
 
-    it "redirects a hidden room to Find a Room instead of rendering" do
+    it "keeps a hidden building's floor plan from a viewer" do
       workspace = stub_shared_workspace("rooms-floor-plan-spec-workspace")
-      building = create(:building, workspace: workspace)
+      building = create(:building, workspace: workspace, hidden_at: Time.current)
       floor = create(:floor, building: building, workspace: workspace, label: "2")
-      room = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MLB1001")
-      viewer = membership_with("viewer")
-        sign_in(viewer)
-      hidden_room = create(:room, :hidden, building: building, workspace: workspace, floor: floor, facility_code: "MLB1098")
+      sign_in(membership_with("viewer"))
 
-      get room_floor_plan_path(hidden_room)
+      get building_floor_path(building, floor)
 
-      expect(response).to redirect_to(find_a_room_path)
-      expect(flash[:notice]).to eq(I18n.t("rooms.inactive_notice"))
+      expect(response).to have_http_status(:redirect)
     end
 
     it "renders a PDF floor plan as a link instead of an image" do
@@ -890,7 +881,7 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
         content_type: "application/pdf"
       )
 
-      get room_floor_plan_path(room)
+      get building_floor_path(room.building, room.floor)
 
       expect(response.body).to include(
         I18n.t("rooms.floor_plan.plan_pdf_link", building: building.display_name, floor: floor.label)
@@ -912,7 +903,7 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
         content_type: "image/png"
       )
 
-      get room_floor_plan_path(room)
+      get building_floor_path(room.building, room.floor)
 
       expect(response.body).not_to include(rails_blob_path(floor.plan))
       expect(response.body).to include(rails_representation_path(floor.plan.variant(:display)))
@@ -927,7 +918,7 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
       viewer = membership_with("viewer")
         sign_in(viewer)
 
-      get room_floor_plan_path(room)
+      get building_floor_path(room.building, room.floor)
 
       expect(page).to have_css("a[href='#{room_path(room)}']")
       expect(page).to have_css("a[href='#{room_path(neighbour)}']")
@@ -949,7 +940,7 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
       high = create(:room, building: building, workspace: workspace, floor: floor,
                       room_number: "100", facility_code: "MLB2003")
 
-      get room_floor_plan_path(room)
+      get building_floor_path(room.building, room.floor)
 
       body = response.body
       lettered_index = body.index(%(href="#{room_path(lettered)}"))
@@ -972,7 +963,7 @@ RSpec.describe "GET /rooms/:id/floor_plan", type: :request do
         sign_in(admin)
       hidden_room = create(:room, :hidden, building: building, workspace: workspace, floor: floor, facility_code: "MLB1097")
 
-      get room_floor_plan_path(hidden_room)
+      get building_floor_path(hidden_room.building, hidden_room.floor)
 
       expect(response).to have_http_status(:ok)
     end

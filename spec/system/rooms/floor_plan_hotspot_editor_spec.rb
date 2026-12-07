@@ -18,7 +18,7 @@ RSpec.describe "Floor plan shape editor", type: :system do
   it "draws a polygon by clicking corners and saves it for a room" do
     floor, room = editor_scene
 
-    visit edit_room_floor_plan_path(room)
+    visit edit_building_floor_path(room.building, room.floor)
     click_stage(20, 20)
     click_stage(60, 20)
     click_stage(60, 60)
@@ -39,7 +39,7 @@ RSpec.describe "Floor plan shape editor", type: :system do
   it "finishes a shape with the finish button once it has three corners" do
     floor, room = editor_scene
 
-    visit edit_room_floor_plan_path(room)
+    visit edit_building_floor_path(room.building, room.floor)
     expect(page).to have_button(I18n.t("rooms.floor_plan.edit.finish"), disabled: true)
     click_stage(20, 20)
     click_stage(60, 20)
@@ -59,7 +59,7 @@ RSpec.describe "Floor plan shape editor", type: :system do
   it "makes a four-corner shape from two clicks with the rectangle tool" do
     floor, room = editor_scene
 
-    visit edit_room_floor_plan_path(room)
+    visit edit_building_floor_path(room.building, room.floor)
     click_button I18n.t("rooms.floor_plan.edit.tool_rectangle")
     click_stage(30, 30)
     click_stage(70, 55)
@@ -74,7 +74,7 @@ RSpec.describe "Floor plan shape editor", type: :system do
     floor, room = editor_scene
     hotspot = create(:floor_plan_hotspot, floor: floor, room: room, points: [ [ 10, 10 ], [ 40, 10 ], [ 40, 30 ], [ 10, 30 ] ])
 
-    visit edit_room_floor_plan_path(room)
+    visit edit_building_floor_path(room.building, room.floor)
     click_button I18n.t("rooms.floor_plan.edit.reshape")
     find("[data-hotspot-editor-target='handles'] button[data-index='1']").send_keys(:right, :right, :right)
     click_button I18n.t("rooms.floor_plan.edit.save_reshape")
@@ -88,7 +88,7 @@ RSpec.describe "Floor plan shape editor", type: :system do
     create(:floor_plan_hotspot, floor: floor, room: room, confirmed: false)
     axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
 
-    visit edit_room_floor_plan_path(room)
+    visit edit_building_floor_path(room.building, room.floor)
     click_stage(20, 20)
     click_stage(60, 20)
     click_stage(60, 60)

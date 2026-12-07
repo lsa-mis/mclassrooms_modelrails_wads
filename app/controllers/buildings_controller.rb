@@ -34,9 +34,6 @@ class BuildingsController < ApplicationController
 
     @floor_classroom_counts = Room.classroom.where(floor_id: floor_ids).group(:floor_id).count
 
-    # order(:floor_id, :id) keeps each floor's first classroom its lowest id.
-    @floor_representative_rooms = Room.classroom.where(floor_id: floor_ids).order(:floor_id, :id).group_by(&:floor_id)
-
     respond_to do |format|
       format.html
       format.json { render json: show_json }

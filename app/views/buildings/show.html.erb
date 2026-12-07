@@ -77,17 +77,11 @@
   <section class="mt-8">
     <h2 class="text-lg font-semibold text-text-heading"><%= t(".floors_heading") %></h2>
 
-    <%# @floors, @floor_classroom_counts, @floor_representative_rooms: all
-        loaded ONCE in the controller (see #show's comments) — reusing
-        @building.floors here (a fresh, non-preloaded query) plus a
-        per-floor floor.rooms.classroom.first/.count was an N+1 pair Bullet
-        never flagged (further-scoped `.first`/`.count` calls, not
-        unpreloaded association lazy-loads). %>
+    <%# @floors and @floor_classroom_counts are loaded once in the controller; per-floor .count here is an N+1 Bullet misses. %>
     <% if @floors.any? %>
       <%= ui :list_group, class: "mt-3" do %>
         <% @floors.each do |floor| %>
-          <% representative_room = @floor_representative_rooms[floor.id]&.first %>
-          <%= ui :list_group_item, href: (representative_room && room_floor_plan_path(representative_room)) do %>
+          <%= ui :list_group_item, href: (building_floor_path(@building, floor) if floor.plan.attached?) do %>
             <%= floor_row_body(floor, classroom_count: @floor_classroom_counts.fetch(floor.id, 0)) %>
           <% end %>
         <% end %>

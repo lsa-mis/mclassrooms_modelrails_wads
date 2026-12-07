@@ -200,8 +200,9 @@ en:
       title: "%{building}, floor %{floor}"
       plan_pdf_link: "Floor plan for %{building}, floor %{floor} (PDF)"
       no_plan: "A floor plan hasn't been uploaded for this floor yet."
-      no_floor: "This room isn't assigned to a floor."
       rooms_heading: "Rooms on this floor"
+      floors_nav: "Floors of this building"
+      floor_link: "Floor %{floor}"
       edit_link: "Edit clickable shapes"
       edit:
         title: "Clickable shapes on %{building}, floor %{floor}"

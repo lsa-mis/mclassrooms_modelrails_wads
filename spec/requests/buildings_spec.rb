@@ -389,18 +389,19 @@ RSpec.describe "GET /buildings/:id", type: :request do
       expect(plan_url).to include(rails_blob_path(floor.plan))
     end
 
-    it "renders the floors list with a link to a representative classroom's floor plan" do
+    it "renders the floors list with a link to each floor that has a plan" do
       workspace = stub_shared_workspace("buildings-show-spec-workspace")
       building = create(:building, workspace: workspace, name: "Mason Hall")
       classroom = create(:room, building: building, workspace: workspace)
       admin = membership_with("admin")
         sign_in(admin)
       floor = create(:floor, building: building, workspace: workspace, label: "3")
+      floor.plan.attach(io: file_fixture("room.jpg").open, filename: "plan.jpg", content_type: "image/jpeg")
       classroom.update!(floor: floor)
 
       get building_path(building)
 
-      expect(response.body).to include(room_floor_plan_path(classroom))
+      expect(response.body).to include(building_floor_path(building, floor))
     end
 
     it "renders read-only notes for the building" do
@@ -438,12 +439,10 @@ RSpec.describe "GET /buildings/:id", type: :request do
       floors.each { |f| create(:room, building: building, workspace: workspace, floor: f) }
 
       room_count_queries = 0
-      room_select_queries = 0
       subscriber = ActiveSupport::Notifications.subscribe("sql.active_record") do |*, payload|
         next if %w[CACHE SCHEMA].include?(payload[:name])
         sql = payload[:sql]
         room_count_queries += 1 if sql.match?(/SELECT COUNT\(\*\).*FROM "rooms"/i)
-        room_select_queries += 1 if sql.match?(/SELECT "rooms"\.\* FROM "rooms"/i)
       end
 
       begin
@@ -454,7 +453,6 @@ RSpec.describe "GET /buildings/:id", type: :request do
 
       expect(response).to have_http_status(:ok)
       expect(room_count_queries).to eq(1)
-      expect(room_select_queries).to eq(1)
     end
   end
 end

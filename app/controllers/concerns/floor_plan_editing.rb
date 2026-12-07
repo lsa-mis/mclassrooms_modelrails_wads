@@ -3,14 +3,6 @@ module FloorPlanEditing
 
   private
 
-  def load_floor
-    @floor = @room.floor
-    return true if @floor
-
-    redirect_to room_path(@room), notice: t("rooms.floor_plan.no_floor")
-    false
-  end
-
   def prepare_floor_plan_editor
     @hotspots = @floor.floor_plan_hotspots.order(:id)
     @hotspot_by_room = @hotspots.index_by(&:room_id)
@@ -20,6 +12,7 @@ module FloorPlanEditing
                            .includes(:building).natural_room_order
     @free_rooms = @rooms_on_floor.reject { |room| @hotspot_by_room.key?(room.id) }
     @hotspot ||= FloorPlanHotspot.new
+    @floors = Floor.with_plans(@building).select(&:image_plan?)
   end
 
   def editor_streams(*extra, picker: true)
@@ -28,7 +21,7 @@ module FloorPlanEditing
     parts = %w[shapes rooms confirm_all trace stale_warning errors]
     parts.insert(2, "room_picker") if picker
     parts.map do |part|
-      turbo_stream.replace("floor_plan_#{part}", partial: "rooms/floor_plans/editor_#{part}")
+      turbo_stream.replace("floor_plan_#{part}", partial: "buildings/floors/editor_#{part}")
     end + extra
   end
 end

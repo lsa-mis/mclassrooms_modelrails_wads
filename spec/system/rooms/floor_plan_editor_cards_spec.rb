@@ -16,7 +16,7 @@ RSpec.describe "Floor plan shape editor cards", type: :system do
     admin = create(:user)
     Membership.find_by!(user: admin, workspace: workspace).update!(role: Role.system_default!("admin"))
     sign_in_via_form(admin)
-    visit edit_room_floor_plan_path(rooms[2])
+    visit edit_building_floor_path(rooms[2].building, rooms[2].floor)
     [ floor, rooms, hidden, shown ]
   end
 

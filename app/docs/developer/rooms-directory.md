@@ -231,13 +231,14 @@ HTML-aware ERB engine (Herb, in Rails 8.2).
   (`activeModalDialog`), so the message must live in the dialog. A photo is
   numbered by its row in the editor, `Room#gallery_by_position` (position,
   then id), never by its stored `position`, which can have gaps and ties. The
-  floor plan is `resource :floor_plan` (`Rooms::FloorPlansController`);
-  nested controllers find their room through the `RoomScoped` concern.
-- **Floor plan page** (`Rooms::FloorPlansController#show`). It lists the
+  floor plan belongs to the floor, not a room: `/buildings/:building_id/floors/:label`
+  (`Buildings::FloorsController`), with its shape editor at `.../edit`;
+  its controllers find the building and floor through the `FloorScoped` concern.
+- **Floor plan page** (`Buildings::FloorsController#show`). It lists the
   floor's classrooms in `Room.natural_room_order`, the same order Find a
-  Room uses. The current room is marked with a visible badge and
-  `aria-current="true"` (not `"page"`, since its link goes to the room, not
-  this page). A PDF plan renders as a link, not an `<img>`.
+  Room uses, and a row of links switches to the building's other floors that
+  have a plan (the current one is `aria-current="page"`). A PDF plan renders as
+  a link, not an `<img>`.
 - **Focus.** `modal_controller.js` returns focus to the opener, or to the
   dialog's own visible trigger (the gallery slide, or the editor button)
   when the opener is gone or the dialog was opened by the server, then to

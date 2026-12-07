@@ -14,12 +14,22 @@ RSpec.describe "Floor plan shape editor", type: :request do
   def corners = [ [ 10, 10 ], [ 40, 10 ], [ 40, 30 ], [ 10, 30 ] ].to_json
 
   describe "GET edit" do
+    it "links to the editor of the building's other image floors" do
+      floor, room = editor_scene
+      other = create(:floor, building: floor.building, workspace: floor.workspace, label: "3")
+      other.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")), filename: "floor-3.png", content_type: "image/png")
+
+      get edit_building_floor_path(room.building, room.floor)
+
+      expect(page).to have_link("Floor 3", href: edit_building_floor_path(floor.building, other))
+    end
+
     it "shows an admin the plan, the room picker and the existing shapes" do
       floor, room = editor_scene
       neighbour = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1201", facility_code: "MLB1002")
       create(:floor_plan_hotspot, floor: floor, room: neighbour)
 
-      get edit_room_floor_plan_path(room)
+      get edit_building_floor_path(room.building, room.floor)
 
       expect(response).to have_http_status(:ok)
       expect(page).to have_css("[data-controller~='hotspot-editor'] img")
@@ -31,7 +41,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
     it "denies a viewer" do
       _floor, room = editor_scene(role: "viewer")
 
-      get edit_room_floor_plan_path(room)
+      get edit_building_floor_path(room.building, room.floor)
 
       expect(response).to have_http_status(:redirect)
       expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
@@ -41,9 +51,9 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene
       floor.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/seating_chart.pdf")), filename: "floor-2.pdf", content_type: "application/pdf")
 
-      get edit_room_floor_plan_path(room)
+      get edit_building_floor_path(room.building, room.floor)
 
-      expect(response).to redirect_to(room_floor_plan_path(room))
+      expect(response).to redirect_to(building_floor_path(room.building, room.floor))
       expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.edit.no_plan"))
     end
 
@@ -51,9 +61,9 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene
       floor.plan.purge
 
-      get edit_room_floor_plan_path(room)
+      get edit_building_floor_path(room.building, room.floor)
 
-      expect(response).to redirect_to(room_floor_plan_path(room))
+      expect(response).to redirect_to(building_floor_path(room.building, room.floor))
       expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.edit.no_plan"))
     end
   end
@@ -69,17 +79,17 @@ RSpec.describe "Floor plan shape editor", type: :request do
     it "warns the admin in the editor and offers to confirm as is" do
       _floor, room, hotspot = stale_scene
 
-      get edit_room_floor_plan_path(room)
+      get edit_building_floor_path(room.building, room.floor)
 
       expect(page).to have_text(I18n.t("rooms.floor_plan.edit.stale_warning", count: 1))
-      expect(page).to have_css("form[action='#{room_floor_plan_hotspot_path(room, hotspot)}'] button", text: I18n.t("rooms.floor_plan.edit.confirm_as_is"))
+      expect(page).to have_css("form[action='#{building_floor_hotspot_path(room.building, room.floor, hotspot)}'] button", text: I18n.t("rooms.floor_plan.edit.confirm_as_is"))
     end
 
     it "clears the warning once the shape is confirmed as is" do
       _floor, room, hotspot = stale_scene
 
-      patch room_floor_plan_hotspot_path(room, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }
-      get edit_room_floor_plan_path(room)
+      patch building_floor_hotspot_path(room.building, room.floor, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }
+      get edit_building_floor_path(room.building, room.floor)
 
       expect(page).to have_no_text(I18n.t("rooms.floor_plan.edit.stale_warning", count: 1))
     end
@@ -87,11 +97,11 @@ RSpec.describe "Floor plan shape editor", type: :request do
     it "stops drawing the shape on the public plan page until it is confirmed as is" do
       _floor, room, hotspot = stale_scene
 
-      get room_floor_plan_path(room)
+      get building_floor_path(room.building, room.floor)
       expect(page).to have_no_css("svg polygon")
 
-      patch room_floor_plan_hotspot_path(room, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }
-      get room_floor_plan_path(room)
+      patch building_floor_hotspot_path(room.building, room.floor, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }
+      get building_floor_path(room.building, room.floor)
       expect(page).to have_css("svg a[href='#{room_path(room)}'] polygon")
     end
 
@@ -103,7 +113,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
       end
       floor.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/avatar.png")), filename: "newer.png", content_type: "image/png")
 
-      get edit_room_floor_plan_path(room)
+      get edit_building_floor_path(room.building, room.floor)
 
       expect(page).to have_text(I18n.t("rooms.floor_plan.edit.stale_warning", count: 2))
     end
@@ -113,17 +123,17 @@ RSpec.describe "Floor plan shape editor", type: :request do
     it "offers an admin the editor link" do
       _floor, room = editor_scene
 
-      get room_floor_plan_path(room)
+      get building_floor_path(room.building, room.floor)
 
-      expect(page).to have_link(I18n.t("rooms.floor_plan.edit_link"), href: edit_room_floor_plan_path(room))
+      expect(page).to have_link(I18n.t("rooms.floor_plan.edit_link"), href: edit_building_floor_path(room.building, room.floor))
     end
 
     it "does not offer a viewer the editor link" do
       _floor, room = editor_scene(role: "viewer")
 
-      get room_floor_plan_path(room)
+      get building_floor_path(room.building, room.floor)
 
-      expect(page).to have_no_link(href: edit_room_floor_plan_path(room))
+      expect(page).to have_no_link(href: edit_building_floor_path(room.building, room.floor))
     end
   end
 
@@ -131,13 +141,13 @@ RSpec.describe "Floor plan shape editor", type: :request do
     it "saves a shape on the room's floor and stamps the plan checksum" do
       floor, room = editor_scene
 
-      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: room.id, points: corners } }
+      post building_floor_hotspots_path(room.building, room.floor), params: { floor_plan_hotspot: { room_id: room.id, points: corners } }
 
       hotspot = floor.floor_plan_hotspots.sole
       expect(hotspot.room).to eq(room)
       expect(hotspot.points).to eq([ [ 10, 10 ], [ 40, 10 ], [ 40, 30 ], [ 10, 30 ] ])
       expect(hotspot.plan_checksum).to eq(floor.plan.blob.checksum)
-      expect(response).to redirect_to(edit_room_floor_plan_path(room))
+      expect(response).to redirect_to(edit_building_floor_path(room.building, room.floor))
       expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.hotspots.created"))
     end
 
@@ -145,7 +155,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene
       elsewhere = create(:room, building: floor.building, workspace: floor.workspace, floor: create(:floor, building: floor.building, workspace: floor.workspace, label: "3"))
 
-      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: elsewhere.id, points: corners } }
+      post building_floor_hotspots_path(room.building, room.floor), params: { floor_plan_hotspot: { room_id: elsewhere.id, points: corners } }
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(FloorPlanHotspot.count).to eq(0)
@@ -154,7 +164,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
     it "re-renders with 422 for a shape that is not valid JSON" do
       _floor, room = editor_scene
 
-      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: room.id, points: "not json" } }
+      post building_floor_hotspots_path(room.building, room.floor), params: { floor_plan_hotspot: { room_id: room.id, points: "not json" } }
 
       expect(response).to have_http_status(:unprocessable_content)
     end
@@ -162,7 +172,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
     it "denies a viewer" do
       _floor, room = editor_scene(role: "viewer")
 
-      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: room.id, points: corners } }
+      post building_floor_hotspots_path(room.building, room.floor), params: { floor_plan_hotspot: { room_id: room.id, points: corners } }
 
       expect(FloorPlanHotspot.count).to eq(0)
       expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
@@ -174,11 +184,11 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene
       hotspot = create(:floor_plan_hotspot, floor: floor, room: room, confirmed: false)
 
-      patch room_floor_plan_hotspot_path(room, hotspot), params: { floor_plan_hotspot: { confirmed: "1", points: [ [ 5, 5 ], [ 50, 5 ], [ 50, 50 ] ].to_json } }
+      patch building_floor_hotspot_path(room.building, room.floor, hotspot), params: { floor_plan_hotspot: { confirmed: "1", points: [ [ 5, 5 ], [ 50, 5 ], [ 50, 50 ] ].to_json } }
 
       expect(hotspot.reload.confirmed).to be(true)
       expect(hotspot.points).to eq([ [ 5, 5 ], [ 50, 5 ], [ 50, 50 ] ])
-      expect(response).to redirect_to(edit_room_floor_plan_path(room))
+      expect(response).to redirect_to(edit_building_floor_path(room.building, room.floor))
       expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.hotspots.updated"))
     end
 
@@ -187,7 +197,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
       other_floor = create(:floor, building: room.building, workspace: room.workspace, label: "3")
       foreign = create(:floor_plan_hotspot, floor: other_floor)
 
-      patch room_floor_plan_hotspot_path(room, foreign), params: { floor_plan_hotspot: { confirmed: "0" } }
+      patch building_floor_hotspot_path(room.building, room.floor, foreign), params: { floor_plan_hotspot: { confirmed: "0" } }
 
       expect(response).to have_http_status(:redirect)
       expect(foreign.reload.confirmed).to be(true)
@@ -197,7 +207,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene(role: "viewer")
       hotspot = create(:floor_plan_hotspot, floor: floor, room: room, confirmed: false)
 
-      patch room_floor_plan_hotspot_path(room, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }
+      patch building_floor_hotspot_path(room.building, room.floor, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }
 
       expect(hotspot.reload.confirmed).to be(false)
       expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
@@ -209,10 +219,10 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene
       hotspot = create(:floor_plan_hotspot, floor: floor, room: room)
 
-      delete room_floor_plan_hotspot_path(room, hotspot)
+      delete building_floor_hotspot_path(room.building, room.floor, hotspot)
 
       expect(FloorPlanHotspot.exists?(hotspot.id)).to be(false)
-      expect(response).to redirect_to(edit_room_floor_plan_path(room))
+      expect(response).to redirect_to(edit_building_floor_path(room.building, room.floor))
       expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.hotspots.destroyed"))
     end
 
@@ -220,7 +230,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene(role: "viewer")
       hotspot = create(:floor_plan_hotspot, floor: floor, room: room)
 
-      delete room_floor_plan_hotspot_path(room, hotspot)
+      delete building_floor_hotspot_path(room.building, room.floor, hotspot)
 
       expect(FloorPlanHotspot.exists?(hotspot.id)).to be(true)
       expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
@@ -232,7 +242,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene
       hotspot = create(:floor_plan_hotspot, floor: floor, room: room, confirmed: false)
 
-      patch room_floor_plan_hotspot_path(room, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }, headers: stream_headers
+      patch building_floor_hotspot_path(room.building, room.floor, hotspot), params: { floor_plan_hotspot: { confirmed: "1" } }, headers: stream_headers
 
       expect(response.media_type).to eq("text/vnd.turbo-stream.html")
       expect(stream_targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_stale_warning", "toast-pills")
@@ -244,7 +254,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene
       hotspot = create(:floor_plan_hotspot, floor: floor, room: room)
 
-      delete room_floor_plan_hotspot_path(room, hotspot), headers: stream_headers
+      delete building_floor_hotspot_path(room.building, room.floor, hotspot), headers: stream_headers
 
       expect(response.media_type).to eq("text/vnd.turbo-stream.html")
       expect(stream_targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_room_picker")
@@ -254,7 +264,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
     it "answers a create with the refreshed shapes and cards" do
       _floor, room = editor_scene
 
-      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: room.id, points: corners } }, headers: stream_headers
+      post building_floor_hotspots_path(room.building, room.floor), params: { floor_plan_hotspot: { room_id: room.id, points: corners } }, headers: stream_headers
 
       expect(response.media_type).to eq("text/vnd.turbo-stream.html")
       expect(stream_targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_room_picker")
@@ -264,7 +274,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
     it "answers a failed create with 422 and the errors, leaving the lists alone" do
       _floor, room = editor_scene
 
-      post room_floor_plan_hotspots_path(room), params: { floor_plan_hotspot: { room_id: "", points: corners } }, headers: stream_headers
+      post building_floor_hotspots_path(room.building, room.floor), params: { floor_plan_hotspot: { room_id: "", points: corners } }, headers: stream_headers
 
       expect(response).to have_http_status(:unprocessable_content)
       expect(response.media_type).to eq("text/vnd.turbo-stream.html")
@@ -285,9 +295,9 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene
       shapes = three_shapes(floor)
 
-      post room_floor_plan_hotspot_confirmation_path(room)
+      post building_floor_hotspot_confirmation_path(room.building, room.floor)
 
-      expect(response).to redirect_to(edit_room_floor_plan_path(room))
+      expect(response).to redirect_to(edit_building_floor_path(room.building, room.floor))
       expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.hotspots.confirmed_all", count: 2))
       expect(shapes.map { |shape| shape.reload.confirmed }).to all(be(true))
     end
@@ -296,7 +306,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene
       three_shapes(floor)
 
-      post room_floor_plan_hotspot_confirmation_path(room), headers: stream_headers
+      post building_floor_hotspot_confirmation_path(room.building, room.floor), headers: stream_headers
 
       expect(response.media_type).to eq("text/vnd.turbo-stream.html")
       targets = response.body.scan(/<turbo-stream action="(?:replace|append)" target="([^"]+)"/).flatten
@@ -307,7 +317,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
       floor, room = editor_scene(role: "viewer")
       shapes = three_shapes(floor)
 
-      post room_floor_plan_hotspot_confirmation_path(room)
+      post building_floor_hotspot_confirmation_path(room.building, room.floor)
 
       expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
       expect(shapes.map { |shape| shape.reload.confirmed }).to eq([ true, false, false ])
@@ -322,7 +332,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
         create(:floor_plan_hotspot, floor: floor, room: other, confirmed: false)
       end
 
-      get edit_room_floor_plan_path(room)
+      get edit_building_floor_path(room.building, room.floor)
 
       expect(page).to have_css("#floor_plan_confirm_all button", text: I18n.t("rooms.floor_plan.edit.confirm_all", count: 2))
     end
@@ -330,7 +340,7 @@ RSpec.describe "Floor plan shape editor", type: :request do
     it "is not offered when nothing needs review" do
       _floor, room = editor_scene
 
-      get edit_room_floor_plan_path(room)
+      get edit_building_floor_path(room.building, room.floor)
 
       expect(page).to have_no_css("#floor_plan_confirm_all button")
     end
@@ -343,9 +353,9 @@ RSpec.describe "Floor plan shape editor", type: :request do
       hotspot = create(:floor_plan_hotspot, floor: floor, room: moved)
       moved.update!(floor: create(:floor, building: floor.building, workspace: floor.workspace, label: "3"))
 
-      get edit_room_floor_plan_path(room)
+      get edit_building_floor_path(room.building, room.floor)
 
-      expect(page).to have_css("li[data-room-id='#{moved.id}'] form[action='#{room_floor_plan_hotspot_path(room, hotspot)}'] button", text: I18n.t("rooms.floor_plan.edit.delete"))
+      expect(page).to have_css("li[data-room-id='#{moved.id}'] form[action='#{building_floor_hotspot_path(room.building, room.floor, hotspot)}'] button", text: I18n.t("rooms.floor_plan.edit.delete"))
       expect(page).to have_no_css("select[name='floor_plan_hotspot[room_id]'] option[value='#{moved.id}']")
     end
   end

@@ -17,7 +17,7 @@ RSpec.describe "Room media as nested resources", type: :request do
       expect(route(:patch, "/rooms/123/gallery")).to include(controller: "rooms/galleries", action: "update")
       expect(route(:delete, "/rooms/123/seating_chart")).to include(controller: "rooms/seating_charts", action: "destroy")
       expect(route(:delete, "/rooms/123/photos/9")).to include(controller: "rooms/photos", action: "destroy", id: "9")
-      expect(route(:get, "/rooms/123/floor_plan")).to include(controller: "rooms/floor_plans", action: "show")
+      expect(route(:get, "/buildings/123/floors/2")).to include(controller: "buildings/floors", action: "show")
       expect(Rails.application.routes.url_helpers).not_to respond_to(:floor_plan_room_path)
     end
   end

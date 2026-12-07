@@ -1,7 +1,7 @@
 <div id="floor_plan_confirm_all">
   <% reviewable = @hotspots.count { |hotspot| !hotspot.confirmed && !hotspot.stale? } %>
   <% if reviewable.positive? %>
-    <%= button_to t("rooms.floor_plan.edit.confirm_all", count: reviewable), room_floor_plan_hotspot_confirmation_path(@room),
+    <%= button_to t("rooms.floor_plan.edit.confirm_all", count: reviewable), building_floor_hotspot_confirmation_path(@building, @floor),
           class: "btn-primary", form: { data: { turbo_confirm: t("rooms.floor_plan.edit.confirm_all_prompt") } } %>
   <% end %>
 </div>

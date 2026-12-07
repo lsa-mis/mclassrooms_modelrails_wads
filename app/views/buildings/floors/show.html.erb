@@ -1,4 +1,4 @@
-<% title = t("rooms.floor_plan.title", building: @room.building.display_name, floor: @floor.label) %>
+<% title = t("rooms.floor_plan.title", building: @building.display_name, floor: @floor.label) %>
 <% content_for(:title) { title } %>
 <% side_by_side = @floor.plan_side_by_side? %>
 
@@ -9,21 +9,22 @@
        data-action="mouseover->plan-highlight#on mouseout->plan-highlight#off focusin->plan-highlight#on focusout->plan-highlight#off">
     <div class="<%= "lg:col-start-2 lg:row-start-1" if side_by_side %>">
       <%= ui :breadcrumb, items: [
-            { label: @room.display_name, href: room_path(@room) },
+            { label: @building.display_name, href: building_path(@building) },
             { label: title }
           ] %>
 
       <h1 class="mt-4 text-2xl font-bold text-text-heading"><%= title %></h1>
+      <%= render "buildings/floors/floor_nav", floors: @floors, current: @floor, edit: false %>
 
-      <% if policy(@room).manage_media? && @floor.image_plan? %>
-        <p class="mt-3"><%= link_to t("rooms.floor_plan.edit_link"), edit_room_floor_plan_path(@room), class: "btn-secondary" %></p>
+      <% if policy(@building).manage_media? && @floor.image_plan? %>
+        <p class="mt-3"><%= link_to t("rooms.floor_plan.edit_link"), edit_building_floor_path(@building, @floor), class: "btn-secondary" %></p>
       <% end %>
     </div>
 
     <div class="<%= side_by_side ? "mt-6 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-start lg:sticky lg:top-4" : "mt-6 max-w-3xl" %>">
       <% if @floor.plan.attached? %>
         <% if @floor.plan.content_type == "application/pdf" %>
-          <%= link_to t("rooms.floor_plan.plan_pdf_link", building: @room.building.display_name, floor: @floor.label),
+          <%= link_to t("rooms.floor_plan.plan_pdf_link", building: @building.display_name, floor: @floor.label),
                 rails_blob_path(@floor.plan, disposition: :inline),
                 class: "text-interactive underline-offset-4 hover:underline focus-ring rounded-sm" %>
         <% else %>
@@ -37,7 +38,7 @@
               <% if @hotspots.any? %>
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full">
                   <% @hotspots.each do |hotspot| %>
-                    <%= render "rooms/floor_plans/hotspot", hotspot: hotspot, room: @rooms_by_id.fetch(hotspot.room_id) %>
+                    <%= render "buildings/floors/hotspot", hotspot: hotspot, room: @rooms_by_id.fetch(hotspot.room_id) %>
                   <% end %>
                 </svg>
               <% end %>

@@ -23,7 +23,7 @@ RSpec.describe "Floor plan page layout", type: :system do
     room = portrait_plan_room
     page.driver.browser.resize(width: 1440, height: 900)
 
-    visit room_floor_plan_path(room)
+    visit building_floor_path(room.building, room.floor)
 
     plan = rect_of("figure img")
     cards = rect_of("ul li")
@@ -35,7 +35,7 @@ RSpec.describe "Floor plan page layout", type: :system do
     room = portrait_plan_room
     page.driver.browser.resize(width: 390, height: 900)
 
-    visit room_floor_plan_path(room)
+    visit building_floor_path(room.building, room.floor)
 
     expect(rect_of("ul li")["top"]).to be >= rect_of("figure img")["bottom"]
   end

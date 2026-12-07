@@ -21,7 +21,7 @@ RSpec.describe "Tracing shapes from the floor plan", type: :request do
     it "is offered while a classroom has no shape" do
       _floor, rooms = trace_scene
 
-      get edit_room_floor_plan_path(rooms.first)
+      get edit_building_floor_path(rooms.first.building, rooms.first.floor)
 
       expect(page).to have_css("#floor_plan_trace button", text: I18n.t("rooms.floor_plan.edit.trace"))
     end
@@ -30,7 +30,7 @@ RSpec.describe "Tracing shapes from the floor plan", type: :request do
       floor, rooms = trace_scene
       traced_shapes_for(floor, *rooms)
 
-      get edit_room_floor_plan_path(rooms.first)
+      get edit_building_floor_path(rooms.first.building, rooms.first.floor)
 
       expect(page).to have_no_css("#floor_plan_trace button")
     end
@@ -41,9 +41,9 @@ RSpec.describe "Tracing shapes from the floor plan", type: :request do
       floor, rooms = trace_scene
       allow(FloorPlanTrace).to receive(:propose_for).with(floor) { traced_shapes_for(floor, rooms[0], rooms[1]) }
 
-      post room_floor_plan_hotspot_trace_path(rooms.first)
+      post building_floor_hotspot_trace_path(rooms.first.building, rooms.first.floor)
 
-      expect(response).to redirect_to(edit_room_floor_plan_path(rooms.first))
+      expect(response).to redirect_to(edit_building_floor_path(rooms.first.building, rooms.first.floor))
       expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.hotspots.traced_some", count: 2, remaining: 1))
     end
 
@@ -51,7 +51,7 @@ RSpec.describe "Tracing shapes from the floor plan", type: :request do
       floor, rooms = trace_scene
       allow(FloorPlanTrace).to receive(:propose_for).with(floor) { traced_shapes_for(floor, *rooms) }
 
-      post room_floor_plan_hotspot_trace_path(rooms.first)
+      post building_floor_hotspot_trace_path(rooms.first.building, rooms.first.floor)
 
       expect(flash[:notice]).to eq(I18n.t("rooms.floor_plan.hotspots.traced", count: 3))
     end
@@ -60,7 +60,7 @@ RSpec.describe "Tracing shapes from the floor plan", type: :request do
       floor, rooms = trace_scene
       allow(FloorPlanTrace).to receive(:propose_for).with(floor) { traced_shapes_for(floor, rooms[0]) }
 
-      post room_floor_plan_hotspot_trace_path(rooms.first), headers: stream_headers
+      post building_floor_hotspot_trace_path(rooms.first.building, rooms.first.floor), headers: stream_headers
 
       expect(response.media_type).to eq("text/vnd.turbo-stream.html")
       expect(stream_targets).to include("floor_plan_shapes", "floor_plan_rooms", "floor_plan_confirm_all", "floor_plan_trace", "floor_plan_room_picker", "toast-pills")
@@ -70,9 +70,9 @@ RSpec.describe "Tracing shapes from the floor plan", type: :request do
       floor, rooms = trace_scene
       allow(FloorPlanTrace).to receive(:propose_for).with(floor).and_return([])
 
-      post room_floor_plan_hotspot_trace_path(rooms.first)
+      post building_floor_hotspot_trace_path(rooms.first.building, rooms.first.floor)
 
-      expect(response).to redirect_to(edit_room_floor_plan_path(rooms.first))
+      expect(response).to redirect_to(edit_building_floor_path(rooms.first.building, rooms.first.floor))
       expect(flash[:alert]).to eq(I18n.t("rooms.floor_plan.hotspots.nothing_traced"))
       expect(FloorPlanHotspot.count).to eq(0)
     end
@@ -82,7 +82,7 @@ RSpec.describe "Tracing shapes from the floor plan", type: :request do
       allow(FloorPlanTrace).to receive(:propose_for).with(floor).and_raise(FloorPlanTrace::Unavailable)
       allow(Rails.error).to receive(:report)
 
-      post room_floor_plan_hotspot_trace_path(rooms.first)
+      post building_floor_hotspot_trace_path(rooms.first.building, rooms.first.floor)
 
       expect(flash[:alert]).to eq(I18n.t("rooms.floor_plan.hotspots.trace_unavailable"))
       expect(Rails.error).to have_received(:report).with(instance_of(FloorPlanTrace::Unavailable), handled: true)
@@ -92,7 +92,7 @@ RSpec.describe "Tracing shapes from the floor plan", type: :request do
       floor, rooms = trace_scene(role: "viewer")
       allow(FloorPlanTrace).to receive(:propose_for)
 
-      post room_floor_plan_hotspot_trace_path(rooms.first)
+      post building_floor_hotspot_trace_path(rooms.first.building, rooms.first.floor)
 
       expect(flash[:alert]).to eq(I18n.t("errors.not_authorized"))
       expect(FloorPlanTrace).not_to have_received(:propose_for)
@@ -103,9 +103,9 @@ RSpec.describe "Tracing shapes from the floor plan", type: :request do
       floor, rooms = trace_scene
       floor.plan.attach(io: file_fixture("seating_chart.pdf").open, filename: "floor-2.pdf", content_type: "application/pdf")
 
-      post room_floor_plan_hotspot_trace_path(rooms.first)
+      post building_floor_hotspot_trace_path(rooms.first.building, rooms.first.floor)
 
-      expect(response).to redirect_to(room_floor_plan_path(rooms.first))
+      expect(response).to redirect_to(building_floor_path(rooms.first.building, rooms.first.floor))
     end
   end
 end

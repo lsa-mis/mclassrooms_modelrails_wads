@@ -16,7 +16,7 @@ RSpec.describe "Floor plan clickable shapes", type: :request do
     neighbour = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1201", facility_code: "MLB1002")
     create(:floor_plan_hotspot, floor: floor, room: neighbour, points: [ [ 10, 10 ], [ 30, 10 ], [ 30, 25.5 ] ])
 
-    get room_floor_plan_path(room)
+    get building_floor_path(room.building, room.floor)
 
     expect(page).to have_css("svg[viewbox='0 0 100 100'] a[href='#{room_path(neighbour)}'][aria-label] polygon[points='10,10 30,10 30,25.5']")
   end
@@ -25,7 +25,7 @@ RSpec.describe "Floor plan clickable shapes", type: :request do
     floor, room = plan_scene
     create(:floor_plan_hotspot, floor: floor, room: room)
 
-    get room_floor_plan_path(room)
+    get building_floor_path(room.building, room.floor)
 
     expect(page).to have_css("svg a[href='#{room_path(room)}'][aria-label='#{ApplicationController.helpers.room_card_title(room)}']")
   end
@@ -36,7 +36,7 @@ RSpec.describe "Floor plan clickable shapes", type: :request do
     create(:floor_plan_hotspot, floor: floor, room: neighbour)
     create(:floor_plan_hotspot, floor: floor, room: room)
 
-    get room_floor_plan_path(room)
+    get building_floor_path(room.building, room.floor)
 
     expect(page.all("figure svg a").map { |link| link[:href] }).to eq([ room_path(room), room_path(neighbour) ])
   end
@@ -47,9 +47,9 @@ RSpec.describe "Floor plan clickable shapes", type: :request do
     create(:floor_plan_hotspot, floor: floor, room: room)
     create(:floor_plan_hotspot, floor: floor, room: neighbour)
 
-    get room_floor_plan_path(room)
+    get building_floor_path(room.building, room.floor)
     from_room = [ page.find("figure svg").native.to_html, page.find("ul.grid").native.to_html ]
-    get room_floor_plan_path(neighbour)
+    get building_floor_path(neighbour.building, neighbour.floor)
     from_neighbour = [ page.find("figure svg").native.to_html, page.find("ul.grid").native.to_html ]
 
     expect(from_room).to eq(from_neighbour)
@@ -59,7 +59,7 @@ RSpec.describe "Floor plan clickable shapes", type: :request do
     floor, room = plan_scene
     create(:floor_plan_hotspot, floor: floor, room: room, confirmed: false)
 
-    get room_floor_plan_path(room)
+    get building_floor_path(room.building, room.floor)
 
     expect(page).to have_no_css("svg polygon")
   end
@@ -70,7 +70,7 @@ RSpec.describe "Floor plan clickable shapes", type: :request do
     room.update_columns(floor_id: create(:floor, building: floor.building, workspace: floor.workspace, label: "3").id)
     other = create(:room, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1202", facility_code: "MLB1003")
 
-    get room_floor_plan_path(other)
+    get building_floor_path(other.building, other.floor)
 
     expect(page).to have_no_css("svg polygon")
   end
@@ -80,7 +80,7 @@ RSpec.describe "Floor plan clickable shapes", type: :request do
     hidden = create(:room, :hidden, building: floor.building, workspace: floor.workspace, floor: floor, room_number: "1203", facility_code: "MLB1004")
     create(:floor_plan_hotspot, floor: floor, room: hidden)
 
-    get room_floor_plan_path(room)
+    get building_floor_path(room.building, room.floor)
 
     expect(page).to have_no_css("svg polygon")
   end
@@ -90,7 +90,7 @@ RSpec.describe "Floor plan clickable shapes", type: :request do
     floor.plan.attach(io: File.open(Rails.root.join("spec/fixtures/files/seating_chart.pdf")), filename: "floor-2.pdf", content_type: "application/pdf")
     create(:floor_plan_hotspot, floor: floor, room: room)
 
-    get room_floor_plan_path(room)
+    get building_floor_path(room.building, room.floor)
 
     expect(page).to have_no_css("svg polygon")
   end

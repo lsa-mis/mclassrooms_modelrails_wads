@@ -21,6 +21,7 @@ RSpec.describe "Buildings", type: :system do
     allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
     building = create(:building, name: "Mason Hall", workspace: workspace, abbreviation: "MH")
     floor = create(:floor, building: building, workspace: workspace, label: "2")
+    floor.plan.attach(io: file_fixture("room.jpg").open, filename: "plan.jpg", content_type: "image/jpeg")
     classroom = create(:room, building: building, workspace: workspace, floor: floor, facility_code: "MAS1200")
     hidden_building = create(:building, :hidden, workspace: workspace, name: "Old Annex")
     hidden_classroom = create(:room, building: hidden_building, workspace: workspace)
@@ -62,7 +63,7 @@ RSpec.describe "Buildings", type: :system do
     expect(page).to have_current_path(building_path(building))
     expect(page).to have_selector("h1", text: "Mason Hall")
     expect(page).to have_content("2") # floor label
-    expect(page).to have_link(href: room_floor_plan_path(classroom))
+    expect(page).to have_link(href: building_floor_path(classroom.building, classroom.floor))
 
     expect(axe_clean_in_both_themes?(axe_options)).to be(true),
       "Accessibility violations found:\n#{axe_violations_in_both_themes(axe_options).join("\n")}"

@@ -1,11 +1,10 @@
-class Rooms::FloorPlans::HotspotsController < ApplicationController
-  include RoomScoped
+class Buildings::Floors::HotspotsController < ApplicationController
+  include FloorScoped
   include PublicDirectoryChrome
   include FloorPlanEditing
 
   def create
-    authorize @room, :manage_media?
-    return unless load_floor
+    authorize @building, :manage_media?
 
     @hotspot = @floor.floor_plan_hotspots.build(workspace: @floor.workspace)
     @hotspot.assign_attributes(hotspot_attributes)
@@ -13,31 +12,29 @@ class Rooms::FloorPlans::HotspotsController < ApplicationController
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: editor_streams(success_toast(t("rooms.floor_plan.hotspots.created"))) }
-      format.html { redirect_to edit_room_floor_plan_path(@room), notice: t("rooms.floor_plan.hotspots.created"), status: :see_other }
+      format.html { redirect_to edit_building_floor_path(@building, @floor), notice: t("rooms.floor_plan.hotspots.created"), status: :see_other }
     end
   end
 
   def update
-    authorize @room, :manage_media?
-    return unless load_floor
+    authorize @building, :manage_media?
 
     @hotspot = @floor.floor_plan_hotspots.find(params[:id])
     return render_editor_failure unless @hotspot.update(hotspot_attributes)
 
     respond_to do |format|
       format.turbo_stream { render turbo_stream: editor_streams(success_toast(t("rooms.floor_plan.hotspots.updated")), picker: false) }
-      format.html { redirect_to edit_room_floor_plan_path(@room), notice: t("rooms.floor_plan.hotspots.updated"), status: :see_other }
+      format.html { redirect_to edit_building_floor_path(@building, @floor), notice: t("rooms.floor_plan.hotspots.updated"), status: :see_other }
     end
   end
 
   def destroy
-    authorize @room, :manage_media?
-    return unless load_floor
+    authorize @building, :manage_media?
 
     @floor.floor_plan_hotspots.find(params[:id]).destroy!
     respond_to do |format|
       format.turbo_stream { render turbo_stream: editor_streams(success_toast(t("rooms.floor_plan.hotspots.destroyed"))) }
-      format.html { redirect_to edit_room_floor_plan_path(@room), notice: t("rooms.floor_plan.hotspots.destroyed"), status: :see_other }
+      format.html { redirect_to edit_building_floor_path(@building, @floor), notice: t("rooms.floor_plan.hotspots.destroyed"), status: :see_other }
     end
   end
 
@@ -46,12 +43,12 @@ class Rooms::FloorPlans::HotspotsController < ApplicationController
   def render_editor_failure
     respond_to do |format|
       format.turbo_stream do
-        render turbo_stream: turbo_stream.replace("floor_plan_errors", partial: "rooms/floor_plans/editor_errors"),
+        render turbo_stream: turbo_stream.replace("floor_plan_errors", partial: "buildings/floors/editor_errors"),
                status: :unprocessable_content
       end
       format.html do
         prepare_floor_plan_editor
-        render "rooms/floor_plans/edit", status: :unprocessable_content
+        render "buildings/floors/edit", status: :unprocessable_content
       end
     end
   end
