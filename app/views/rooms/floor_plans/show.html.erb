@@ -4,7 +4,9 @@
 
 <div class="<%= side_by_side ? "max-w-7xl" : "max-w-5xl" %> mx-auto px-4 py-8"
      data-plan-layout="<%= side_by_side ? "side-by-side" : "stacked" %>">
-  <div class="<%= "lg:grid lg:grid-cols-2 lg:gap-x-8" if side_by_side %>">
+  <div class="<%= "lg:grid lg:grid-cols-2 lg:gap-x-8" if side_by_side %>"
+       data-controller="plan-highlight"
+       data-action="mouseover->plan-highlight#on mouseout->plan-highlight#off focusin->plan-highlight#on focusout->plan-highlight#off">
     <div class="<%= "lg:col-start-2 lg:row-start-1" if side_by_side %>">
       <%= ui :breadcrumb, items: [
             { label: @room.display_name, href: room_path(@room) },

@@ -5,8 +5,9 @@
 <% alerts = note_stats[[ room.id, true ]].to_i %>
 <% notes  = note_stats[[ room.id, false ]].to_i %>
 <% seats = room.instructional_seat_count.to_i %>
-<li class="relative flex flex-col overflow-hidden rounded-lg border bg-surface-raised scroll-mt-32
-           transition-colors has-[a:hover]:border-interactive
+<li data-room-id="<%= room.id %>"
+    class="relative flex flex-col overflow-hidden rounded-lg border bg-surface-raised scroll-mt-32
+           transition-colors has-[a:hover]:border-interactive data-[highlighted]:border-interactive data-[highlighted]:ring-2 data-[highlighted]:ring-interactive
            <%= current ? "border-interactive ring-2 ring-interactive" : "border-border-strong" %>">
   <% if presenter.thumbnail %>
     <div class="relative aspect-[16/5] min-h-28 bg-surface-sunken">
