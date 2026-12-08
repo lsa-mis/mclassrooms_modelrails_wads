@@ -22,7 +22,7 @@ module FloorPlanTrace
   PAPER = 215
   OTHER_FILL_SATURATION = 80
   REACH = 17
-  EXTRA_READS = 8
+  EXTRA_READS = 16
   TALL = 1.5
   DIRECTIONS = [ [ 1, 0 ], [ 1, 1 ], [ 0, 1 ], [ -1, 1 ], [ -1, 0 ], [ -1, -1 ], [ 0, -1 ], [ 1, -1 ] ].freeze
 
@@ -100,8 +100,7 @@ module FloorPlanTrace
   end
 
   def self.lavender_in(image)
-    red, green, blue = image.bandsplit
-    candidate = (blue > red + 8) & (blue > green + 12) & (image.bandmean > 170)
+    candidate = bluish(image)
     share = candidate.avg / 255.0
     return if share < MIN_LAVENDER_SHARE
 
@@ -118,9 +117,15 @@ module FloorPlanTrace
     common.transpose.map { |values| values.sum.to_f / values.size }
   end
 
+  def self.bluish(image)
+    red, green, blue = image.bandsplit
+    (blue > red + 8) & (blue > green + 12) & (image.bandmean > 170)
+  end
+
   def self.lavender_mask(image, lavender)
     difference = image - lavender
-    ((difference * difference).bandmean * 3) < (LAVENDER_TOLERANCE**2)
+    near = ((difference * difference).bandmean * 3) < (LAVENDER_TOLERANCE**2)
+    lavender[2] > lavender[0] + 8 && lavender[2] > lavender[1] + 12 ? near | bluish(image) : near
   end
 
   def self.label_lavender(image, lavender)
@@ -314,7 +319,7 @@ module FloorPlanTrace
 
   def self.distance(words, number) = words.map { |word| DidYouMean::Levenshtein.distance(word.upcase, number.upcase) }.min
 
-  private_class_method :lavender_in, :lavender_mask, :label_lavender, :region_for, :trace, :reading_crop,
+  private_class_method :lavender_in, :bluish, :lavender_mask, :label_lavender, :region_for, :trace, :reading_crop,
                        :text_only, :for_reading, :fill_enclosed, :read_with_tesseract, :douglas_peucker, :read_regions, :line_distance, :squared_distance,
                        :perimeter, :area, :percent, :distance
 end
