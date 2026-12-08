@@ -62,6 +62,7 @@ RSpec.describe "Room floor plan", type: :system do
     axe_options = { runOnly: { type: "tag", values: [ "wcag2a", "wcag2aa", "wcag2aaa" ] } }
 
     visit building_floor_path(room.building, room.floor)
+    as_mouse
 
     expect(page).to have_css("figure svg a", count: 2)
     expect(axe_clean_in_both_themes?(axe_options)).to be(true),
