@@ -6,7 +6,8 @@
      data-plan-layout="<%= side_by_side ? "side-by-side" : "stacked" %>">
   <div class="<%= "lg:grid lg:grid-cols-2 lg:gap-x-8" if side_by_side %>"
        data-controller="plan-highlight"
-       data-action="mouseover->plan-highlight#on mouseout->plan-highlight#off focusin->plan-highlight#on focusout->plan-highlight#off">
+       data-plan-highlight-hint-value="<%= t("rooms.floor_plan.tap_again") %>"
+       data-action="mouseover->plan-highlight#on mouseout->plan-highlight#off focusin->plan-highlight#on focusout->plan-highlight#off click->plan-highlight#preview">
     <div class="<%= "lg:col-start-2 lg:row-start-1" if side_by_side %>">
       <%= ui :breadcrumb, items: [
             { label: @building.display_name, href: building_path(@building) },
@@ -29,12 +30,14 @@
                 class: "text-interactive underline-offset-4 hover:underline focus-ring rounded-sm" %>
         <% else %>
           <%= ui :figure do %>
-            <div class="relative <%= "mx-auto w-fit max-w-full" if side_by_side %>">
+            <div class="overflow-x-auto md:overflow-visible focus-ring rounded-md" tabindex="0" role="group"
+                 aria-label="<%= t("rooms.floor_plan.scroller_label") %>" data-plan-scroller>
+            <div class="relative min-w-[640px] md:min-w-0 <%= "lg:mx-auto lg:w-fit max-w-full" if side_by_side %>">
               <%= ui :image,
                     src: rails_representation_path(@floor.plan.variant(:display)),
                     alt: @floor.alt_for(:plan),
                     loading: :eager,
-                    class: side_by_side ? "w-auto max-w-full rounded-md border border-border lg:max-h-[calc(100dvh-7.5rem)]" : "w-full rounded-md border border-border" %>
+                    class: side_by_side ? "w-full lg:w-auto max-w-full rounded-md border border-border lg:max-h-[calc(100dvh-7.5rem)]" : "w-full rounded-md border border-border" %>
               <% if @hotspots.any? %>
                 <svg viewBox="0 0 100 100" preserveAspectRatio="none" class="absolute inset-0 size-full">
                   <% @hotspots.each do |hotspot| %>
@@ -43,6 +46,8 @@
                 </svg>
               <% end %>
             </div>
+            </div>
+            <p class="mt-2 text-sm text-text-muted" role="status" data-plan-highlight-target="status"></p>
           <% end %>
         <% end %>
       <% else %>

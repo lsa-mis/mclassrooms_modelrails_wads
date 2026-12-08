@@ -7,6 +7,14 @@ module FloorPlanEditorHelpers
   end
 
   def card_for(room) = find("li[data-room-id='#{room.id}']")
+
+  def with_hover_support(hover)
+    page.execute_script("window.matchMedia = (query) => ({ matches: #{!hover} && query.includes('hover: none'), addEventListener() {}, removeEventListener() {} })")
+  end
+
+  def as_touch_screen = with_hover_support(false)
+
+  def as_mouse = with_hover_support(true)
 end
 
 RSpec.configure do |config|

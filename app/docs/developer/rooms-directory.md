@@ -238,7 +238,10 @@ HTML-aware ERB engine (Herb, in Rails 8.2).
   floor's classrooms in `Room.natural_room_order`, the same order Find a
   Room uses, and a row of links switches to the building's other floors that
   have a plan (the current one is `aria-current="page"`). A PDF plan renders as
-  a link, not an `<img>`.
+  a link, not an `<img>`. Below `md` the plan keeps a 640px minimum width inside
+  a sideways-scrolling, focusable box so shapes stay tappable; on a touch screen
+  (`hover: none`) `plan_highlight_controller.js` makes the first tap on a shape
+  highlight it and name the room, and the second tap opens it.
 - **Focus.** `modal_controller.js` returns focus to the opener, or to the
   dialog's own visible trigger (the gallery slide, or the editor button)
   when the opener is gone or the dialog was opened by the server, then to
