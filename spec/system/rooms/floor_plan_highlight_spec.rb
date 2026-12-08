@@ -68,9 +68,13 @@ RSpec.describe "Floor plan shape highlights its room card", type: :system do
     expect(page).to have_no_css("figure svg a[data-highlighted]")
   end
 
-  def as_touch_screen
-    page.execute_script("window.matchMedia = (query) => ({ matches: query.includes('hover: none'), addEventListener() {}, removeEventListener() {} })")
+  def with_hover_support(hover)
+    page.execute_script("window.matchMedia = (query) => ({ matches: #{!hover} && query.includes('hover: none'), addEventListener() {}, removeEventListener() {} })")
   end
+
+  def as_touch_screen = with_hover_support(false)
+
+  def as_mouse = with_hover_support(true)
 
   it "previews a shape on the first tap and opens the room on the second" do
     room, neighbour = plan_with_two_shapes
@@ -103,6 +107,7 @@ RSpec.describe "Floor plan shape highlights its room card", type: :system do
   it "opens the room on the first click with a mouse" do
     room, neighbour = plan_with_two_shapes
     visit building_floor_path(room.building, room.floor)
+    as_mouse
 
     find("figure svg a[href='#{room_path(neighbour)}']").click
 
