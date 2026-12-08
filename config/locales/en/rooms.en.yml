@@ -203,6 +203,8 @@ en:
       no_plan: "A floor plan hasn't been uploaded for this floor yet."
       rooms_heading: "Rooms on this floor"
       floors_nav: "Floors of this building"
+      tap_again: "Tap again to open"
+      scroller_label: "Floor plan, scrolls sideways on small screens"
       floor_link: "Floor %{floor}"
       edit_link: "Edit clickable shapes"
       edit:
