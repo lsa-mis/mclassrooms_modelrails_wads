@@ -99,4 +99,46 @@ RSpec.describe "Legacy URL redirects (D18)", type: :request do
       expect(flash[:alert]).to eq(I18n.t("legacy_redirects.unknown_code"))
     end
   end
+
+  describe "GET /rooms/:id/floor_plan (floor plans moved under their building)" do
+    def room_on_floor_with_plan
+      workspace = create(:workspace, slug: "legacy-redirects-spec-workspace", personal: false)
+      allow(Rails.configuration.x.tenancy).to receive(:onboarding).and_return(:shared)
+      allow(Rails.configuration.x.tenancy).to receive(:shared_workspace_slug).and_return(workspace.slug)
+      floor = create(:floor, workspace: workspace, label: "2")
+      floor.plan.attach(io: file_fixture("room.jpg").open, filename: "plan.jpg", content_type: "image/jpeg")
+      create(:room, building: floor.building, workspace: workspace, floor: floor)
+    end
+
+    it "redirects to the room's floor plan page" do
+      room = room_on_floor_with_plan
+      get "/rooms/#{room.rmrecnbr}/floor_plan"
+
+      expect(response).to redirect_to(building_floor_path(room.building, room.floor))
+      expect(response).to have_http_status(:found)
+    end
+
+    it "redirects the shape editor URL to the floor's editor" do
+      room = room_on_floor_with_plan
+      get "/rooms/#{room.rmrecnbr}/floor_plan/edit"
+
+      expect(response).to redirect_to(edit_building_floor_path(room.building, room.floor))
+    end
+
+    it "redirects to the room when its floor has no plan" do
+      room = room_on_floor_with_plan
+      room.floor.plan.purge
+      get "/rooms/#{room.rmrecnbr}/floor_plan"
+
+      expect(response).to redirect_to(room_path(room))
+    end
+
+    it "redirects an unknown room to Find a Room with an alert" do
+      room_on_floor_with_plan
+      get "/rooms/9999999/floor_plan"
+
+      expect(response).to redirect_to(find_a_room_path)
+      expect(flash[:alert]).to eq(I18n.t("legacy_redirects.unknown_code"))
+    end
+  end
 end

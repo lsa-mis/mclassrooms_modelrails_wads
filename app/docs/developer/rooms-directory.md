@@ -234,6 +234,8 @@ HTML-aware ERB engine (Herb, in Rails 8.2).
   floor plan belongs to the floor, not a room: `/buildings/:building_id/floors/:label`
   (`Buildings::FloorsController`), with its shape editor at `.../edit`;
   its controllers find the building and floor through the `FloorScoped` concern.
+  The earlier `/rooms/:id/floor_plan` URLs (and `/edit`) still work: `LegacyRedirectsController`
+  sends them to the room's floor, or to the room when its floor has no plan.
 - **Floor plan page** (`Buildings::FloorsController#show`). It lists the
   floor's classrooms in `Room.natural_room_order`, the same order Find a
   Room uses, and a row of links switches to the building's other floors that

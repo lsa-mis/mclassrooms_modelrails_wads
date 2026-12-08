@@ -42,4 +42,25 @@ class LegacyRedirectsController < ApplicationController
       redirect_to find_a_room_path, alert: t("legacy_redirects.unknown_code")
     end
   end
+
+  def floor_plan
+    redirect_for_floor_plan { |room| building_floor_path(room.building, room.floor) }
+  end
+
+  def floor_plan_edit
+    redirect_for_floor_plan { |room| edit_building_floor_path(room.building, room.floor) }
+  end
+
+  private
+
+  def redirect_for_floor_plan
+    room = Room.for_current_workspace.find_by(rmrecnbr: params[:id])
+    if room.nil?
+      redirect_to find_a_room_path, alert: t("legacy_redirects.unknown_code")
+    elsif room.floor&.plan&.attached?
+      redirect_to yield(room)
+    else
+      redirect_to room_path(room)
+    end
+  end
 end
