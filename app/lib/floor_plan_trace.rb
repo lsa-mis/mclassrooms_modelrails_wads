@@ -54,7 +54,7 @@ module FloorPlanTrace
   end
 
   def self.read_region(region, numbers, reader)
-    views = [ [ region.crop, 6 ], [ region.ink, 6 ], [ region.solid, 6 ], [ region.hull.call, 6 ], *region.turned.flat_map { |view| [ [ view, 6 ], [ view, 4 ] ] } ]
+    views = [ [ region.crop, 6 ], [ region.ink, 6 ], [ region.solid, 6 ], [ region.hull.call, 6 ], *region.turned ]
     views.each_with_object([]) do |(view, mode), words|
       words.concat(reader.call(view, mode))
       break words if words.any? && numbers.any? { |number| distance(words, number) <= 1 }
@@ -175,7 +175,8 @@ module FloorPlanTrace
     crop = lavender_mask(crop, lavender).ifthenelse(255, crop)
     plain, ink = [ crop, text_only(crop) ].map { |view| for_reading(view, width, height) }
     solid = solid_text(plain)
-    turned = height > width * TALL ? [ solid.rot270, solid.rot90 ] : []
+    modes = height > width * TALL ? [ 6, 4 ] : [ 6 ]
+    turned = [ plain.rot90, plain.rot270, solid.rot270, solid.rot90 ].flat_map { |view| modes.map { |mode| [ view, mode ] } }
     hull = -> { glyphs_of(for_reading(hull_crop(image, lavender, outline, left, top, width, height), width, height)) }
     [ plain, ink, solid, hull, turned ]
   end

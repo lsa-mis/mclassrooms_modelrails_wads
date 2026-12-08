@@ -100,26 +100,26 @@ RSpec.describe FloorPlanTrace do
       expect(described_class.read_region(region, %w[2050], reader)).to eq(%w[XXXX XXXX XXXX 2050])
     end
 
-    it "reads a tall region's text turned both ways, in two page modes" do
+    it "reads the turned views after the upright ones, with the page mode each carries" do
       calls = []
       reader = ->(crop, mode) { calls << [ crop, mode ]; [ "XXXX" ] }
-      described_class.read_region(region(turned: [ :left, :right ]), %w[2070], reader)
+      described_class.read_region(region(turned: [ [ :left, 6 ], [ :left, 4 ], [ :right, 6 ] ]), %w[2070], reader)
 
-      expect(calls.last(4)).to eq([ [ :left, 6 ], [ :left, 4 ], [ :right, 6 ], [ :right, 4 ] ])
+      expect(calls.last(3)).to eq([ [ :left, 6 ], [ :left, 4 ], [ :right, 6 ] ])
     end
 
     it "accepts a sideways reading that names a room" do
       reader = ->(crop, mode) { crop == :left && mode == 4 ? [ "2066" ] : [ "XXXX" ] }
 
-      expect(described_class.read_region(region(turned: [ :left, :right ]), %w[2060], reader).last).to eq("2066")
+      expect(described_class.read_region(region(turned: [ [ :left, 6 ], [ :left, 4 ] ]), %w[2060], reader).last).to eq("2066")
     end
 
-    it "does not turn the text of a region that is not tall" do
+    it "stops reading as soon as a view names a room" do
       calls = []
-      reader = ->(crop, _mode) { calls << crop; [ "XXXX" ] }
-      described_class.read_region(region, %w[2070], reader)
+      reader = ->(crop, _mode) { calls << crop; crop == :solid ? [ "2070" ] : [ "XXXX" ] }
+      described_class.read_region(region(turned: [ [ :left, 6 ] ]), %w[2070], reader)
 
-      expect(calls).to eq(%i[plain text_only solid hull])
+      expect(calls).to eq(%i[plain text_only solid])
     end
   end
 
@@ -216,10 +216,11 @@ RSpec.describe FloorPlanTrace do
       expect(described_class.regions(plan).size).to eq(1)
     end
 
-    it "turns the text of a tall region both ways" do
-      plan = paint_classroom(blank_plan(width: 400, height: 400), 20, 20, 60, 200)
+    it "turns the text of every region both ways, in both page modes for a tall one" do
+      tall = paint_classroom(blank_plan(width: 400, height: 400), 20, 20, 60, 200)
+      wide = paint_classroom(blank_plan(width: 400, height: 400), 20, 20, 200, 60)
 
-      expect(described_class.regions(plan).sole.turned.size).to eq(2)
+      expect([ described_class.regions(tall).sole.turned.size, described_class.regions(wide).sole.turned.size ]).to eq([ 8, 4 ])
     end
 
     it "gives each region a second crop with only the heavy text left" do
