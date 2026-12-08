@@ -48,52 +48,78 @@ RSpec.describe FloorPlanTrace do
       expect(described_class.assign([ [ "1200" ], [ "1200" ] ], %w[1200])).to eq({})
     end
 
+    it "drops a region that reads another room's number when it competes for a room" do
+      expect(described_class.assign([ [ "2440" ], [ "21440" ] ], %w[2140], %w[2440])).to eq("2140" => 1)
+    end
+
+    it "keeps a lone one-off match even when the reading is another room's number" do
+      expect(described_class.assign([ [ "3000" ] ], %w[3600], %w[3000])).to eq("3600" => 0)
+    end
+
+    it "still pairs a region that reads the wanted room exactly beside another room's number" do
+      expect(described_class.assign([ [ "2440", "2140" ] ], %w[2140], %w[2440])).to eq("2140" => 0)
+    end
+
     it "uses any word read in the region" do
       expect(described_class.assign([ [ "XXXX", "1200" ] ], %w[1200])).to eq("1200" => 0)
     end
   end
 
   describe ".read_region" do
-    def region(turned: []) = Data.define(:crop, :ink, :solid, :turned).new(crop: :plain, ink: :text_only, solid: :solid, turned: turned)
+    def region(turned: []) = Data.define(:crop, :ink, :solid, :hull, :turned).new(crop: :plain, ink: :text_only, solid: :solid, hull: -> { :hull }, turned: turned)
 
     it "keeps the plain reading when it already names a room" do
       calls = []
-      reader = ->(crop) { calls << crop; [ "1200" ] }
+      reader = ->(crop, _mode) { calls << crop; [ "1200" ] }
 
       expect(described_class.read_region(region, %w[1200], reader)).to eq([ "1200" ])
       expect(calls).to eq([ :plain ])
     end
 
     it "reads the text-only crop as well when the plain reading names no room" do
-      reader = ->(crop) { crop == :plain ? [ "XXXX" ] : [ "1800" ] }
+      reader = ->(crop, _mode) { crop == :plain ? [ "XXXX" ] : [ "1800" ] }
 
       expect(described_class.read_region(region, %w[1800], reader)).to eq(%w[XXXX 1800])
     end
 
     it "reads the text-only crop when the plain reading found nothing" do
-      reader = ->(crop) { crop == :plain ? [] : [ "1800" ] }
+      reader = ->(crop, _mode) { crop == :plain ? [] : [ "1800" ] }
 
       expect(described_class.read_region(region, %w[1800], reader)).to eq([ "1800" ])
     end
 
     it "reads the outlined text filled in when the other crops name no room" do
-      reader = ->(crop) { crop == :solid ? [ "2600" ] : [ "XXXX" ] }
+      reader = ->(crop, _mode) { crop == :solid ? [ "2600" ] : [ "XXXX" ] }
 
       expect(described_class.read_region(region, %w[2600], reader)).to eq(%w[XXXX XXXX 2600])
     end
 
-    it "reads a tall region's text turned both ways" do
-      reader = ->(crop) { crop == :left ? [ "2070" ] : [ "XXXX" ] }
+    it "reads the room's convex hull when its number sits at the edge of the shape" do
+      reader = ->(crop, _mode) { crop == :hull ? [ "2050" ] : [ "XXXX" ] }
 
-      expect(described_class.read_region(region(turned: [ :left, :right ]), %w[2070], reader)).to eq(%w[XXXX XXXX XXXX 2070])
+      expect(described_class.read_region(region, %w[2050], reader)).to eq(%w[XXXX XXXX XXXX 2050])
+    end
+
+    it "reads a tall region's text turned both ways, in two page modes" do
+      calls = []
+      reader = ->(crop, mode) { calls << [ crop, mode ]; [ "XXXX" ] }
+      described_class.read_region(region(turned: [ :left, :right ]), %w[2070], reader)
+
+      expect(calls.last(4)).to eq([ [ :left, 6 ], [ :left, 4 ], [ :right, 6 ], [ :right, 4 ] ])
+    end
+
+    it "accepts a sideways reading that names a room" do
+      reader = ->(crop, mode) { crop == :left && mode == 4 ? [ "2066" ] : [ "XXXX" ] }
+
+      expect(described_class.read_region(region(turned: [ :left, :right ]), %w[2060], reader).last).to eq("2066")
     end
 
     it "does not turn the text of a region that is not tall" do
       calls = []
-      reader = ->(crop) { calls << crop; [ "XXXX" ] }
+      reader = ->(crop, _mode) { calls << crop; [ "XXXX" ] }
       described_class.read_region(region, %w[2070], reader)
 
-      expect(calls).to eq(%i[plain text_only solid])
+      expect(calls).to eq(%i[plain text_only solid hull])
     end
   end
 
@@ -220,7 +246,7 @@ RSpec.describe FloorPlanTrace do
 
     def reader_returning(*readings)
       queue = readings.dup
-      ->(_crop) { queue.shift || [] }
+      ->(_crop, _mode = 6) { queue.shift || [] }
     end
 
     it "saves each matched room as an unconfirmed shape that follows its outline" do
