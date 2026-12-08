@@ -54,7 +54,7 @@ RSpec.describe FloorPlanTrace do
   end
 
   describe ".read_region" do
-    def region = Data.define(:crop, :ink).new(crop: :plain, ink: :text_only)
+    def region(turned: []) = Data.define(:crop, :ink, :solid, :turned).new(crop: :plain, ink: :text_only, solid: :solid, turned: turned)
 
     it "keeps the plain reading when it already names a room" do
       calls = []
@@ -74,6 +74,26 @@ RSpec.describe FloorPlanTrace do
       reader = ->(crop) { crop == :plain ? [] : [ "1800" ] }
 
       expect(described_class.read_region(region, %w[1800], reader)).to eq([ "1800" ])
+    end
+
+    it "reads the outlined text filled in when the other crops name no room" do
+      reader = ->(crop) { crop == :solid ? [ "2600" ] : [ "XXXX" ] }
+
+      expect(described_class.read_region(region, %w[2600], reader)).to eq(%w[XXXX XXXX 2600])
+    end
+
+    it "reads a tall region's text turned both ways" do
+      reader = ->(crop) { crop == :left ? [ "2070" ] : [ "XXXX" ] }
+
+      expect(described_class.read_region(region(turned: [ :left, :right ]), %w[2070], reader)).to eq(%w[XXXX XXXX XXXX 2070])
+    end
+
+    it "does not turn the text of a region that is not tall" do
+      calls = []
+      reader = ->(crop) { calls << crop; [ "XXXX" ] }
+      described_class.read_region(region, %w[2070], reader)
+
+      expect(calls).to eq(%i[plain text_only solid])
     end
   end
 
@@ -116,6 +136,27 @@ RSpec.describe FloorPlanTrace do
       expect(described_class.regions(plan).size).to eq(2)
     end
 
+    it "finds rooms filled with the plan's most common colour when there is no lavender" do
+      plan = blank_plan.draw_rect([ 14, 177, 168 ], 20, 20, 60, 50, fill: true).draw_rect([ 14, 177, 168 ], 120, 30, 50, 40, fill: true)
+      plan = plan.draw_rect([ 250, 200, 10 ], 90, 80, 15, 15, fill: true)
+
+      expect(described_class.regions(plan).size).to eq(2)
+    end
+
+    it "prefers lavender over another colour on the same plan" do
+      plan = blank_plan.draw_rect([ 14, 177, 168 ], 20, 20, 100, 70, fill: true)
+      plan = paint_classroom(plan, 130, 30, 40, 40)
+
+      expect(described_class.regions(plan).sole.points).to near_corners([ 65, 30 ], [ 65, 70 ], [ 85, 30 ], [ 85, 70 ])
+    end
+
+    it "reads white text outlined in a dark colour as solid glyphs" do
+      plan = blank_plan(width: 400, height: 200).draw_rect([ 14, 177, 168 ], 20, 20, 360, 160, fill: true)
+      plan = plan.draw_rect([ 255, 255, 255 ], 150, 80, 80, 40, fill: true).draw_rect([ 0, 90, 90 ], 150, 80, 80, 40)
+
+      expect(described_class.regions(plan).sole.solid.getpoint(540, 270).first).to be < 255
+    end
+
     it "finds nothing on a plan with no lavender" do
       expect(described_class.regions(blank_plan)).to eq([])
     end
@@ -147,6 +188,12 @@ RSpec.describe FloorPlanTrace do
       [ 120, 160, 200, 240 ].each { |y| plan = plan.draw_rect([ 20, 20, 90 ], 100, y, 600, 2, fill: true) }
 
       expect(described_class.regions(plan).size).to eq(1)
+    end
+
+    it "turns the text of a tall region both ways" do
+      plan = paint_classroom(blank_plan(width: 400, height: 400), 20, 20, 60, 200)
+
+      expect(described_class.regions(plan).sole.turned.size).to eq(2)
     end
 
     it "gives each region a second crop with only the heavy text left" do
