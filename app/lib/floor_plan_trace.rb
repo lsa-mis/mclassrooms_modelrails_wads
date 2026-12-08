@@ -2,7 +2,7 @@ require "open3"
 require "tempfile"
 
 module FloorPlanTrace
-  Region = Data.define(:points, :crop, :ink)
+  Region = Data.define(:points, :crop, :ink, :solid, :turned)
 
   class Unavailable < StandardError; end
 
@@ -14,6 +14,13 @@ module FloorPlanTrace
   STROKE = 3
   GAP_PER_PIXELS = 2000
   READ_MARGIN = 30
+  MIN_LAVENDER_SHARE = 0.006
+  FILL_SAMPLE_WIDTH = 300
+  FILL_DARKEST = 90
+  FILL_LIGHTEST = 240
+  FILL_BIN = 32
+  PAPER = 215
+  TALL = 1.5
   DIRECTIONS = [ [ 1, 0 ], [ 1, 1 ], [ 0, 1 ], [ -1, 1 ], [ -1, 0 ], [ -1, -1 ], [ 0, -1 ], [ 1, -1 ] ].freeze
 
   def self.propose_for(floor, reader: method(:read_with_tesseract))
@@ -32,10 +39,10 @@ module FloorPlanTrace
   end
 
   def self.read_region(region, numbers, reader)
-    words = reader.call(region.crop)
-    return words if words.any? && numbers.any? { |number| distance(words, number) <= 1 }
-
-    words + reader.call(region.ink)
+    [ region.crop, region.ink, region.solid, *region.turned ].each_with_object([]) do |view, words|
+      words.concat(reader.call(view))
+      break words if words.any? && numbers.any? { |number| distance(words, number) <= 1 }
+    end
   end
 
   def self.assign(reads, room_numbers)
@@ -53,7 +60,7 @@ module FloorPlanTrace
   def self.regions(image)
     image = image.flatten(background: 255) if image.has_alpha?
     image = image.colourspace(:srgb)
-    lavender = lavender_in(image)
+    lavender = lavender_in(image) || dominant_fill_in(image)
     return [] unless lavender
 
     labels = label_lavender(image, lavender)
@@ -78,9 +85,19 @@ module FloorPlanTrace
     red, green, blue = image.bandsplit
     candidate = (blue > red + 8) & (blue > green + 12) & (image.bandmean > 170)
     share = candidate.avg / 255.0
-    return if share.zero?
+    return if share < MIN_LAVENDER_SHARE
 
     image.bandsplit.map { |band| candidate.ifthenelse(band, 0).avg / share }
+  end
+
+  def self.dominant_fill_in(image)
+    small = image.resize(FILL_SAMPLE_WIDTH.to_f / image.width)
+    pixels = small.write_to_memory.unpack("C*").each_slice(small.bands).map { |pixel| pixel.first(3) }
+    filled = pixels.select { |pixel| (pixel.sum / 3).between?(FILL_DARKEST, FILL_LIGHTEST) }
+    return if filled.empty?
+
+    common = filled.group_by { |pixel| pixel.map { |value| value / FILL_BIN } }.values.max_by(&:size)
+    common.transpose.map { |values| values.sum.to_f / values.size }
   end
 
   def self.lavender_mask(image, lavender)
@@ -107,8 +124,9 @@ module FloorPlanTrace
     simplified = simplify(outline, SIMPLIFY * perimeter(outline))
     return if simplified.size < 3
 
-    crop, ink = reading_crop(image, lavender, labels, label, outline)
-    Region.new(points: simplified.map { |x, y| [ percent(x, width), percent(y, image.height) ] }, crop: crop, ink: ink)
+    crop, ink, solid, turned = reading_crop(image, lavender, labels, label, outline)
+    Region.new(points: simplified.map { |x, y| [ percent(x, width), percent(y, image.height) ] },
+               crop: crop, ink: ink, solid: solid, turned: turned)
   end
 
   def self.trace(pixels, width, height, label, start)
@@ -137,7 +155,17 @@ module FloorPlanTrace
     own = fill_enclosed(labels.crop(left, top, width, height) == label)
     crop = own.ifthenelse(image.crop(left, top, width, height), 255)
     crop = lavender_mask(crop, lavender).ifthenelse(255, crop)
-    [ crop, text_only(crop) ].map { |view| for_reading(view, width, height) }
+    plain, ink = [ crop, text_only(crop) ].map { |view| for_reading(view, width, height) }
+    solid = solid_text(plain)
+    turned = height > width * TALL ? [ solid.rot270, solid.rot90 ] : []
+    [ plain, ink, solid, turned ]
+  end
+
+  def self.solid_text(view)
+    red, green, blue = view.bandsplit
+    background = ((red < PAPER) | (green < PAPER) | (blue < PAPER)) == 0
+    labels = background.labelregions(segments: true).first
+    ((labels == labels.getpoint(0, 0).first) == 0).ifthenelse(0, 255)
   end
 
   def self.text_only(crop)
