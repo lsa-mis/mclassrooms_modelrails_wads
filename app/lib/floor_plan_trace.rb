@@ -2,7 +2,7 @@ require "open3"
 require "tempfile"
 
 module FloorPlanTrace
-  Region = Data.define(:points, :crop, :ink, :solid, :turned)
+  Region = Data.define(:points, :crop, :ink, :solid, :hull, :turned)
 
   class Unavailable < StandardError; end
 
@@ -20,6 +20,9 @@ module FloorPlanTrace
   FILL_LIGHTEST = 240
   FILL_BIN = 32
   PAPER = 215
+  OTHER_FILL_SATURATION = 80
+  REACH = 17
+  EXTRA_READS = 8
   TALL = 1.5
   DIRECTIONS = [ [ 1, 0 ], [ 1, 1 ], [ 0, 1 ], [ -1, 1 ], [ -1, 0 ], [ -1, -1 ], [ 0, -1 ], [ 1, -1 ] ].freeze
 
@@ -30,7 +33,9 @@ module FloorPlanTrace
     return [] if rooms.empty?
 
     regions = floor.plan.blob.open { |file| regions(Vips::Image.new_from_file(file.path).autorot) }
-    assigned = assign(regions.map { |region| read_region(region, rooms.keys, reader) }, rooms.keys)
+    others = Room.where(floor_id: floor.id).pluck(:room_number) - rooms.keys
+    limit = Room.classroom.where(floor_id: floor.id).count + EXTRA_READS
+    assigned = assign(read_regions(regions, rooms.keys, reader, limit), rooms.keys, others)
 
     assigned.map do |number, index|
       floor.floor_plan_hotspots.create!(workspace: floor.workspace, room: rooms.fetch(number),
@@ -38,18 +43,31 @@ module FloorPlanTrace
     end
   end
 
+  def self.read_regions(regions, numbers, reader, limit)
+    reads = Array.new(regions.size)
+    unmatched = numbers
+    regions.each_index.sort_by { |index| -regions[index].crop.width * regions[index].crop.height }.each_with_index do |index, rank|
+      reads[index] = rank < limit && unmatched.any? ? read_region(regions[index], unmatched, reader) : reader.call(regions[index].crop, 6)
+      unmatched -= reads[index]
+    end
+    reads
+  end
+
   def self.read_region(region, numbers, reader)
-    [ region.crop, region.ink, region.solid, *region.turned ].each_with_object([]) do |view, words|
-      words.concat(reader.call(view))
+    views = [ [ region.crop, 6 ], [ region.ink, 6 ], [ region.solid, 6 ], [ region.hull.call, 6 ], *region.turned.flat_map { |view| [ [ view, 6 ], [ view, 4 ] ] } ]
+    views.each_with_object([]) do |(view, mode), words|
+      words.concat(reader.call(view, mode))
       break words if words.any? && numbers.any? { |number| distance(words, number) <= 1 }
     end
   end
 
-  def self.assign(reads, room_numbers)
+  def self.assign(reads, room_numbers, others = [])
     assigned = {}
     [ 0, 1 ].each do |level|
       free = reads.each_index.reject { |index| assigned.value?(index) }
       pairs = free.product(room_numbers - assigned.keys).select { |index, number| distance(reads[index], number) == level }
+      crowded = pairs.group_by(&:last).select { |_, claims| claims.size > 1 }.keys
+      pairs = pairs.reject { |index, number| crowded.include?(number) && (reads[index] & others).any? }
       by_region = pairs.group_by(&:first)
       by_room = pairs.group_by(&:last)
       pairs.each { |index, number| assigned[number] = index if by_region[index].one? && by_room[number].one? }
@@ -124,9 +142,9 @@ module FloorPlanTrace
     simplified = simplify(outline, SIMPLIFY * perimeter(outline))
     return if simplified.size < 3
 
-    crop, ink, solid, turned = reading_crop(image, lavender, labels, label, outline)
+    crop, ink, solid, hull, turned = reading_crop(image, lavender, labels, label, outline)
     Region.new(points: simplified.map { |x, y| [ percent(x, width), percent(y, image.height) ] },
-               crop: crop, ink: ink, solid: solid, turned: turned)
+               crop: crop, ink: ink, solid: solid, hull: hull, turned: turned)
   end
 
   def self.trace(pixels, width, height, label, start)
@@ -158,7 +176,61 @@ module FloorPlanTrace
     plain, ink = [ crop, text_only(crop) ].map { |view| for_reading(view, width, height) }
     solid = solid_text(plain)
     turned = height > width * TALL ? [ solid.rot270, solid.rot90 ] : []
-    [ plain, ink, solid, turned ]
+    hull = -> { glyphs_of(for_reading(hull_crop(image, lavender, outline, left, top, width, height), width, height)) }
+    [ plain, ink, solid, hull, turned ]
+  end
+
+  def self.glyphs_of(view)
+    red, green, blue = view.bandsplit
+    paper = ((red < PAPER) | (green < PAPER) | (blue < PAPER)) == 0
+    labels = paper.labelregions(segments: true).first
+    outside = labels.getpoint(0, 0).first
+    near = (labels == outside).morph(Vips::Image.new_from_array([ [ 255 ] * REACH ] * REACH), :dilate)
+    first_layer = (labels.write_to_memory.unpack("l*").zip(near.write_to_memory.unpack("C*"))
+                         .select { |label, close| close.positive? && label != outside }.map(&:first)).to_set
+    pixels = labels.write_to_memory.unpack("l*").map { |label| label.zero? || first_layer.include?(label) ? 0 : 255 }
+    Vips::Image.new_from_memory(pixels.pack("C*"), view.width, view.height, 1, :uchar)
+  end
+
+  def self.hull_crop(image, lavender, outline, left, top, width, height)
+    mask = hull_mask(convex_hull(outline.map { |x, y| [ x - left, y - top ] }), width, height)
+    crop = mask.ifthenelse(image.crop(left, top, width, height), 255)
+    crop = lavender_mask(crop, lavender).ifthenelse(255, crop)
+    red, green, blue = crop.bandsplit
+    other_fill = ((red.maxpair(green).maxpair(blue) - red.minpair(green).minpair(blue)) > OTHER_FILL_SATURATION) & (crop.bandmean > FILL_DARKEST)
+    other_fill.ifthenelse(255, crop)
+  end
+
+  def self.convex_hull(points)
+    sorted = points.uniq.sort
+    return sorted if sorted.size < 3
+
+    half = lambda do |list|
+      list.each_with_object([]) do |point, chain|
+        chain.pop while chain.size >= 2 && cross(chain[-2], chain[-1], point) <= 0
+        chain << point
+      end
+    end
+    half.call(sorted)[0...-1] + half.call(sorted.reverse)[0...-1]
+  end
+
+  def self.cross(origin, first, second)
+    ((first[0] - origin[0]) * (second[1] - origin[1])) - ((first[1] - origin[1]) * (second[0] - origin[0]))
+  end
+
+  def self.hull_mask(hull, width, height)
+    Vips::Image.black(width, height).mutate do |mask|
+      height.times do |row|
+        xs = hull.zip(hull.rotate).filter_map { |from, to| edge_x(from, to, row + 0.5) }
+        mask.draw_rect!([ 255 ], xs.min.floor, row, xs.max.ceil - xs.min.floor + 1, 1, fill: true) if xs.any?
+      end
+    end
+  end
+
+  def self.edge_x(from, to, row)
+    return unless (from[1] <= row) != (to[1] <= row)
+
+    from[0] + ((row - from[1]) * (to[0] - from[0]) / (to[1] - from[1]).to_f)
   end
 
   def self.solid_text(view)
@@ -197,10 +269,10 @@ module FloorPlanTrace
     Vips::Image.new_from_memory(outside.map { |out| out ? 0 : 255 }.pack("C*"), width, height, 1, :uchar)
   end
 
-  def self.read_with_tesseract(crop)
+  def self.read_with_tesseract(crop, mode = 6)
     Tempfile.create([ "room", ".png" ]) do |file|
       crop.write_to_file(file.path)
-      output, status = Open3.capture2("tesseract", file.path, "stdout", "--psm", "6", "-c",
+      output, status = Open3.capture2("tesseract", file.path, "stdout", "--psm", mode.to_s, "-c",
                                       "tessedit_char_whitelist=ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789")
       raise Unavailable, "tesseract failed" unless status.success?
 
@@ -242,6 +314,6 @@ module FloorPlanTrace
   def self.distance(words, number) = words.map { |word| DidYouMean::Levenshtein.distance(word.upcase, number.upcase) }.min
 
   private_class_method :lavender_in, :lavender_mask, :label_lavender, :region_for, :trace, :reading_crop,
-                       :text_only, :for_reading, :fill_enclosed, :read_with_tesseract, :douglas_peucker, :line_distance, :squared_distance,
+                       :text_only, :for_reading, :fill_enclosed, :read_with_tesseract, :douglas_peucker, :read_regions, :line_distance, :squared_distance,
                        :perimeter, :area, :percent, :distance
 end
