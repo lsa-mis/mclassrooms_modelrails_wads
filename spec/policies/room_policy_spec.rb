@@ -52,21 +52,12 @@ RSpec.describe RoomPolicy do
     end
   end
 
-  # edit?/floor_plan? mirror update?/show? exactly (ApplicationPolicy's own
-  # new?/edit? aliasing convention) — not in the §14.1 matrix table itself,
-  # but pinned here so the aliasing doesn't silently drift from its target.
-  describe "#edit? / #floor_plan? aliasing" do
+  # edit? mirrors update? (ApplicationPolicy's aliasing convention); pinned so it can't drift.
+  describe "#edit? aliasing" do
     it "edit? mirrors update? for every actor" do
       room_users.each do |user_name|
         policy = described_class.new(role_matrix.public_send(user_name), create(:room))
         expect(policy.edit?).to eq(policy.update?)
-      end
-    end
-
-    it "floor_plan? mirrors show? for every actor" do
-      room_users.each do |user_name|
-        policy = described_class.new(role_matrix.public_send(user_name), create(:room))
-        expect(policy.floor_plan?).to eq(policy.show?)
       end
     end
   end

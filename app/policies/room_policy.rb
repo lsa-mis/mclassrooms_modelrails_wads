@@ -12,16 +12,9 @@ class RoomPolicy < DirectoryPolicy
   # revoked/discarded membership.
   def index? = grant.viewer?
 
-  # Hidden / out-of-feed rooms are invisible to non-admins EVERYWHERE,
-  # including direct URLs (Brief §3.2, §8 rule 5) — editors included: an
-  # editor who hides a room loses sight of it (Brief §14.1 one-way hide).
-  # This is defense-in-depth: RoomsController's redirect_inactive_for_non_admins
-  # before_action already gives non-admins a friendly redirect for the common
-  # case (GET /rooms/:id, /rooms/:id/floor_plan) before #authorize ever runs;
-  # this predicate is the backstop for any path that reaches #authorize
-  # directly.
+  # Hidden rooms are invisible to non-admins everywhere, editors included (Brief §3.2, §14.1);
+  # the controller redirect is the friendly path, this is the backstop.
   def show? = grant.admin? || (grant.viewer? && visible_record?)
-  def floor_plan? = show?
 
   # Curated fields only (nickname, ada_seat_count, ...); media is
   # manage_media?, admin-only even for editors. An editor can only edit a
