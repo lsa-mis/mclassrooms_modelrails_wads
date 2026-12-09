@@ -169,6 +169,14 @@ RSpec.describe FloorPlanTrace do
       expect(described_class.regions(plan).size).to eq(2)
     end
 
+    it "finds rooms in a bluer shade of lavender on the same plan" do
+      plan = blank_plan(width: 400)
+      [ 10, 80, 150 ].each { |left| plan = paint_classroom(plan, left, 10, 60, 50) }
+      plan = plan.draw_rect([ 204, 204, 255 ], 230, 10, 30, 40, fill: true)
+
+      expect(described_class.regions(plan).size).to eq(4)
+    end
+
     it "prefers lavender over another colour on the same plan" do
       plan = blank_plan.draw_rect([ 14, 177, 168 ], 20, 20, 100, 70, fill: true)
       plan = paint_classroom(plan, 130, 30, 40, 40)
